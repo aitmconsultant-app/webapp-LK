@@ -3,3 +3,4 @@ node_modules/
 .env
 *.xlsx
 *.csv
+.DS_Store
