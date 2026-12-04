@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; color: #222; background: #f5f6f8; }
+    nav { display: flex; flex-wrap: wrap; background: #1f3a5f; }
+    nav button { background: none; border: 0; color: #fff; padding: 14px 16px; font-size: 15px; cursor: pointer; }
+    nav button[aria-current="page"] { background: #2f5d8f; font-weight: bold; }
+    main { padding: 24px 16px; }
+    section[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <nav id="menu"></nav>
+  <main id="konten"></main>
+  <script>
+    // shortcut: setiap halaman masih placeholder, diisi pada tahap berikutnya.
+    const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan', 'Export'];
+    const nav = document.getElementById('menu');
+    const main = document.getElementById('konten');
+    MENU.forEach(function (nama, i) {
+      const btn = document.createElement('button');
+      btn.textContent = nama;
+      btn.onclick = function () { buka(i); };
+      nav.appendChild(btn);
+      const sec = document.createElement('section');
+      sec.innerHTML = '<h2>' + nama + '</h2><p>Halaman ' + nama + ' (belum diisi).</p>';
+      main.appendChild(sec);
+    });
+    function buka(idx) {
+      nav.querySelectorAll('button').forEach(function (b, i) {
+        if (i === idx) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      main.querySelectorAll('section').forEach(function (s, i) { s.hidden = i !== idx; });
+    }
+    buka(0);
+  </script>
+</body>
+</html>

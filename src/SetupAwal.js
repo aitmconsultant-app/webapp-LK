@@ -4,6 +4,7 @@
  * ID folder & spreadsheet disimpan di Script Properties (Project Settings > Script Properties).
  */
 function setupAwal() {
+  wajibPemilik();
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('MASTER_ADMIN_ID')) {
     Logger.log('Setup sudah pernah dijalankan sebelumnya (MASTER_ADMIN_ID sudah ada). Dibatalkan agar tidak duplikat.');
@@ -31,6 +32,8 @@ function setupAwal() {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   });
+
+  ss.getSheetByName('CONFIG').appendRow(['OWNER_EMAIL', Session.getActiveUser().getEmail(), 'Satu-satunya akun yang boleh memakai WebApp']);
 
   DriveApp.getFileById(ss.getId()).moveTo(folders['00_SISTEM']);
 

@@ -5,6 +5,7 @@
  * "Modul_Dagang", "Modul_Jasa", "Modul_Manufaktur".
  */
 function buatKlienBaru(nama, npwp, jenisUsaha, tahunBuku) {
+  wajibPemilik();
   const JENIS_VALID = ['DAGANG', 'JASA', 'MANUFAKTUR'];
   jenisUsaha = String(jenisUsaha).toUpperCase();
   if (JENIS_VALID.indexOf(jenisUsaha) === -1) {
