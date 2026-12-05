@@ -9,13 +9,21 @@
     nav button[aria-current="page"] { background: #2f5d8f; font-weight: bold; }
     main { padding: 24px 16px; }
     section[hidden] { display: none; }
+    form { display: grid; gap: 12px; max-width: 420px; }
+    label { display: grid; gap: 4px; font-weight: bold; }
+    input, select { padding: 8px; font-size: 15px; border: 1px solid #aaa; border-radius: 4px; }
+    .tombol { background: #1f3a5f; color: #fff; border: 0; padding: 10px 16px; font-size: 15px; border-radius: 4px; cursor: pointer; }
+    .tombol:disabled { opacity: .6; cursor: wait; }
+    #pesanKlien { margin-top: 16px; padding: 12px; border-radius: 4px; max-width: 420px; }
+    #pesanKlien.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
+    #pesanKlien.gagal { background: #fbe4e4; border: 1px solid #b33; }
   </style>
 </head>
 <body>
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    // shortcut: setiap halaman masih placeholder, diisi pada tahap berikutnya.
+    // shortcut: halaman selain Klien masih placeholder, diisi pada tahap berikutnya.
     const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan', 'Export'];
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
@@ -28,6 +36,50 @@
       sec.innerHTML = '<h2>' + nama + '</h2><p>Halaman ' + nama + ' (belum diisi).</p>';
       main.appendChild(sec);
     });
+    main.children[1].innerHTML =
+      '<h2>Klien Baru</h2>' +
+      '<form id="formKlien" novalidate>' +
+      '<label>Nama klien <input name="nama" required autocomplete="off"></label>' +
+      '<label>NPWP (15/16 digit) <input name="npwp" required inputmode="numeric" placeholder="01.234.567.8-901.000"></label>' +
+      '<label>Jenis usaha <select name="jenisUsaha" required><option value="">-- Pilih --</option>' +
+      '<option value="DAGANG">Dagang</option><option value="JASA">Jasa</option><option value="MANUFAKTUR">Manufaktur</option></select></label>' +
+      '<label>Tahun buku <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
+      '<button class="tombol" type="submit">Buat klien</button>' +
+      '</form><div id="pesanKlien" role="status" aria-live="polite" hidden></div>';
+    const formKlien = document.getElementById('formKlien');
+    const pesan = document.getElementById('pesanKlien');
+    formKlien.tahun.value = new Date().getFullYear();
+    function tampilPesan(jenis, teks, url) {
+      pesan.hidden = false;
+      pesan.className = jenis;
+      pesan.textContent = teks;
+      if (url) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'tombol'; b.textContent = 'Buka klien';
+        b.style.display = 'block'; b.style.marginTop = '10px';
+        b.onclick = function () { window.open(url, '_blank'); };
+        pesan.appendChild(b);
+      }
+    }
+    formKlien.onsubmit = function (e) {
+      e.preventDefault();
+      const tombol = formKlien.querySelector('button');
+      const data = { nama: formKlien.nama.value, npwp: formKlien.npwp.value,
+        jenisUsaha: formKlien.jenisUsaha.value, tahun: formKlien.tahun.value };
+      tombol.disabled = true; tombol.textContent = 'Memproses...';
+      pesan.hidden = true;
+      function selesai() { tombol.disabled = false; tombol.textContent = 'Buat klien'; }
+      google.script.run
+        .withSuccessHandler(function (h) {
+          selesai(); formKlien.reset(); formKlien.tahun.value = new Date().getFullYear();
+          tampilPesan('sukses', 'Klien "' + h.nama + '" berhasil dibuat (ID ' + h.idKlien + ').', h.url);
+        })
+        .withFailureHandler(function (err) {
+          selesai();
+          tampilPesan('gagal', (err && err.message) || 'Terjadi kesalahan yang tidak diketahui. Coba lagi.');
+        })
+        .buatKlienBaru(data);
+    };
     function buka(idx) {
       nav.querySelectorAll('button').forEach(function (b, i) {
         if (i === idx) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
