@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8">
   <base target="_top">
   <style>
     body { margin: 0; font-family: Arial, sans-serif; color: #222; background: #f5f6f8; }
@@ -18,12 +19,13 @@
     #pesanKlien.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
     #pesanKlien.gagal { background: #fbe4e4; border: 1px solid #b33; }
   </style>
+  <?!= include_('InputTransaksi') ?>
 </head>
 <body>
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    // shortcut: halaman selain Klien masih placeholder, diisi pada tahap berikutnya.
+    // shortcut: halaman selain Klien & Input Transaksi masih placeholder, diisi pada tahap berikutnya.
     const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan', 'Export'];
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
@@ -46,6 +48,7 @@
       '<label>Tahun buku <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
       '<button class="tombol" type="submit">Buat klien</button>' +
       '</form><div id="pesanKlien" role="status" aria-live="polite" hidden></div>';
+    initInputTransaksi(main.children[2]);
     const formKlien = document.getElementById('formKlien');
     const pesan = document.getElementById('pesanKlien');
     formKlien.tahun.value = new Date().getFullYear();

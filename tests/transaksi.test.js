@@ -1,0 +1,85 @@
+// Jalankan: node tests/transaksi.test.js
+const assert = require('assert');
+const T = require('../src/Transaksi.js');
+
+// anti formula-injection: semua teks diberi awalan ' (Sheets menyimpannya sebagai teks apa adanya)
+assert.strictEqual(T.teksAman_('=HYPERLINK("x")'), '\'=HYPERLINK("x")');
+['+62', '-5', '@a', 'Bensin', '001'].forEach(s => assert.strictEqual(T.teksAman_(s), "'" + s));
+assert.strictEqual(T.teksAman_('  '), '');
+
+// kolom rumus dilewati
+assert.deepStrictEqual(T.segmen_(13, [4]), [[0, 4], [5, 13]]);
+assert.deepStrictEqual(T.segmen_(17, [5, 6, 9, 12]), [[0, 5], [7, 9], [10, 12], [13, 17]]);
+
+const ctx = (bukti = {}) => ({ tahun: 2026, akunAktif: { '1101': 1, '6611': 1 }, barangAktif: { 'BRG-001': 1 }, buktiAktif: bukti });
+const jurnal = (ubah = {}) => Object.assign({ sheet: 'KAS', tanggal: '2026-02-15', noBukti: 'KK-002', uraian: 'Bensin', pihak: 'SPBU 54',
+  baris: [{ akun: '6611 - BENSIN', debet: '500000', kredit: '' }, { akun: '1101', debet: '', kredit: 500000 }, { akun: '', debet: '', kredit: '' }] }, ubah);
+const gagal = (data, pola, c = ctx()) => assert.throws(() => T.validasiTransaksi_(data, c), pola);
+
+const n = T.validasiTransaksi_(jurnal(), ctx());
+assert.deepStrictEqual(n.baris, [{ akun: '6611', debet: 500000, kredit: 0 }, { akun: '1101', debet: 0, kredit: 500000 }]);
+gagal(jurnal({ tanggal: '2025-12-31' }), /tahun buku 2026/);
+gagal(jurnal({ tanggal: '2026-02-30' }), /tidak valid/);
+gagal(jurnal({ tanggal: '' }), /Tanggal wajib/);
+gagal(jurnal({ noBukti: ' ' }), /No. bukti wajib/);
+gagal(jurnal({ noBukti: 'kk-002' }), /sudah dipakai/, ctx({ 'KK-002': true }));
+gagal(jurnal({ uraian: '' }), /Uraian wajib/);
+gagal(jurnal({ baris: [{ akun: '6611', debet: 1 }] }), /minimal 2 baris/);
+gagal(jurnal({ baris: [{ akun: '7701', debet: 5 }, { akun: '1101', kredit: 5 }] }), /7701 tidak ada di COA.*nonaktif/);
+gagal(jurnal({ baris: [{ akun: '6611', debet: 5, kredit: 5 }, { akun: '1101', kredit: 5 }] }), /salah satu saja/);
+gagal(jurnal({ baris: [{ akun: '6611', debet: 0 }, { akun: '1101', kredit: 0 }] }), /salah satu saja/);
+gagal(jurnal({ baris: [{ akun: '6611', debet: -5 }, { akun: '1101', kredit: 5 }] }), /tidak boleh negatif/);
+gagal(jurnal({ baris: [{ akun: '6611', debet: 'abc' }, { akun: '1101', kredit: 5 }] }), /harus berupa angka/);
+gagal(jurnal({ baris: [{ akun: '6611', debet: 500 }, { akun: '1101', kredit: 499.99 }] }), /tidak seimbang/);
+T.validasiTransaksi_(jurnal({ baris: [{ akun: '6611', debet: 0.1 }, { akun: '6611', debet: 0.2 }, { akun: '1101', kredit: 0.3 }] }), ctx()); // tanpa galat floating point
+
+// baris jurnal: kolom E (rumus) null, kode & teks berawalan '
+const rows = T.bangunBaris_(n, 'TX-1', s => 'D:' + s);
+assert.deepStrictEqual(rows[0], ['TX-1-1', 'D:2026-02-15', "'KK-002", "'6611", null, "'Bensin", 500000, '', 'Aktif', 'WEBAPP', '', '', "'SPBU 54"]);
+assert.strictEqual(rows[1][7], 500000);
+
+// register beli/jual
+const beli = { sheet: 'REGISTER_BELI', tanggal: '2026-01-10', noBukti: 'BK-002', pihak: 'CV Alfa', caraBayar: 'Bank',
+  baris: [{ kodeBarang: 'BRG-001 - Printer', qty: '20', harga: '1100000', ppn: '2420000', pph22: '' }] };
+const nb = T.validasiTransaksi_(beli, ctx());
+const rb = T.bangunBaris_(nb, 'TX-2', s => s)[0];
+assert.strictEqual(rb.length, 17);
+assert.deepStrictEqual([rb[3], rb[4], rb[7], rb[8], rb[10], rb[11], rb[13]], ["'CV Alfa", "'BRG-001", 20, 1100000, 2420000, 0, 'Bank']);
+[5, 6, 9, 12].forEach(i => assert.strictEqual(rb[i], null));
+gagal(Object.assign({}, beli, { pihak: '' }), /Supplier wajib/);
+gagal(Object.assign({}, beli, { caraBayar: 'Transfer' }), /Cara bayar wajib dipilih/);
+gagal(Object.assign({}, beli, { baris: [{ kodeBarang: 'BRG-009', qty: 1, harga: 1 }] }), /BRG-009 tidak ada/);
+gagal(Object.assign({}, beli, { baris: [{ kodeBarang: 'BRG-001', qty: 0, harga: 1 }] }), /Qty harus lebih dari 0/);
+gagal(Object.assign({}, beli, { baris: [] }), /minimal 1 baris barang/);
+
+const jual = Object.assign({}, beli, { sheet: 'REGISTER_JUAL', noBukti: 'INV-001', pihak: 'Toko A', noFaktur: '010.000-26.1', noBukpot: '', tglBukpot: '2026-13-01' });
+gagal(jual, /Tanggal bukpot/);
+jual.tglBukpot = '';
+gagal(Object.assign({}, jual, { pihak: '' }), /Customer wajib/);
+const rj = T.bangunBaris_(T.validasiTransaksi_(jual, ctx()), 'TX-3', s => s)[0];
+assert.strictEqual(rj.length, 20);
+[6, 7, 10, 13].forEach(i => assert.strictEqual(rj[i], null));
+
+// keForm_ adalah kebalikan bangunBaris_ (untuk mode edit)
+const tanpaPetik = r => r.map(v => typeof v === 'string' ? v.replace(/^'/, '') : v);
+const fj = T.keForm_('REGISTER_JUAL', [tanpaPetik(rj)]);
+assert.deepStrictEqual([fj.noBukti, fj.noFaktur, fj.pihak, fj.caraBayar, fj.baris[0].kodeBarang, fj.baris[0].qty], ['INV-001', '010.000-26.1', 'Toko A', 'Bank', 'BRG-001', 20]);
+const fb = T.keForm_('REGISTER_BELI', [tanpaPetik(rb)]);
+assert.deepStrictEqual([fb.pihak, fb.caraBayar, fb.baris[0].harga, fb.baris[0].ppn], ['CV Alfa', 'Bank', 1100000, 2420000]);
+const fk = T.keForm_('KAS', rows.map(tanpaPetik));
+assert.deepStrictEqual([fk.uraian, fk.pihak, fk.baris[1].akun, fk.baris[1].kredit], ['Bensin', 'SPBU 54', '1101', 500000]);
+
+// saran: bukti Aktif terakhir per pihak, yang Batal diabaikan
+const isi = [
+  ['a', '', 'KK-1', '6611', '', '', 100, '', 'Aktif', '', '', '', 'SPBU 54'], ['b', '', 'KK-1', '1101', '', '', '', 100, 'Aktif', '', '', '', 'SPBU 54'],
+  ['c', '', 'KK-2', '7731', '', '', 50, '', 'Aktif', '', '', '', 'spbu 54'], ['d', '', 'KK-2', '1101', '', '', '', 50, 'Aktif', '', '', '', 'spbu 54'],
+  ['e', '', 'KK-3', '7729', '', '', 9, '', 'Batal', '', '', '', 'SPBU 54'], ['f', '', 'KK-3', '1101', '', '', '', 9, 'Batal', '', '', '', 'SPBU 54'],
+];
+const s = T.hitungSaran_('KAS', isi)['spbu 54'];
+assert.deepStrictEqual(s.baris, [{ akun: '7731', sisi: 'D' }, { akun: '1101', sisi: 'K' }]);
+assert.strictEqual(s.noBukti, 'KK-2');
+assert.deepStrictEqual(Object.keys(T.buktiAktif_(isi, 'KAS', 'kk-1')), ['KK-2']);
+assert.deepStrictEqual(T.barisAktif_(isi, 'KAS', 'KK-2').map(x => x.baris), [4, 5]);
+assert.strictEqual(T.hitungSaran_('REGISTER_BELI', [tanpaPetik(rb)])['cv alfa'].caraBayar, 'Bank');
+
+console.log('OK: semua uji transaksi lulus');

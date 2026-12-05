@@ -353,8 +353,9 @@ def build_journal_sheet(wb, name: str):
         "Sumber",
         "Link_Bukti",
         "Tag_Catatan",
+        "Pihak",
     ]
-    widths = [18, 13, 18, 13, 36, 38, 18, 18, 11, 14, 28, 22]
+    widths = [18, 13, 18, 13, 36, 38, 18, 18, 11, 14, 28, 22, 26]
     style_header_row(ws, 1, headers, widths)
     for r in range(2, INPUT_MAX_ROW + 1):
         ws.cell(row=r, column=2).number_format = FMT_DATE
