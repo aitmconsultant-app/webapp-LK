@@ -6,11 +6,11 @@
 var INPUT_MAX_ROW = 3000; // sama dengan template: rumus bawaan terpasang s.d. baris ini
 // Indeks kolom 0-based. rumus = kolom berisi rumus bawaan template, tidak boleh ditimpa.
 var LAYOUT = {
-  KAS: { label: 'KAS', no: 2, status: 8, lebar: 13, rumus: [4] },
-  BANK: { label: 'BANK', no: 2, status: 8, lebar: 13, rumus: [4] },
-  JM: { label: 'JM', no: 2, status: 8, lebar: 13, rumus: [4] },
-  REGISTER_BELI: { label: 'Register Beli', no: 2, status: 14, lebar: 17, rumus: [5, 6, 9, 12] },
-  REGISTER_JUAL: { label: 'Register Jual', no: 2, status: 17, lebar: 20, rumus: [6, 7, 10, 13] }
+  KAS: { label: 'KAS', no: 2, status: 8, sumber: 9, link: 10, lebar: 13, rumus: [4] },
+  BANK: { label: 'BANK', no: 2, status: 8, sumber: 9, link: 10, lebar: 13, rumus: [4] },
+  JM: { label: 'JM', no: 2, status: 8, sumber: 9, link: 10, lebar: 13, rumus: [4] },
+  REGISTER_BELI: { label: 'Register Beli', no: 2, status: 14, sumber: 15, link: 16, lebar: 17, rumus: [5, 6, 9, 12] },
+  REGISTER_JUAL: { label: 'Register Jual', no: 2, status: 17, sumber: 18, link: 19, lebar: 20, rumus: [6, 7, 10, 13] }
 };
 var CARA_BAYAR = ['Kas', 'Bank', 'Kredit'];
 
@@ -25,12 +25,14 @@ function daftarKlienAktif() {
 /** Dimuat sekali per klien: COA aktif, barang aktif, dan saran per pihak. */
 function muatDataInput(idKlien) {
   wajibPemilik();
-  const ss = bukaKlien_(idKlien);
-  const coa = bacaCoa_(ss);
+  return dataKlien_(bukaKlien_(idKlien));
+}
+
+function dataKlien_(ss) {
   const hasil = {
     tahun: tahunBuku_(ss),
     jenis: String(ss.getSheetByName('PROFIL').getRange('B10').getValue()).toUpperCase(),
-    coa: coa.aktif,
+    coa: bacaCoa_(ss).aktif,
     barang: bacaBarang_(ss),
     saran: {}
   };
@@ -59,6 +61,7 @@ function simpanTransaksi(idKlien, data) {
   const sh = sheetInput_(ss, sheet);
   if (LAYOUT[sheet].lebar === 13) pastikanKolomPihak_(sh);
   const edit = String(data.editNoBukti || '').trim();
+  const link = data.notaFileId ? linkNota_(idKlien, data.notaFileId) : '';
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada penyimpanan lain. Tunggu sebentar lalu coba lagi.');
@@ -72,6 +75,10 @@ function simpanTransaksi(idKlien, data) {
       barangAktif: setDari_(bacaBarang_(ss)),
       buktiAktif: buktiAktif_(isi, sheet, edit)
     });
+    // Sumber OCR hanya bila ada file nota; edit tanpa nota baru mempertahankan sumber & link versi lama.
+    const L = LAYOUT[sheet];
+    norm.sumber = link ? (data.sumber === 'OCR' ? 'OCR' : 'WEBAPP') : lama.length ? String(lama[0].nilai[L.sumber] || 'WEBAPP') : 'WEBAPP';
+    norm.linkBukti = link || (lama.length ? String(lama[0].nilai[L.link] || '') : '');
     const tz = ss.getSpreadsheetTimeZone();
     const tgl = function (s) { return s ? Utilities.parseDate(s, tz, 'yyyy-MM-dd') : ''; }; // tanggal murni di zona sheet (tanpa jam)
     const rows = bangunBaris_(norm, 'TX-' + new Date().getTime(), tgl);
@@ -123,10 +130,15 @@ function klienRows_() {
   return SpreadsheetApp.openById(id).getSheetByName('KLIEN').getDataRange().getValues().slice(1);
 }
 
-function bukaKlien_(idKlien) {
+function klienRow_(idKlien) {
   const r = klienRows_().filter(function (x) { return String(x[0]) === String(idKlien); })[0];
   if (!r) throw new Error('Klien tidak ditemukan. Pilih klien dari daftar.');
   if (String(r[7]).toLowerCase() !== 'aktif') throw new Error('Klien "' + r[1] + '" tidak aktif.');
+  return r;
+}
+
+function bukaKlien_(idKlien) {
+  const r = klienRow_(idKlien);
   try { return SpreadsheetApp.openById(String(r[5])); } catch (e) {
     throw new Error('Spreadsheet klien "' + r[1] + '" tidak bisa dibuka. Periksa apakah file masih ada di Drive.');
   }
@@ -325,18 +337,19 @@ function validasiTransaksi_(data, ctx) {
 
 /** Ubah data bersih menjadi baris sheet; null = kolom rumus (dilewati saat menulis). tgl(s) mengubah 'yyyy-MM-dd' jadi nilai sel. */
 function bangunBaris_(n, idDasar, tgl) {
+  const sumber = n.sumber === 'OCR' ? 'OCR' : 'WEBAPP', link = teksAman_(n.linkBukti);
   return n.baris.map(function (b, i) {
     const id = idDasar + '-' + (i + 1);
     if (n.sheet === 'REGISTER_BELI') {
       return [id, tgl(n.tanggal), teksAman_(n.noBukti), teksAman_(n.pihak), teksAman_(b.kodeBarang), null, null,
-        b.qty, b.harga, null, b.ppn, b.pph22, null, n.caraBayar, 'Aktif', 'WEBAPP', ''];
+        b.qty, b.harga, null, b.ppn, b.pph22, null, n.caraBayar, 'Aktif', sumber, link];
     }
     if (n.sheet === 'REGISTER_JUAL') {
       return [id, tgl(n.tanggal), teksAman_(n.noBukti), teksAman_(n.noFaktur), teksAman_(n.pihak), teksAman_(b.kodeBarang), null, null,
-        b.qty, b.harga, null, b.ppn, b.pph22, null, teksAman_(n.noBukpot), tgl(n.tglBukpot), n.caraBayar, 'Aktif', 'WEBAPP', ''];
+        b.qty, b.harga, null, b.ppn, b.pph22, null, teksAman_(n.noBukpot), tgl(n.tglBukpot), n.caraBayar, 'Aktif', sumber, link];
     }
     return [id, tgl(n.tanggal), teksAman_(n.noBukti), teksAman_(b.akun), null, teksAman_(n.uraian),
-      b.debet || '', b.kredit || '', 'Aktif', 'WEBAPP', '', teksAman_(n.catatan), teksAman_(n.pihak)];
+      b.debet || '', b.kredit || '', 'Aktif', sumber, link, teksAman_(n.catatan), teksAman_(n.pihak)];
   });
 }
 

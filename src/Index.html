@@ -10,7 +10,7 @@
     nav button[aria-current="page"] { background: #2f5d8f; font-weight: bold; }
     main { padding: 24px 16px; }
     section[hidden] { display: none; }
-    form { display: grid; gap: 12px; max-width: 420px; }
+    #formKlien { display: grid; gap: 12px; max-width: 420px; }
     label { display: grid; gap: 4px; font-weight: bold; }
     input, select { padding: 8px; font-size: 15px; border: 1px solid #aaa; border-radius: 4px; }
     .tombol { background: #1f3a5f; color: #fff; border: 0; padding: 10px 16px; font-size: 15px; border-radius: 4px; cursor: pointer; }
@@ -25,7 +25,7 @@
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    // shortcut: halaman selain Klien & Input Transaksi masih placeholder, diisi pada tahap berikutnya.
+    // shortcut: halaman selain Klien, Input Transaksi & Upload Nota masih placeholder, diisi pada tahap berikutnya.
     const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan', 'Export'];
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
@@ -49,6 +49,11 @@
       '<button class="tombol" type="submit">Buat klien</button>' +
       '</form><div id="pesanKlien" role="status" aria-live="polite" hidden></div>';
     initInputTransaksi(main.children[2]);
+    main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
+    const keInput = document.createElement('button');
+    keInput.className = 'tombol'; keInput.textContent = 'Buka Input Transaksi';
+    keInput.onclick = function () { buka(2); };
+    main.children[3].appendChild(keInput);
     const formKlien = document.getElementById('formKlien');
     const pesan = document.getElementById('pesanKlien');
     formKlien.tahun.value = new Date().getFullYear();
