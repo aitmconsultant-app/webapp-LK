@@ -311,7 +311,9 @@ function validasiOcr_(h, ctx) {
 function cocokBarang_(nama, barang) {
   const n = String(nama || '').toLowerCase().trim();
   if (!n) return '';
-  const persis = barang.filter(function (b) { return b.nama.toLowerCase().trim() === n; })[0];
+  const persis = barang.filter(function (b) {
+    return b.nama.toLowerCase().trim() === n || (b.alias || []).some(function (a) { return a.toLowerCase() === n; }); // alias = pernah dipetakan admin
+  })[0];
   if (persis) return persis.kode;
   const mirip = barang.filter(function (b) {
     const bn = b.nama.toLowerCase().trim();

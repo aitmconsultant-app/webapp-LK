@@ -10,12 +10,15 @@
     nav button[aria-current="page"] { background: #2f5d8f; font-weight: bold; }
     main { padding: 24px 16px; }
     section[hidden] { display: none; }
-    #formKlien { display: grid; gap: 12px; max-width: 420px; }
+    #formKlien { display: grid; gap: 12px; max-width: 900px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    #formKlien h3, #formKlien .penuh { grid-column: 1 / -1; margin: 8px 0 0; }
+    #formKlien input, #formKlien select { width: 100%; box-sizing: border-box; }
+    #formKlien small { font-weight: normal; color: #555; }
     label { display: grid; gap: 4px; font-weight: bold; }
     input, select { padding: 8px; font-size: 15px; border: 1px solid #aaa; border-radius: 4px; }
     .tombol { background: #1f3a5f; color: #fff; border: 0; padding: 10px 16px; font-size: 15px; border-radius: 4px; cursor: pointer; }
     .tombol:disabled { opacity: .6; cursor: wait; }
-    #pesanKlien { margin-top: 16px; padding: 12px; border-radius: 4px; max-width: 420px; }
+    #pesanKlien { margin-top: 16px; padding: 12px; border-radius: 4px; max-width: 900px; }
     #pesanKlien.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
     #pesanKlien.gagal { background: #fbe4e4; border: 1px solid #b33; }
   </style>
@@ -41,12 +44,29 @@
     main.children[1].innerHTML =
       '<h2>Klien Baru</h2>' +
       '<form id="formKlien" novalidate>' +
-      '<label>Nama klien <input name="nama" required autocomplete="off"></label>' +
-      '<label>NPWP (15/16 digit) <input name="npwp" required inputmode="numeric" placeholder="01.234.567.8-901.000"></label>' +
-      '<label>Jenis usaha <select name="jenisUsaha" required><option value="">-- Pilih --</option>' +
+      '<h3>Identitas wajib pajak</h3>' +
+      '<label>Nama wajib pajak * <input name="nama" required autocomplete="off"></label>' +
+      '<label>NPWP (15/16 digit) * <input name="npwp" required inputmode="numeric" placeholder="01.234.567.8-901.000"></label>' +
+      '<label>NPPKP <small>(opsional)</small> <input name="nppkp" autocomplete="off"></label>' +
+      '<label>Tanggal pengukuhan <small>(opsional)</small> <input name="tglPengukuhan" type="date"></label>' +
+      '<label class="penuh">Alamat <input name="alamat" autocomplete="off"></label>' +
+      '<label>Kota <input name="kota" autocomplete="off"></label>' +
+      '<label>No. telepon <input name="telepon" type="tel" autocomplete="off"></label>' +
+      '<label>KLU <small>(5 digit)</small> <input name="klu" inputmode="numeric" maxlength="5" placeholder="47111"></label>' +
+      '<label>Jenis usaha * <select name="jenisUsaha" required><option value="">-- Pilih --</option>' +
       '<option value="DAGANG">Dagang</option><option value="JASA">Jasa</option><option value="MANUFAKTUR">Manufaktur</option></select></label>' +
-      '<label>Tahun buku <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
-      '<button class="tombol" type="submit">Buat klien</button>' +
+      '<h3>Laporan keuangan</h3>' +
+      '<label>Tahun buku * <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
+      '<label>Periode laporan <select name="periode"><option value="Tahunan">Tahunan</option>' +
+      ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+        .map(function (b, i) { return '<option value="' + (i + 1) + '">Bulan ' + b + '</option>'; }).join('') + '</select></label>' +
+      '<label>Format laporan <select name="format"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
+      '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
+      '<label>Tarif PPh Badan (%) <input name="tarif" inputmode="decimal" value="11"><small>11 = fasilitas 50% × 22%</small></label>' +
+      '<label>Penandatangan <input name="penandatangan" autocomplete="off"></label>' +
+      '<label>Jabatan penandatangan <input name="jabatan" value="DIREKTUR" autocomplete="off"></label>' +
+      '<label>Kota & tanggal TTD <input name="kotaTglTtd" autocomplete="off" placeholder="Sidoarjo, 31 Maret 2027"></label>' +
+      '<p class="penuh"><button class="tombol" type="submit">Buat klien</button> <small>* wajib diisi</small></p>' +
       '</form><div id="pesanKlien" role="status" aria-live="polite" hidden></div>';
     initInputTransaksi(main.children[2]);
     main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
@@ -72,8 +92,8 @@
     formKlien.onsubmit = function (e) {
       e.preventDefault();
       const tombol = formKlien.querySelector('button');
-      const data = { nama: formKlien.nama.value, npwp: formKlien.npwp.value,
-        jenisUsaha: formKlien.jenisUsaha.value, tahun: formKlien.tahun.value };
+      const data = {};
+      new FormData(formKlien).forEach(function (v, k) { data[k] = v; });
       tombol.disabled = true; tombol.textContent = 'Memproses...';
       pesan.hidden = true;
       function selesai() { tombol.disabled = false; tombol.textContent = 'Buat klien'; }
@@ -81,6 +101,7 @@
         .withSuccessHandler(function (h) {
           selesai(); formKlien.reset(); formKlien.tahun.value = new Date().getFullYear();
           tampilPesan('sukses', 'Klien "' + h.nama + '" berhasil dibuat (ID ' + h.idKlien + ').', h.url);
+          document.dispatchEvent(new CustomEvent('klienBaru'));
         })
         .withFailureHandler(function (err) {
           selesai();

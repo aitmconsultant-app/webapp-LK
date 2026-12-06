@@ -82,4 +82,29 @@ assert.deepStrictEqual(Object.keys(T.buktiAktif_(isi, 'KAS', 'kk-1')), ['KK-2'])
 assert.deepStrictEqual(T.barisAktif_(isi, 'KAS', 'KK-2').map(x => x.baris), [4, 5]);
 assert.strictEqual(T.hitungSaran_('REGISTER_BELI', [tanpaPetik(rb)])['cv alfa'].caraBayar, 'Bank');
 
+
+// barang baru & alias nama nota (siapkanBarang_)
+{
+  const master = [['Kode_Barang', 'Nama_Barang', 'Satuan', 'Qty_Awal', 'Harga_Awal', 'Nilai_Awal', 'Harga_Jual', 'Status', '', 'Alias_Nota'],
+    ['BRG-001', 'Gula Pasir', 'kg', 0, 0, 0, '', 'Aktif', '', 'Gula Pasir Lokal; GULA 1KG'],
+    ['BRG-007', 'Garam', 'pcs', 0, 0, 0, '', 'Nonaktif', '', '']];
+  const barang = T.barangDariIsi_(master);
+  assert.deepStrictEqual(barang, [{ kode: 'BRG-001', nama: 'Gula Pasir', alias: ['Gula Pasir Lokal', 'GULA 1KG'] }]);
+  const r = T.siapkanBarang_([
+    { kodeBarang: '__BARU__', namaBaru: ' Tepung  Terigu ', satuanBaru: 'sak', namaOcr: 'Tepung Terigu Cap Kunci', qty: 1 },
+    { kodeBarang: '__BARU__', namaBaru: 'tepung terigu', qty: 2 },            // nama sama dalam satu bukti -> kode sama, tidak dobel
+    { kodeBarang: '__BARU__', namaBaru: 'gula pasir', qty: 3 },               // sudah ada di master -> pakai kode lama
+    { kodeBarang: 'BRG-001', namaOcr: 'Gula Kristal Putih', qty: 4 },         // dipetakan ke barang lama -> jadi alias
+    { kodeBarang: 'BRG-001', namaOcr: 'gula pasir lokal', qty: 5 }            // alias sudah dikenal -> tidak ditambah lagi
+  ], barang, ['BRG-001', 'BRG-007']);
+  assert.deepStrictEqual(r.baris.map(b => b.kodeBarang), ['BRG-008', 'BRG-008', 'BRG-001', 'BRG-001', 'BRG-001']);
+  assert.deepStrictEqual(r.baru, [{ kode: 'BRG-008', nama: 'Tepung Terigu', satuan: 'sak', alias: 'Tepung Terigu Cap Kunci' }]);
+  assert.deepStrictEqual(r.alias, [{ kode: 'BRG-001', alias: 'Gula Kristal Putih' }]);
+  assert.ok(!('namaBaru' in r.baris[0]) && !('namaOcr' in r.baris[3]));
+  assert.throws(() => T.siapkanBarang_([{ kodeBarang: '__BARU__', namaBaru: ' ' }], [], []), /Baris 1: nama barang baru wajib/);
+  // hasilnya lolos validasi bila kode baru dianggap aktif
+  const v = T.validasiTransaksi_({ sheet: 'REGISTER_BELI', tanggal: '2026-03-01', noBukti: 'B-1', pihak: 'Toko A', caraBayar: 'Kas',
+    baris: r.baris.slice(0, 1).map(b => Object.assign(b, { harga: 1000 })) }, Object.assign(ctx(), { barangAktif: { 'BRG-008': 1 } }));
+  assert.strictEqual(v.baris[0].kodeBarang, 'BRG-008');
+}
 console.log('OK: semua uji transaksi lulus');

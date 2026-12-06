@@ -121,4 +121,11 @@ const rr = T.bangunBaris_(Object.assign({}, T.validasiTransaksi_(d.register.shee
 assert.deepStrictEqual([rr[0][18], rr[0][19]], ['OCR', "'L"]);
 assert.strictEqual(T.bangunBaris_(T.validasiTransaksi_(dj, ctxSimpan), 'TX-3', s => s)[0][9], 'WEBAPP');
 
+// cocokBarang_: nama persis, alias yang pernah dipetakan admin, atau satu-satunya kandidat mirip
+{
+  const brg = [{ kode: 'BRG-001', nama: 'Gula Pasir', alias: ['Gula Pasir Lokal'] }, { kode: 'BRG-002', nama: 'Minyak Goreng', alias: [] }];
+  assert.strictEqual(O.cocokBarang_('gula pasir lokal', brg), 'BRG-001');
+  assert.strictEqual(O.cocokBarang_('Minyak Goreng Kemasan 2L', brg), 'BRG-002');
+  assert.strictEqual(O.cocokBarang_('Tepung Terigu', brg), '');
+}
 console.log('OK: semua uji OCR lulus');

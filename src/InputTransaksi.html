@@ -13,6 +13,7 @@
   .it-pesan.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
   .it-pesan.gagal { background: #fbe4e4; border: 1px solid #b33; }
   .tombol-2 { background: #fff; color: #1f3a5f; border: 1px solid #1f3a5f; padding: 8px 14px; font-size: 14px; border-radius: 4px; cursor: pointer; }
+  .it-baru { display: grid; gap: 4px; margin-top: 4px; }
   .tombol-hapus { background: none; border: 0; color: #b33; font-size: 18px; cursor: pointer; }
   .it-ac { position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin: 0; padding: 0; list-style: none;
     background: #fff; border: 1px solid #888; max-height: 260px; overflow-y: auto; min-width: 280px; }
@@ -70,6 +71,7 @@ function initInputTransaksi(el) {
   let DATA = null, editNo = '', sedangProses = false;
   let OCR = null;  // hasil ocrNota: draft yang belum disimpan
   let NOTA = null; // file nota tersimpan di Drive ({id, nama, url}); ikut disimpan sebagai Link_Bukti
+  const BARU = '__BARU__'; // sama dengan BARANG_BARU di Transaksi.js
   const LABEL = { KAS: 'KAS', BANK: 'BANK', JM: 'Jurnal Memorial (JM)', REGISTER_BELI: 'Register Beli', REGISTER_JUAL: 'Register Jual' };
   const jenis = function () { return $('itJenis').value; };
   const isJurnal = function () { return ['KAS', 'BANK', 'JM'].indexOf(jenis()) !== -1; };
@@ -91,10 +93,16 @@ function initInputTransaksi(el) {
   }
 
   // ---- klien & data (COA dimuat sekali per klien)
-  google.script.run.withSuccessHandler(function (list) {
-    opsi($('itKlien'), list.map(function (k) { return [k.id, k.nama + ' (' + k.jenis + ' ' + k.tahun + ')']; }),
-      list.length ? '-- Pilih klien --' : 'Belum ada klien aktif');
-  }).withFailureHandler(gagal).daftarKlienAktif();
+  function muatDaftarKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      const dipilih = $('itKlien').value; // pilihan & form yang sedang diisi tidak terganggu
+      opsi($('itKlien'), list.map(function (k) { return [k.id, k.nama + ' (' + k.jenis + ' ' + k.tahun + ')']; }),
+        list.length ? '-- Pilih klien --' : 'Belum ada klien aktif');
+      $('itKlien').value = dipilih;
+    }).withFailureHandler(gagal).daftarKlienAktif();
+  }
+  muatDaftarKlien();
+  document.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah buatKlienBaru sukses
 
   $('itKlien').onchange = function () { muat(true); };
   function muat(gantiKlien) {
@@ -163,11 +171,22 @@ function initInputTransaksi(el) {
       ['debet', 'kredit'].forEach(function (k) { if (nilai[k] !== undefined && nilai[k] !== '') tr.querySelector('[name=' + k + ']').value = nilai[k]; });
       pasangCari(akun);
     } else {
-      tr.innerHTML = '<td><select name="kodeBarang" aria-label="Barang"></select></td>' +
+      tr.innerHTML = '<td><select name="kodeBarang" aria-label="Barang"></select>' +
+        '<div class="it-baru" hidden><input name="namaBaru" aria-label="Nama barang baru" placeholder="Nama barang baru" autocomplete="off">' +
+        '<input name="satuanBaru" aria-label="Satuan barang baru" placeholder="Satuan (pcs, kg, dus...)" autocomplete="off"></div>' +
+        '<input type="hidden" name="namaOcr"></td>' +
         '<td>' + angkaInput('qty') + '</td><td>' + angkaInput('harga') + '</td><td>' + angkaInput('ppn') + '</td><td>' + angkaInput('pph22') + '</td>';
       const sel = tr.querySelector('select');
-      opsi(sel, DATA.barang.map(function (b) { return [b.kode, b.kode + ' - ' + b.nama]; }), DATA.barang.length ? '-- Pilih barang --' : 'Master barang kosong');
+      opsi(sel, [[BARU, '+ Tambah barang baru']].concat(DATA.barang.map(function (b) { return [b.kode, b.kode + ' - ' + b.nama]; })),
+        DATA.barang.length ? '-- Pilih barang yang sudah ada --' : '-- Belum ada barang: pilih "+ Tambah barang baru" --');
       Object.keys(nilai).forEach(function (k) { const i = tr.querySelector('[name=' + k + ']'); if (i && nilai[k] !== undefined) i.value = nilai[k]; });
+      const baru = tr.querySelector('.it-baru');
+      sel.addEventListener('change', function (e) {
+        baru.hidden = sel.value !== BARU;
+        if (!baru.hidden && !baru.firstChild.value) baru.firstChild.value = tr.querySelector('[name=namaOcr]').value;
+        if (!baru.hidden && e.isTrusted) baru.firstChild.focus();
+      });
+      baru.hidden = sel.value !== BARU;
     }
     const td = document.createElement('td');
     const del = document.createElement('button');
@@ -294,7 +313,7 @@ function initInputTransaksi(el) {
     google.script.run.withSuccessHandler(function (h) {
       sedangProses = false;
       pesan('sukses', (h.edit ? 'Perubahan bukti ' : 'Bukti ') + h.noBukti + ' tersimpan (' + h.jumlahBaris + ' baris).' +
-        (h.edit ? ' Versi lama ditandai Batal.' : ''));
+        (h.edit ? ' Versi lama ditandai Batal.' : '') + (h.barangBaru && h.barangBaru.length ? ' Barang baru ditambahkan: ' + h.barangBaru.join(', ') + '.' : ''));
       buangDraft(); keluarEdit(); kosongkanForm(); tombol(false); muat(false);
     }).withFailureHandler(gagal).simpanTransaksi($('itKlien').value, kumpulkan());
   };
@@ -370,10 +389,10 @@ function initInputTransaksi(el) {
       const el = m ? (tr && tr.querySelector(m[2] === 'akun' ? '.akun' : '[name=' + m[2] + ']')) : f[k];
       if (el) el.classList.add('ragu');
     });
-    if (reg) d.baris.forEach(function (b, i) { // nama barang hasil OCR sebagai petunjuk saat kode belum cocok
+    if (reg) d.baris.forEach(function (b, i) { // nama di nota belum dikenal: tawarkan sebagai barang baru, atau admin pilih barang lama
       const sel = $('itBody').querySelectorAll('tr')[i].querySelector('select');
       if (sel && b.namaOcr) sel.title = 'Di nota: ' + b.namaOcr;
-      if (sel && !b.kodeBarang && b.namaOcr) sel.options[0].text = '-- Pilih (di nota: ' + b.namaOcr.slice(0, 40) + ') --';
+      if (sel && !b.kodeBarang && b.namaOcr) { sel.value = BARU; sel.dispatchEvent(new Event('change')); sel.classList.add('ragu'); }
     });
   }
 
@@ -414,6 +433,8 @@ function initInputTransaksi(el) {
       if (dj && dj.saranAkun) cat.push('Saran akun: ' + dj.saranAkun + '.');
       if (isJurnal() && dj && !dj.saranAkun) cat.push('Belum ada saran akun untuk pihak ini: pilih akun yang ditandai kuning.');
       if (!isJurnal() && dj && dj.catatanDiskon) cat.push(dj.catatanDiskon);
+      if (!isJurnal() && dj && dj.baris.some(function (b) { return !b.kodeBarang && b.namaOcr; }))
+        cat.push('Barang yang belum dikenal diusulkan sebagai barang baru. Jika sebenarnya sama dengan barang yang sudah ada, pilih barang itu: nama di nota akan diingat untuk nota berikutnya.');
       if (cat.length) {
         const p = document.createElement('p'); p.style.margin = '6px 0 0';
         p.textContent = 'Periksa kolom berwarna kuning:';

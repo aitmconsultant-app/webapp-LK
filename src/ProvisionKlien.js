@@ -4,6 +4,7 @@
  * di folder 01_TEMPLATE dengan nama persis: "Modul_Dagang", "Modul_Jasa", "Modul_Manufaktur".
  */
 var JENIS_USAHA_VALID = ['DAGANG', 'JASA', 'MANUFAKTUR'];
+var FORMAT_LAPORAN_VALID = ['Dua Kolom', 'Bulan Ini'];
 
 function buatKlienBaru(form) {
   // 1) Izin pemilik & validasi form.
@@ -48,9 +49,13 @@ function buatKlienBaru(form) {
     const profil = ss.getSheetByName('PROFIL');
     if (!profil) throw new Error('Tab PROFIL tidak ditemukan pada template "' + namaTemplate + '".');
     profil.getRange('B4').setNumberFormat('@'); // NPWP disimpan sebagai teks agar angka 0 di depan tidak hilang.
-    profil.getRange('B2:B4').setValues([[idKlien], [data.nama], [data.npwp]]);
-    profil.getRange('B10').setValue(data.jenis);
-    profil.getRange('B12').setValue(data.tahun);
+    const p = data.profil;
+    // PROFIL B2..B18 (urutan baris template). Teks diberi awalan ' (teksAman_) agar tidak terbaca sebagai rumus.
+    profil.getRange('B2:B18').setValues([[idKlien], [teksAman_(data.nama)], [data.npwp], [teksAman_(p.nppkp)], [teksAman_(p.alamat)],
+      [teksAman_(p.kota)], [teksAman_(p.telepon)], [teksAman_(p.klu)], [data.jenis],
+      [p.tglPengukuhan ? Utilities.parseDate(p.tglPengukuhan, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : ''],
+      [data.tahun], [teksAman_(p.penandatangan)], [teksAman_(p.jabatan)], [teksAman_(p.kotaTglTtd)],
+      [p.periode], [p.format], [p.tarif]]);
     const jumlahCoa = isiCoaDariMaster_(ss, masterAdmin, data.jenis);
 
     // 6) Catat di KLIEN dan _LOG.
@@ -107,7 +112,42 @@ function validasiKlien_(form, barisKlien) {
   });
   if (dobel) throw new Error('Klien dengan NPWP ' + npwp + ' untuk tahun buku ' + tahun + ' sudah terdaftar.');
 
-  return { nama: nama, npwp: npwp, jenis: jenis, tahun: tahun };
+  return { nama: nama, npwp: npwp, jenis: jenis, tahun: tahun, profil: validasiProfil_(form) };
+}
+
+/** Isian PROFIL selain identitas utama. Semua opsional kecuali yang punya nilai bawaan. */
+function validasiProfil_(form) {
+  const teks = function (k, label, maks) {
+    const v = String(form[k] || '').trim().replace(/\s+/g, ' ');
+    if (v.length > maks) throw new Error(label + ' maksimal ' + maks + ' karakter.');
+    return v;
+  };
+  const p = {
+    nppkp: teks('nppkp', 'NPPKP', 50), alamat: teks('alamat', 'Alamat', 300), kota: teks('kota', 'Kota', 60),
+    telepon: teks('telepon', 'No. telepon', 30), klu: teks('klu', 'KLU', 5), penandatangan: teks('penandatangan', 'Penandatangan', 100),
+    jabatan: teks('jabatan', 'Jabatan penandatangan', 60).toUpperCase() || 'DIREKTUR', kotaTglTtd: teks('kotaTglTtd', 'Kota & tanggal TTD', 100)
+  };
+  if (p.telepon && !/^[0-9+()\-\s]+$/.test(p.telepon)) throw new Error('No. telepon hanya boleh berisi angka, spasi, +, -, atau tanda kurung.');
+  if (p.klu && !/^\d{5}$/.test(p.klu)) throw new Error('KLU harus 5 digit angka, misalnya 47111.');
+
+  p.tglPengukuhan = String(form.tglPengukuhan || '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.tglPengukuhan);
+  if (p.tglPengukuhan && (!m || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() !== +m[3])) {
+    throw new Error('Tanggal pengukuhan tidak valid.');
+  }
+
+  const periode = String(form.periode || 'Tahunan').trim();
+  if (periode === 'Tahunan') p.periode = 'Tahunan';
+  else if (/^(?:[1-9]|1[0-2])$/.test(periode)) p.periode = Number(periode); // rumus template: ISNUMBER(B16) = laporan bulanan
+  else throw new Error('Periode laporan harus "Tahunan" atau bulan 1-12.');
+
+  p.format = String(form.format || 'Dua Kolom').trim();
+  if (FORMAT_LAPORAN_VALID.indexOf(p.format) === -1) throw new Error('Format laporan harus "Dua Kolom" atau "Bulan Ini".');
+
+  const tarif = String(form.tarif == null || form.tarif === '' ? '11' : form.tarif).trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(tarif) || Number(tarif) > 100) throw new Error('Tarif PPh Badan harus persen 0-100, misalnya 11 atau 22.');
+  p.tarif = Math.round(Number(tarif) * 100) / 10000; // 11 (%) -> 0.11, sesuai PROFIL!B18
+  return p;
 }
 
 /**

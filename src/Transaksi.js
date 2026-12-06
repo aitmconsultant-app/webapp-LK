@@ -13,6 +13,9 @@ var LAYOUT = {
   REGISTER_JUAL: { label: 'Register Jual', no: 2, status: 17, sumber: 18, link: 19, lebar: 20, rumus: [6, 7, 10, 13] }
 };
 var CARA_BAYAR = ['Kas', 'Bank', 'Kredit'];
+var BARANG_BARU = '__BARU__'; // nilai pilihan "+ Tambah barang baru" di form register
+var BARANG_MAX_ROW = 500;     // rumus template (MUTASI_STOK, F Nilai_Awal) hanya membaca MASTER_BARANG baris 2..500
+var KOL_ALIAS = 9;            // kolom J MASTER_BARANG/MASTER_ITEM: nama di nota yang sudah dipetakan ke barang ini
 
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
 
@@ -62,6 +65,7 @@ function simpanTransaksi(idKlien, data) {
   if (LAYOUT[sheet].lebar === 13) pastikanKolomPihak_(sh);
   const edit = String(data.editNoBukti || '').trim();
   const link = data.notaFileId ? linkNota_(idKlien, data.notaFileId) : '';
+  const L = LAYOUT[sheet];
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada penyimpanan lain. Tunggu sebentar lalu coba lagi.');
@@ -69,14 +73,22 @@ function simpanTransaksi(idKlien, data) {
     const isi = bacaIsi_(sh);
     const lama = edit ? barisAktif_(isi, sheet, edit) : [];
     if (edit && !lama.length) throw new Error('Bukti "' + edit + '" yang akan diedit tidak ditemukan atau sudah dibatalkan.');
-    const norm = validasiTransaksi_(data, {
+    // Barang baru / nama nota dipetakan ke barang lama: dihitung dulu, ditulis ke master hanya setelah validasi lolos.
+    const shB = L.lebar === 13 ? null : sheetBarang_(ss);
+    if (shB && shB.getMaxColumns() <= KOL_ALIAS) shB.insertColumnsAfter(shB.getMaxColumns(), KOL_ALIAS + 1 - shB.getMaxColumns());
+    const isiB = shB ? shB.getRange(1, 1, Math.min(BARANG_MAX_ROW, shB.getMaxRows()), Math.max(KOL_ALIAS + 1, shB.getLastColumn())).getValues() : [];
+    const siap = L.lebar === 13 ? { baris: data.baris, baru: [], alias: [] }
+      : siapkanBarang_(data.baris || [], barangDariIsi_(isiB), isiB.slice(1).map(function (r) { return String(r[0]).trim(); }));
+    const aktifB = setDari_(barangDariIsi_(isiB));
+    siap.baru.forEach(function (b) { aktifB[b.kode] = true; });
+    const norm = validasiTransaksi_(Object.assign({}, data, { baris: siap.baris }), {
       tahun: tahunBuku_(ss),
       akunAktif: bacaCoa_(ss).set,
-      barangAktif: setDari_(bacaBarang_(ss)),
+      barangAktif: aktifB,
       buktiAktif: buktiAktif_(isi, sheet, edit)
     });
     // Sumber OCR hanya bila ada file nota; edit tanpa nota baru mempertahankan sumber & link versi lama.
-    const L = LAYOUT[sheet];
+    if (siap.baru.length || siap.alias.length) tulisBarang_(shB, isiB, siap);
     norm.sumber = link ? (data.sumber === 'OCR' ? 'OCR' : 'WEBAPP') : lama.length ? String(lama[0].nilai[L.sumber] || 'WEBAPP') : 'WEBAPP';
     norm.linkBukti = link || (lama.length ? String(lama[0].nilai[L.link] || '') : '');
     const tz = ss.getSpreadsheetTimeZone();
@@ -95,7 +107,8 @@ function simpanTransaksi(idKlien, data) {
       lama.length ? JSON.stringify(lama.map(function (x) { return x.nilai; })) : '', JSON.stringify(rows),
       String(data.alasan || ''));
     SpreadsheetApp.flush();
-    return { noBukti: norm.noBukti, jumlahBaris: rows.length, edit: !!edit };
+    return { noBukti: norm.noBukti, jumlahBaris: rows.length, edit: !!edit,
+      barangBaru: siap.baru.map(function (b) { return b.kode + ' - ' + b.nama; }) };
   } finally {
     lock.releaseLock();
   }
@@ -175,12 +188,35 @@ function bacaCoa_(ss) {
   return { aktif: aktif, set: setDari_(aktif) };
 }
 
+function sheetBarang_(ss) { return ss.getSheetByName('MASTER_BARANG') || ss.getSheetByName('MASTER_ITEM'); }
+
 function bacaBarang_(ss) {
-  const sh = ss.getSheetByName('MASTER_BARANG') || ss.getSheetByName('MASTER_ITEM');
-  if (!sh) return [];
-  return sh.getDataRange().getValues().slice(1).filter(function (r) {
-    return String(r[0]).trim() && String(r[7]).trim().toLowerCase() === 'aktif';
-  }).map(function (r) { return { kode: String(r[0]).trim(), nama: String(r[1]) }; });
+  const sh = sheetBarang_(ss);
+  return sh ? barangDariIsi_(sh.getDataRange().getValues()) : [];
+}
+
+/** Tulis barang baru di baris kosong pertama (kolom F rumus dilewati) dan tambahkan alias nama nota di kolom J. */
+function tulisBarang_(sh, isiB, siap) {
+  if (!sh) throw new Error('Klien ini tidak memiliki tab MASTER_BARANG.');
+  if (siap.alias.length && String(isiB[0][KOL_ALIAS] || '').trim() === '') sh.getRange(1, KOL_ALIAS + 1).setValue('Alias_Nota').setFontWeight('bold');
+  siap.alias.forEach(function (a) {
+    for (let i = 1; i < isiB.length; i++) if (String(isiB[i][0]).trim() === a.kode) {
+      const lama = String(isiB[i][KOL_ALIAS] || '').trim();
+      isiB[i][KOL_ALIAS] = lama ? lama + '; ' + a.alias : a.alias;
+      sh.getRange(i + 1, KOL_ALIAS + 1).setValue(teksAman_(isiB[i][KOL_ALIAS]));
+      return;
+    }
+  });
+  let i = 1;
+  siap.baru.forEach(function (b) {
+    while (i < isiB.length && String(isiB[i][0]).trim() !== '') i++;
+    if (i >= BARANG_MAX_ROW) throw new Error('MASTER_BARANG penuh (maksimal ' + (BARANG_MAX_ROW - 1) + ' barang, batas rumus template).');
+    sh.getRange(i + 1, 1, 1, 3).setValues([[b.kode, teksAman_(b.nama), teksAman_(b.satuan)]]);
+    sh.getRange(i + 1, 4, 1, 2).setValues([[0, 0]]);
+    sh.getRange(i + 1, 8).setValue('Aktif');
+    if (b.alias) sh.getRange(i + 1, KOL_ALIAS + 1).setValue(teksAman_(b.alias));
+    isiB[i][0] = b.kode;
+  });
 }
 
 function pastikanKolomPihak_(sh) {
@@ -210,6 +246,51 @@ function catatLog_(ss, email, aksi, tab, baris, lama, baru, alasan) {
 function teksAman_(v) {
   const s = String(v == null ? '' : v).trim();
   return s === '' ? '' : "'" + s;
+}
+
+/** Barang aktif dari isi tab master (baris 1 = header). alias = nama di nota yang pernah dipetakan ke barang ini. */
+function barangDariIsi_(isi) {
+  return isi.slice(1).filter(function (r) {
+    return String(r[0]).trim() && String(r[7]).trim().toLowerCase() === 'aktif';
+  }).map(function (r) {
+    return { kode: String(r[0]).trim(), nama: String(r[1]),
+      alias: String(r[KOL_ALIAS] || '').split(';').map(function (x) { return x.trim(); }).filter(String) };
+  });
+}
+
+/**
+ * Baris form register -> kodeBarang final. "__BARU__" + namaBaru = barang baru (kode BRG-nnn berikutnya; nama yang
+ * sudah ada dipakai ulang, tidak dobel). Barang lama dipilih untuk nama nota yang belum dikenal = alias, supaya
+ * nota berikutnya langsung cocok. semuaKode = kode di master termasuk nonaktif (agar nomor tidak bentrok).
+ */
+function siapkanBarang_(baris, barang, semuaKode) {
+  const kunci = function (s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
+  const kenal = {};
+  barang.forEach(function (b) { kenal[kunci(b.nama)] = b.kode; b.alias.forEach(function (a) { kenal[kunci(a)] = b.kode; }); });
+  let no = semuaKode.reduce(function (m, k) { const x = /^BRG-(\d+)$/i.exec(k); return x ? Math.max(m, +x[1]) : m; }, 0);
+  const baru = [], alias = [];
+  const out = baris.map(function (b, i) {
+    b = Object.assign({}, b);
+    const nota = String(b.namaOcr || '').trim();
+    if (b.kodeBarang === BARANG_BARU) {
+      const nama = String(b.namaBaru || '').trim().replace(/\s+/g, ' ');
+      if (!nama) throw new Error('Baris ' + (i + 1) + ': nama barang baru wajib diisi.');
+      if (nama.length > 100) throw new Error('Baris ' + (i + 1) + ': nama barang maksimal 100 karakter.');
+      if (!kenal[kunci(nama)]) {
+        kenal[kunci(nama)] = 'BRG-' + ('00' + (++no)).slice(-3);
+        const item = { kode: kenal[kunci(nama)], nama: nama, satuan: String(b.satuanBaru || '').trim() };
+        if (nota && kunci(nota) !== kunci(nama)) { item.alias = nota; kenal[kunci(nota)] = item.kode; }
+        baru.push(item);
+      }
+      b.kodeBarang = kenal[kunci(nama)];
+    } else if (b.kodeBarang && nota && !kenal[kunci(nota)]) {
+      alias.push({ kode: String(b.kodeBarang).trim(), alias: nota });
+      kenal[kunci(nota)] = String(b.kodeBarang).trim();
+    }
+    delete b.namaBaru; delete b.satuanBaru; delete b.namaOcr;
+    return b;
+  });
+  return { baris: out, baru: baru, alias: alias };
 }
 
 function setDari_(list) {
@@ -397,5 +478,6 @@ function hitungSaran_(sheet, isi) {
 
 if (typeof module !== 'undefined') {
   module.exports = { teksAman_: teksAman_, segmen_: segmen_, validasiTransaksi_: validasiTransaksi_, bangunBaris_: bangunBaris_,
-    keForm_: keForm_, hitungSaran_: hitungSaran_, buktiAktif_: buktiAktif_, barisAktif_: barisAktif_ };
+    keForm_: keForm_, hitungSaran_: hitungSaran_, buktiAktif_: buktiAktif_, barisAktif_: barisAktif_,
+    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_ };
 }
