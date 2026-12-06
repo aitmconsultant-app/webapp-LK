@@ -36,7 +36,7 @@ function initInputTransaksi(el) {
     '<fieldset id="itOcr" hidden><legend>Isi dari foto/PDF nota (OCR)</legend>' +
     '<p style="margin:4px 0 8px">JPG, PNG, atau PDF, maksimal 5 MB. Hasil OCR hanya mengisi form sebagai draft; tidak ada yang tersimpan sebelum Anda klik Simpan.</p>' +
     '<input type="file" id="itFile" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" aria-label="File nota"> ' +
-    '<button type="button" class="tombol" id="itBaca">Baca nota</button></fieldset>' +
+    '<button type="button" class="tombol" id="itBaca">Upload</button></fieldset>' +
     '<form id="itForm" hidden novalidate>' +
     '<div id="itEditInfo" class="it-info" hidden></div>' +
     '<div id="itOcrInfo" class="it-info" hidden></div>' +
@@ -352,13 +352,13 @@ function initInputTransaksi(el) {
     if (!MIME_OK[mime]) return pesan('gagal', 'Jenis file tidak didukung. Hanya JPG, PNG, atau PDF yang diterima.');
     if (file.size > 5 * 1024 * 1024) return pesan('gagal', 'Ukuran file ' + (file.size / 1048576).toFixed(1) + ' MB melebihi batas 5 MB.');
     if (editNo) keluarEdit();
-    sedangProses = true; tombol(true); $('itBaca').textContent = 'Membaca nota...';
+    sedangProses = true; tombol(true); $('itBaca').textContent = 'Mengunggah...';
     pesan('', 'Mengunggah dan membaca nota. Biasanya 10–30 detik...');
     const rd = new FileReader();
-    rd.onerror = function () { gagal({ message: 'File gagal dibaca di browser. Coba pilih ulang file.' }); $('itBaca').textContent = 'Baca nota'; };
+    rd.onerror = function () { gagal({ message: 'File gagal dibaca di browser. Coba pilih ulang file.' }); $('itBaca').textContent = 'Upload'; };
     rd.onload = function () {
       google.script.run.withSuccessHandler(function (r) {
-        sedangProses = false; tombol(false); $('itBaca').textContent = 'Baca nota';
+        sedangProses = false; tombol(false); $('itBaca').textContent = 'Upload';
         $('itFile').value = '';
         NOTA = r.file;
         if (r.error) {
@@ -370,7 +370,7 @@ function initInputTransaksi(el) {
         const d = r.draft, target = d.jurnal.sheet;
         $('itJenis').value = target;
         gantiJenis(); // mengisi form dari draft lewat isiDraft()
-      }).withFailureHandler(function (e) { $('itBaca').textContent = 'Baca nota'; gagal(e); })
+      }).withFailureHandler(function (e) { $('itBaca').textContent = 'Upload'; gagal(e); })
         .ocrNota($('itKlien').value, { nama: file.name, mime: mime, base64: String(rd.result).split(',')[1] || '' });
     };
     rd.readAsDataURL(file);

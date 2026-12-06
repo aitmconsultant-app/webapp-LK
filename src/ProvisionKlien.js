@@ -5,6 +5,28 @@
  */
 var JENIS_USAHA_VALID = ['DAGANG', 'JASA', 'MANUFAKTUR'];
 var FORMAT_LAPORAN_VALID = ['Dua Kolom', 'Bulan Ini'];
+// Isian PROFIL yang diisi dari web: nama field form -> baris kolom B tab PROFIL.
+var PROFIL_BARIS = { id: 2, nama: 3, npwp: 4, nppkp: 5, alamat: 6, kota: 7, telepon: 8, klu: 9, jenisUsaha: 10, tglPengukuhan: 11,
+  tahun: 12, penandatangan: 13, jabatan: 14, kotaTglTtd: 15, periode: 16, format: 17, tarif: 18,
+  kodePos: 27, bidangUsaha: 28, namaKuasa: 29, jabatanKuasa: 30 };
+var BULAN_UPPER_ = '"JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"';
+// Baris 27..40 PROFIL. Harus sama dengan PROFIL_TAMBAHAN di template/build_all_templates.py.
+var PROFIL_TAMBAHAN = [
+  ['Kode_Pos', '', 'Kode pos (5 digit)'],
+  ['Bidang_Usaha', '', 'Uraian usaha, misal: Perdagangan eceran bahan pokok'],
+  ['Nama_Kuasa', '', 'Nama kuasa (opsional)'],
+  ['Jabatan_Kuasa', '', 'Jabatan kuasa (opsional)'],
+  ['Bulan_Tahun_Buku', '="01 - 12"', 'Bulan awal - akhir tahun buku (template memakai tahun kalender)'],
+  ['Label_Tahun_Buku', '="JANUARI S/D DESEMBER "&B12', 'Rumus otomatis'],
+  ['Per_Tahun_Ini', '=B20', 'Rumus otomatis: 31 Desember tahun buku'],
+  ['Per_Tahun_Lalu', '=DATE(B12-1,12,31)', 'Rumus otomatis: 31 Desember tahun lalu'],
+  ['Tahun_Ini', '=B12', 'Rumus otomatis'],
+  ['Tahun_Lalu', '=B12-1', 'Rumus otomatis'],
+  ['Per_Bulan_Ini', '=DAY(B23)&" "&CHOOSE(B21,' + BULAN_UPPER_ + ')&" "&B12', 'Rumus otomatis: akhir periode laporan'],
+  ['Label_Periode_Bulan_Ini', '="PERIODE JANUARI S/D "&CHOOSE(B21,' + BULAN_UPPER_ + ')&" "&B12', 'Rumus otomatis'],
+  ['Per_Bulan_Berjalan_Aktiva', '=EOMONTH(B23,-1)', 'Rumus otomatis: akhir bulan sebelum periode laporan (kolom pembanding neraca)'],
+  ['Per_Tahun_Lalu_Aktiva', '=DATE(B12-1,12,31)', 'Rumus otomatis: 31 Desember tahun lalu']
+];
 
 function buatKlienBaru(form) {
   // 1) Izin pemilik & validasi form.
@@ -46,20 +68,11 @@ function buatKlienBaru(form) {
     // 5) Isi PROFIL + COA relevan dari MASTER_COA.
     const idKlien = 'KLN-' + new Date().getTime();
     const ss = SpreadsheetApp.openById(salinan.getId());
-    const profil = ss.getSheetByName('PROFIL');
-    if (!profil) throw new Error('Tab PROFIL tidak ditemukan pada template "' + namaTemplate + '".');
-    profil.getRange('B4').setNumberFormat('@'); // NPWP disimpan sebagai teks agar angka 0 di depan tidak hilang.
-    const p = data.profil;
-    // PROFIL B2..B18 (urutan baris template). Teks diberi awalan ' (teksAman_) agar tidak terbaca sebagai rumus.
-    profil.getRange('B2:B18').setValues([[idKlien], [teksAman_(data.nama)], [data.npwp], [teksAman_(p.nppkp)], [teksAman_(p.alamat)],
-      [teksAman_(p.kota)], [teksAman_(p.telepon)], [teksAman_(p.klu)], [data.jenis],
-      [p.tglPengukuhan ? Utilities.parseDate(p.tglPengukuhan, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : ''],
-      [data.tahun], [teksAman_(p.penandatangan)], [teksAman_(p.jabatan)], [teksAman_(p.kotaTglTtd)],
-      [p.periode], [p.format], [p.tarif]]);
+    tulisProfil_(ss, idKlien, data);
     const jumlahCoa = isiCoaDariMaster_(ss, masterAdmin, data.jenis);
 
     // 6) Catat di KLIEN dan _LOG.
-    klienSheet.appendRow([idKlien, data.nama, "'" + data.npwp, data.jenis, data.tahun,
+    klienSheet.appendRow([idKlien, teksAman_(data.nama), "'" + data.npwp, data.jenis, data.tahun,
       salinan.getId(), folderTahun.getId(), 'Aktif', email, new Date()]);
     masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'buatKlienBaru', data.nama, '', idKlien,
       'Klien baru dari template ' + namaTemplate + ' (' + jumlahCoa + ' akun dari MASTER_COA)']);
@@ -81,8 +94,118 @@ function buatKlienBaru(form) {
   }
 }
 
-/** Validasi murni (tanpa layanan Google) supaya bisa diuji di Node. Melempar Error berbahasa Indonesia. */
-function validasiKlien_(form, barisKlien) {
+/** Halaman Klien: semua klien terdaftar (termasuk nonaktif), urut nama. */
+function daftarKlien() {
+  wajibPemilik();
+  return klienRows_().filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
+    return { id: String(r[0]), nama: String(r[1]), npwp: String(r[2]).replace(/^'/, ''), jenis: String(r[3]),
+      tahun: String(r[4]), status: String(r[7] || 'Aktif') };
+  }).sort(function (a, b) { return a.nama.localeCompare(b.nama, 'id') || a.tahun.localeCompare(b.tahun); });
+}
+
+/** Profil klien untuk halaman Klien: data form + nilai tampil (termasuk rumus otomatis) kolom B baris 1..40. */
+function ambilProfilKlien(idKlien) {
+  wajibPemilik();
+  const ss = bukaKlien_(idKlien);
+  const sh = sheetProfil_(ss);
+  if (pastikanProfil_(sh)) SpreadsheetApp.flush(); // klien lama: tambahkan baris 27..40 dulu
+  const rg = sh.getRange('B1:B40'), v = rg.getValues().map(function (r) { return r[0]; });
+  const tz = ss.getSpreadsheetTimeZone();
+  v.forEach(function (x, i) { if (x instanceof Date) v[i] = Utilities.formatDate(x, tz, 'yyyy-MM-dd'); });
+  return { form: profilKeForm_(v), tampil: rg.getDisplayValues().map(function (r) { return r[0]; }), url: ss.getUrl() };
+}
+
+/** Simpan perubahan profil. Jenis usaha & tahun buku tidak bisa diubah (menentukan template dan folder). */
+function simpanProfilKlien(idKlien, form) {
+  const email = wajibPemilik();
+  const masterAdmin = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID'));
+  const klienSheet = masterAdmin.getSheetByName('KLIEN');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  try {
+    const rows = klienSheet.getDataRange().getValues();
+    let i = 0;
+    for (let k = 1; k < rows.length; k++) if (String(rows[k][0]) === String(idKlien)) i = k;
+    if (!i) throw new Error('Klien tidak ditemukan. Muat ulang daftar klien.');
+    const r = rows[i];
+    const data = validasiKlien_(Object.assign({}, form, { jenisUsaha: r[3], tahun: r[4] }), rows, String(idKlien));
+    const ss = bukaKlien_(idKlien);
+    tulisProfil_(ss, String(idKlien), data);
+    klienSheet.getRange(i + 1, 2, 1, 2).setValues([[teksAman_(data.nama), "'" + data.npwp]]);
+    if (String(r[1]) !== data.nama) DriveApp.getFileById(String(r[5])).setName(data.nama + ' - ' + data.jenis + ' - ' + data.tahun);
+    masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'simpanProfilKlien', data.nama, '', String(idKlien), 'Profil klien diperbarui dari WebApp']);
+    SpreadsheetApp.flush();
+    return { idKlien: String(idKlien), nama: data.nama };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Jalankan sekali dari editor: tambahkan baris PROFIL 27..40 ke template Google Sheet dan semua klien terdaftar. */
+function perbaruiProfilSemua() {
+  wajibPemilik();
+  const it = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID_01_TEMPLATE')).getFilesByType(MimeType.GOOGLE_SHEETS);
+  while (it.hasNext()) {
+    const f = it.next();
+    Logger.log('Template ' + f.getName() + ': ' + (pastikanProfil_(sheetProfil_(SpreadsheetApp.openById(f.getId()))) ? 'diperbarui' : 'sudah sesuai'));
+  }
+  klienRows_().filter(function (r) { return String(r[5]).trim(); }).forEach(function (r) {
+    try { Logger.log('Klien ' + r[1] + ': ' + (pastikanProfil_(sheetProfil_(SpreadsheetApp.openById(String(r[5])))) ? 'diperbarui' : 'sudah sesuai')); }
+    catch (e) { Logger.log('Klien ' + r[1] + ': GAGAL - ' + e.message); }
+  });
+}
+
+function sheetProfil_(ss) {
+  const sh = ss.getSheetByName('PROFIL');
+  if (!sh) throw new Error('Tab PROFIL tidak ditemukan di spreadsheet klien.');
+  return sh;
+}
+
+/** Tambahkan baris 27..40 bila belum ada. true = ada perubahan. Menolak menimpa isi yang tidak dikenal. */
+function pastikanProfil_(sh) {
+  if (String(sh.getRange('A27').getValue()).trim() === PROFIL_TAMBAHAN[0][0]) return false;
+  const kosong = sh.getRange('A27:C40').getValues().every(function (r) { return r.join('') === ''; });
+  if (String(sh.getRange('A26').getValue()).trim() !== 'Status_Draft_Label' || !kosong) {
+    throw new Error('Struktur tab PROFIL di "' + sh.getParent().getName() + '" tidak dikenali (baris 27-40 sudah berisi). Periksa manual.');
+  }
+  sh.getRange('A27:C40').setValues(PROFIL_TAMBAHAN).setBorder(true, true, true, true, true, true, '#D1D5DB', null);
+  sh.getRange('A27:A40').setFontWeight('bold');
+  sh.getRange('C27:C40').setFontStyle('italic').setFontColor('#4B5563');
+  sh.getRange('B27:B30').setNumberFormat('@').setBackground('#EFF6FF');
+  ['B33', 'B34', 'B39', 'B40'].forEach(function (a) { sh.getRange(a).setNumberFormat('dd/mm/yy'); });
+  return true;
+}
+
+/** Tulis isian form ke PROFIL. Teks diberi awalan ' (teksAman_) agar tidak terbaca sebagai rumus. */
+function tulisProfil_(ss, idKlien, data) {
+  const sh = sheetProfil_(ss);
+  pastikanProfil_(sh);
+  sh.getRange('B4').setNumberFormat('@'); // NPWP disimpan sebagai teks agar angka 0 di depan tidak hilang.
+  const p = data.profil;
+  sh.getRange('B2:B18').setValues([[idKlien], [teksAman_(data.nama)], [data.npwp], [teksAman_(p.nppkp)], [teksAman_(p.alamat)],
+    [teksAman_(p.kota)], [teksAman_(p.telepon)], [teksAman_(p.klu)], [data.jenis],
+    [p.tglPengukuhan ? Utilities.parseDate(p.tglPengukuhan, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : ''],
+    [data.tahun], [teksAman_(p.penandatangan)], [teksAman_(p.jabatan)], [teksAman_(p.kotaTglTtd)],
+    [p.periode], [p.format], [p.tarif]]);
+  sh.getRange('B11').setNumberFormat('dd/mm/yyyy');
+  sh.getRange('B27:B30').setValues([[teksAman_(p.kodePos)], [teksAman_(p.bidangUsaha)], [teksAman_(p.namaKuasa)], [teksAman_(p.jabatanKuasa)]]);
+}
+
+/** Murni: nilai kolom B PROFIL baris 1..40 (indeks = baris-1, tanggal sudah 'yyyy-MM-dd') -> data form. */
+function profilKeForm_(v) {
+  const f = {};
+  Object.keys(PROFIL_BARIS).forEach(function (k) { const x = v[PROFIL_BARIS[k] - 1]; f[k] = x == null ? '' : String(x).trim(); });
+  f.jenisUsaha = f.jenisUsaha.toUpperCase();
+  f.periode = f.periode || 'Tahunan';
+  f.format = f.format || 'Dua Kolom';
+  const tarif = Number(v[PROFIL_BARIS.tarif - 1]);
+  f.tarif = f.tarif === '' || !isFinite(tarif) ? '11' : String(Math.round(tarif * 10000) / 100);
+  return f;
+}
+
+/** Validasi murni (tanpa layanan Google) supaya bisa diuji di Node. Melempar Error berbahasa Indonesia.
+ *  idKecuali = ID klien yang sedang diedit (tidak dihitung sebagai duplikat dirinya sendiri). */
+function validasiKlien_(form, barisKlien, idKecuali) {
   form = form || {};
   const nama = String(form.nama || '').trim().replace(/\s+/g, ' ');
   if (!nama) throw new Error('Nama klien wajib diisi.');
@@ -108,7 +231,7 @@ function validasiKlien_(form, barisKlien) {
 
   // Duplikat = NPWP + tahun buku yang sama sudah terdaftar di sheet KLIEN (kolom C = NPWP, E = Tahun).
   const dobel = (barisKlien || []).slice(1).some(function (r) {
-    return String(r[2]).replace(/\D/g, '') === npwp && Number(r[4]) === tahun;
+    return String(r[0]) !== String(idKecuali || '') && String(r[2]).replace(/\D/g, '') === npwp && Number(r[4]) === tahun;
   });
   if (dobel) throw new Error('Klien dengan NPWP ' + npwp + ' untuk tahun buku ' + tahun + ' sudah terdaftar.');
 
@@ -125,8 +248,11 @@ function validasiProfil_(form) {
   const p = {
     nppkp: teks('nppkp', 'NPPKP', 50), alamat: teks('alamat', 'Alamat', 300), kota: teks('kota', 'Kota', 60),
     telepon: teks('telepon', 'No. telepon', 30), klu: teks('klu', 'KLU', 5), penandatangan: teks('penandatangan', 'Penandatangan', 100),
-    jabatan: teks('jabatan', 'Jabatan penandatangan', 60).toUpperCase() || 'DIREKTUR', kotaTglTtd: teks('kotaTglTtd', 'Kota & tanggal TTD', 100)
+    jabatan: teks('jabatan', 'Jabatan penandatangan', 60).toUpperCase() || 'DIREKTUR', kotaTglTtd: teks('kotaTglTtd', 'Kota & tanggal TTD', 100),
+    kodePos: teks('kodePos', 'Kode pos', 5), bidangUsaha: teks('bidangUsaha', 'Usaha', 150), namaKuasa: teks('namaKuasa', 'Nama kuasa', 100),
+    jabatanKuasa: teks('jabatanKuasa', 'Jabatan kuasa', 60).toUpperCase()
   };
+  if (p.kodePos && !/^\d{5}$/.test(p.kodePos)) throw new Error('Kode pos harus 5 digit angka.');
   if (p.telepon && !/^[0-9+()\-\s]+$/.test(p.telepon)) throw new Error('No. telepon hanya boleh berisi angka, spasi, +, -, atau tanda kurung.');
   if (p.klu && !/^\d{5}$/.test(p.klu)) throw new Error('KLU harus 5 digit angka, misalnya 47111.');
 
@@ -191,4 +317,4 @@ function isiCoaDariMaster_(ss, masterAdmin, jenis) {
   return relevan.length;
 }
 
-if (typeof module !== 'undefined') module.exports = { validasiKlien_: validasiKlien_ };
+if (typeof module !== 'undefined') module.exports = { validasiKlien_: validasiKlien_, profilKeForm_: profilKeForm_, PROFIL_TAMBAHAN: PROFIL_TAMBAHAN };

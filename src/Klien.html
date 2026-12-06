@@ -1,0 +1,192 @@
+<style>
+  .kl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; max-width: 900px; margin-bottom: 12px; }
+  .kl-bar label { flex: 1 1 260px; }
+  .kl-tabel { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; }
+  .kl-tabel th, .kl-tabel td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  .kl-tabel th { background: #1f3a5f; color: #fff; }
+  .kl-tabel button.kl-nama { background: none; border: 0; padding: 0; color: #1f3a5f; font-size: 15px; text-decoration: underline; cursor: pointer; text-align: left; }
+  .kl-nonaktif { color: #888; }
+  .kl-profil { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; border: 2px solid #222; }
+  .kl-profil caption { background: #ccc; border: 2px solid #222; border-bottom: 0; padding: 6px; font-weight: bold; font-family: 'Times New Roman', serif; }
+  .kl-profil th, .kl-profil td { padding: 4px 8px; border-bottom: 1px solid #e5e5e5; text-align: left; font-family: 'Times New Roman', serif; font-size: 16px; }
+  .kl-profil th { font-weight: normal; width: 40%; white-space: nowrap; }
+  .kl-profil td.titik { width: 1%; padding: 4px 2px; }
+  .kl-profil tr.kl-sub th { background: #f3f4f6; font-weight: bold; }
+  #klForm { display: grid; gap: 12px; max-width: 900px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  #klForm h3, #klForm .penuh { grid-column: 1 / -1; margin: 8px 0 0; }
+  #klForm input, #klForm select { width: 100%; box-sizing: border-box; }
+  #klForm input:disabled, #klForm select:disabled { background: #eee; color: #555; }
+  #klForm small { font-weight: normal; color: #555; }
+  .kl-pesan { margin: 12px 0; padding: 12px; border-radius: 4px; max-width: 900px; }
+  .kl-pesan.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
+  .kl-pesan.gagal { background: #fbe4e4; border: 1px solid #b33; }
+</style>
+<script>
+/**
+ * Halaman Klien: daftar klien terdaftar -> (tambah klien | lihat profil -> edit profil).
+ * Semua isian PROFIL diisi dari sini supaya admin tidak perlu membuka Google Sheet.
+ */
+function initKlien(el) {
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  // Tampilan profil mengikuti "Informasi Profil Wajib Pajak". Angka = baris PROFIL (kolom B).
+  const TAMPIL = [['NPWP', 4], ['NAMA WAJIB PAJAK', 3], ['N.P.P.K.P', 5], ['ALAMAT', 6], ['KODE POS', 27], ['NOMOR TELEPON', 8],
+    ['KOTA', 7], ['TANGGAL PENGUKUHAN', 11], ['USAHA', 28], ['TAHUN BUKU', 31], ['PENANDA TANGAN', 13], ['JABATAN', 14],
+    ['NAMA KUASA', 29], ['JABATAN', 30], ['KLU', 9], ['TAHUN BUKU', 32], ['PER TAHUN INI', 33], ['PER TAHUN LALU', 34],
+    ['TAHUN INI', 35], ['TAHUN LALU', 36], ['PER BULAN INI', 37], ['PER BULAN INI', 38], ['PER BULAN BERJALAN (AKTIVA)', 39],
+    ['PER TAHUN LALU (AKTIVA)', 40], ['KOTA DAN TGL FORM TTD', 15]];
+  const SISTEM = [['ID KLIEN', 2], ['JENIS USAHA (TEMPLATE)', 10], ['PERIODE LAPORAN', 16], ['FORMAT LAPORAN', 17], ['TARIF PPH BADAN', 18]];
+
+  el.innerHTML =
+    '<div id="klDaftar">' +
+    '<h2>Klien Terdaftar</h2>' +
+    '<div class="kl-bar"><label>Cari klien <input id="klCari" type="search" placeholder="Ketik nama atau NPWP" autocomplete="off"></label>' +
+    '<button type="button" class="tombol" id="klTambah">+ Tambah klien</button></div>' +
+    '<div id="klPesanDaftar" class="kl-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<table class="kl-tabel"><thead><tr><th>Nama wajib pajak</th><th>NPWP</th><th>Jenis usaha</th><th>Tahun buku</th><th>Status</th></tr></thead>' +
+    '<tbody id="klIsi"><tr><td colspan="5">Memuat daftar klien...</td></tr></tbody></table>' +
+    '<p><small>Pastikan klien belum ada di daftar ini sebelum menambah klien baru.</small></p></div>' +
+
+    '<div id="klProfil" hidden>' +
+    '<p><button type="button" class="tombol-2 kl-kembali">&larr; Kembali ke daftar klien</button></p>' +
+    '<div id="klPesanProfil" class="kl-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<table class="kl-profil"><caption>INFORMASI PROFIL WAJIB PAJAK</caption><tbody id="klProfilIsi"></tbody></table>' +
+    '<p><button type="button" class="tombol" id="klEdit">Edit profil</button> ' +
+    '<button type="button" class="tombol-2" id="klBukaSheet">Buka spreadsheet</button></p></div>' +
+
+    '<div id="klIsian" hidden>' +
+    '<p><button type="button" class="tombol-2" id="klBatal">&larr; Batal</button></p>' +
+    '<h2 id="klJudulForm">Tambah Klien</h2>' +
+    '<form id="klForm" novalidate>' +
+    '<h3>Identitas wajib pajak</h3>' +
+    '<label>NPWP (15/16 digit) * <input name="npwp" required inputmode="numeric" placeholder="01.234.567.8-901.000"></label>' +
+    '<label>Nama wajib pajak * <input name="nama" required autocomplete="off"></label>' +
+    '<label>N.P.P.K.P <small>(opsional)</small> <input name="nppkp" autocomplete="off"></label>' +
+    '<label class="penuh">Alamat <input name="alamat" autocomplete="off"></label>' +
+    '<label>Kode pos <input name="kodePos" inputmode="numeric" maxlength="5" autocomplete="off"></label>' +
+    '<label>Nomor telepon <input name="telepon" type="tel" autocomplete="off"></label>' +
+    '<label>Kota <input name="kota" autocomplete="off"></label>' +
+    '<label>Tanggal pengukuhan <small>(opsional)</small> <input name="tglPengukuhan" type="date"></label>' +
+    '<label>Usaha <input name="bidangUsaha" autocomplete="off" placeholder="Perdagangan eceran bahan pokok"></label>' +
+    '<label>KLU <small>(5 digit)</small> <input name="klu" inputmode="numeric" maxlength="5" placeholder="47111"></label>' +
+    '<label>Jenis usaha (template) * <select name="jenisUsaha" required><option value="">-- Pilih --</option>' +
+    '<option value="DAGANG">Dagang</option><option value="JASA">Jasa</option><option value="MANUFAKTUR">Manufaktur</option></select></label>' +
+    '<h3>Penanda tangan</h3>' +
+    '<label>Penanda tangan <input name="penandatangan" autocomplete="off"></label>' +
+    '<label>Jabatan <input name="jabatan" value="DIREKTUR" autocomplete="off"></label>' +
+    '<label>Nama kuasa <small>(opsional)</small> <input name="namaKuasa" autocomplete="off"></label>' +
+    '<label>Jabatan kuasa <small>(opsional)</small> <input name="jabatanKuasa" autocomplete="off"></label>' +
+    '<label class="penuh">Kota dan tanggal form TTD <input name="kotaTglTtd" autocomplete="off" placeholder="SIDOARJO, 21 APRIL 2026"></label>' +
+    '<h3>Laporan keuangan</h3>' +
+    '<label>Tahun buku * <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
+    '<label>Periode laporan <select name="periode"><option value="Tahunan">Tahunan (Januari s/d Desember)</option>' +
+    BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">Januari s/d ' + b + '</option>'; }).join('') + '</select></label>' +
+    '<label>Format laporan <select name="format"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
+    '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
+    '<label>Tarif PPh Badan (%) <input name="tarif" inputmode="decimal" value="11"><small>11 = fasilitas 50% × 22%</small></label>' +
+    '<p class="penuh" id="klTerkunci" hidden><small>Jenis usaha dan tahun buku tidak bisa diubah setelah klien dibuat, karena menentukan template dan folder klien.</small></p>' +
+    '<p class="penuh"><button class="tombol" type="submit" id="klSimpan">Buat klien</button> <small>* wajib diisi</small></p>' +
+    '</form><div id="klPesanForm" class="kl-pesan" role="status" aria-live="polite" hidden></div></div>';
+
+  const $ = function (id) { return document.getElementById(id); };
+  const form = $('klForm');
+  let KLIEN = [], aktif = null; // aktif = { id, form, url } profil yang sedang dibuka
+
+  function pesan(id, tipe, teks) { const p = $(id); p.hidden = !teks; p.className = 'kl-pesan ' + (tipe || ''); p.textContent = teks || ''; }
+  function gagalDi(id) { return function (err) { pesan(id, 'gagal', (err && err.message) || 'Terjadi kesalahan yang tidak diketahui. Coba lagi.'); }; }
+  function tampil(v) { ['klDaftar', 'klProfil', 'klIsian'].forEach(function (x) { $(x).hidden = x !== v; }); window.scrollTo(0, 0); }
+
+  // ---- daftar
+  function muatDaftar(lalu) {
+    google.script.run.withSuccessHandler(function (list) { KLIEN = list; gambarDaftar(); if (lalu) lalu(); })
+      .withFailureHandler(gagalDi('klPesanDaftar')).daftarKlien();
+  }
+  function gambarDaftar() {
+    const q = $('klCari').value.trim().toLowerCase(), qAngka = q.replace(/\D/g, '');
+    const hasil = KLIEN.filter(function (k) { return !q || k.nama.toLowerCase().indexOf(q) !== -1 || (qAngka && k.npwp.indexOf(qAngka) !== -1); });
+    const tb = $('klIsi'); tb.innerHTML = '';
+    if (!hasil.length) {
+      const td = tb.insertRow().insertCell(); td.colSpan = 5;
+      td.textContent = KLIEN.length ? 'Tidak ada klien yang cocok dengan "' + $('klCari').value + '". Gunakan "+ Tambah klien" jika memang belum terdaftar.'
+        : 'Belum ada klien terdaftar. Klik "+ Tambah klien".';
+      return;
+    }
+    hasil.forEach(function (k) {
+      const tr = tb.insertRow();
+      if (k.status.toLowerCase() !== 'aktif') tr.className = 'kl-nonaktif';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'kl-nama'; b.textContent = k.nama;
+      b.onclick = function () { bukaProfil(k.id); };
+      tr.insertCell().appendChild(b);
+      [k.npwp, k.jenis, k.tahun, k.status].forEach(function (x) { tr.insertCell().textContent = x; });
+    });
+  }
+  $('klCari').addEventListener('input', gambarDaftar);
+  $('klTambah').onclick = function () { bukaForm(null); };
+  el.querySelectorAll('.kl-kembali').forEach(function (b) { b.onclick = function () { pesan('klPesanDaftar'); tampil('klDaftar'); }; });
+
+  // ---- profil
+  function bukaProfil(id, teksSukses) {
+    tampil('klProfil'); pesan('klPesanProfil', '', 'Memuat profil...'); $('klProfilIsi').innerHTML = ''; $('klEdit').disabled = true;
+    google.script.run.withSuccessHandler(function (p) {
+      aktif = { id: id, form: p.form, url: p.url };
+      pesan('klPesanProfil', teksSukses ? 'sukses' : '', teksSukses || '');
+      const tb = $('klProfilIsi');
+      function baris(label, nilai, sub) {
+        const tr = tb.insertRow(); if (sub) tr.className = 'kl-sub';
+        const th = document.createElement('th'); th.scope = 'row'; th.textContent = label; tr.appendChild(th);
+        if (sub) { th.colSpan = 3; return; }
+        const t = tr.insertCell(); t.className = 'titik'; t.textContent = label ? ':' : '';
+        tr.insertCell().textContent = nilai;
+      }
+      baris('', '', false);
+      TAMPIL.forEach(function (x) { baris(x[0], p.tampil[x[1] - 1]); });
+      baris('PENGATURAN SISTEM', '', true);
+      SISTEM.forEach(function (x) {
+        let v = p.tampil[x[1] - 1];
+        if (x[1] === 16 && /^\d+$/.test(v)) v = 'Januari s/d ' + BULAN[+v - 1];
+        baris(x[0], v);
+      });
+      $('klEdit').disabled = false;
+    }).withFailureHandler(gagalDi('klPesanProfil')).ambilProfilKlien(id);
+  }
+  $('klEdit').onclick = function () { if (aktif) bukaForm(aktif); };
+  $('klBukaSheet').onclick = function () { if (aktif) window.open(aktif.url, '_blank'); };
+
+  // ---- form tambah / edit (satu form; mode edit = jenis usaha & tahun buku dikunci)
+  function bukaForm(prof) {
+    form.reset(); pesan('klPesanForm');
+    const edit = !!prof;
+    $('klJudulForm').textContent = edit ? 'Edit Profil: ' + prof.form.nama : 'Tambah Klien';
+    $('klSimpan').textContent = edit ? 'Simpan perubahan' : 'Buat klien';
+    $('klTerkunci').hidden = !edit;
+    form.jenisUsaha.disabled = edit; form.tahun.disabled = edit;
+    if (edit) Object.keys(prof.form).forEach(function (k) { if (form[k] && form[k].tagName) form[k].value = prof.form[k]; });
+    else form.tahun.value = new Date().getFullYear();
+    $('klBatal').onclick = function () { if (edit) tampil('klProfil'); else tampil('klDaftar'); };
+    tampil('klIsian');
+    form.npwp.focus();
+  }
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    const tombol = $('klSimpan'), teks = tombol.textContent, edit = !form.tahun.disabled ? null : aktif;
+    const data = {};
+    new FormData(form).forEach(function (v, k) { data[k] = v; }); // field disabled (jenis usaha, tahun) tidak ikut: server memakai nilai tersimpan
+    tombol.disabled = true; tombol.textContent = 'Memproses...'; pesan('klPesanForm');
+    const selesai = function () { tombol.disabled = false; tombol.textContent = teks; };
+    const run = google.script.run.withFailureHandler(function (err) { selesai(); gagalDi('klPesanForm')(err); });
+    if (edit) {
+      run.withSuccessHandler(function (h) {
+        selesai(); muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru'));
+        bukaProfil(h.idKlien, 'Profil "' + h.nama + '" tersimpan.');
+      }).simpanProfilKlien(edit.id, data);
+    } else {
+      run.withSuccessHandler(function (h) {
+        selesai(); muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru')); // daftar klien di Input Transaksi ikut diperbarui
+        bukaProfil(h.idKlien, 'Klien "' + h.nama + '" berhasil dibuat (ID ' + h.idKlien + ').');
+      }).buatKlienBaru(data);
+    }
+  };
+
+  muatDaftar();
+}
+</script>

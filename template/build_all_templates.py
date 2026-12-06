@@ -306,7 +306,45 @@ def build_profil(wb, modul: str):
             c2.number_format = FMT_DATE
         elif param == "Tarif_PPh_Badan":
             c2.number_format = FMT_PCT
+    isi_profil_tambahan(ws)
     ws.freeze_panes = "A2"
+
+
+BULAN_UPPER = '"JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"'
+# Baris 27+ PROFIL: isian Informasi Profil Wajib Pajak. Baris 2..26 tidak digeser karena dirujuk ribuan rumus.
+# Harus sama dengan PROFIL_TAMBAHAN di src/ProvisionKlien.js (dipakai untuk Google Sheet template & klien lama).
+PROFIL_TAMBAHAN = [
+    ("Kode_Pos", "", "Kode pos (5 digit)"),
+    ("Bidang_Usaha", "", "Uraian usaha, misal: Perdagangan eceran bahan pokok"),
+    ("Nama_Kuasa", "", "Nama kuasa (opsional)"),
+    ("Jabatan_Kuasa", "", "Jabatan kuasa (opsional)"),
+    ("Bulan_Tahun_Buku", '="01 - 12"', "Bulan awal - akhir tahun buku (template memakai tahun kalender)"),
+    ("Label_Tahun_Buku", '="JANUARI S/D DESEMBER "&B12', "Rumus otomatis"),
+    ("Per_Tahun_Ini", "=B20", "Rumus otomatis: 31 Desember tahun buku"),
+    ("Per_Tahun_Lalu", "=DATE(B12-1,12,31)", "Rumus otomatis: 31 Desember tahun lalu"),
+    ("Tahun_Ini", "=B12", "Rumus otomatis"),
+    ("Tahun_Lalu", "=B12-1", "Rumus otomatis"),
+    ("Per_Bulan_Ini", f'=DAY(B23)&" "&CHOOSE(B21,{BULAN_UPPER})&" "&B12', "Rumus otomatis: akhir periode laporan"),
+    ("Label_Periode_Bulan_Ini", f'="PERIODE JANUARI S/D "&CHOOSE(B21,{BULAN_UPPER})&" "&B12', "Rumus otomatis"),
+    ("Per_Bulan_Berjalan_Aktiva", "=EOMONTH(B23,-1)", "Rumus otomatis: akhir bulan sebelum periode laporan (kolom pembanding neraca)"),
+    ("Per_Tahun_Lalu_Aktiva", "=DATE(B12-1,12,31)", "Rumus otomatis: 31 Desember tahun lalu"),
+]
+FMT_TGL_PENDEK = "dd/mm/yy"
+
+
+def isi_profil_tambahan(ws):
+    for idx, (param, val, desc) in enumerate(PROFIL_TAMBAHAN, start=27):
+        c1 = ws.cell(row=idx, column=1, value=param)
+        c2 = ws.cell(row=idx, column=2, value=val)
+        c3 = ws.cell(row=idx, column=3, value=desc)
+        c1.font, c2.font, c3.font = FONT_BOLD, FONT_BODY, FONT_SUBTITLE
+        for c in (c1, c2, c3):
+            c.border = BORDER_DATA
+        if not val.startswith("="):
+            c2.fill = FILL_INPUT
+            c2.number_format = "@"
+        elif param in ("Per_Tahun_Ini", "Per_Tahun_Lalu", "Per_Bulan_Berjalan_Aktiva", "Per_Tahun_Lalu_Aktiva"):
+            c2.number_format = FMT_TGL_PENDEK
 
 
 def build_coa(wb, coa_list: list[tuple[str, str, str, str, str, str]]):
