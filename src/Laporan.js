@@ -34,6 +34,54 @@ function muatLaporan(idKlien, periode, format) {
   }
 }
 
+/**
+ * Tahap 1.9 - Export .xlsx berumus hidup. Semua perubahan dilakukan pada salinan sementara (file asli tidak disentuh):
+ * isi PROFIL!B16:B17, atur kolom, buang tab sistem (+ CALK untuk bulanan), export, simpan di folder klien, salinan ke Trash.
+ */
+var TAB_SISTEM = ['_LOG', '_CONFIG'];
+
+function exportExcel(idKlien, periode, format) {
+  const email = wajibPemilik();
+  const p = validasiPeriode_(periode, format);
+  const r = klienRow_(idKlien);
+  const ss = bukaKlien_(idKlien);
+  const folder = DriveApp.getFolderById(String(r[6]));
+  const nama = namaFileExport_(r[1], tahunBuku_(ss), p);
+  const temp = DriveApp.getFileById(ss.getId()).makeCopy('_TEMP_' + nama, folder);
+  try {
+    const salinan = SpreadsheetApp.openById(temp.getId());
+    salinan.getSheetByName('PROFIL').getRange('B16:B17').setValues([[p.periode], [p.format]]);
+    aturTampilan_(salinan, p);
+    SpreadsheetApp.flush();
+    const buang = TAB_SISTEM.concat(p.periode === 'Tahunan' ? [] : ['CALK'])
+      .map(function (n) { return salinan.getSheetByName(n); }).filter(Boolean);
+    bekukanRujukan_(salinan, buang.map(function (sh) { return sh.getName(); }));
+    buang.forEach(function (sh) { salinan.deleteSheet(sh); });
+    SpreadsheetApp.flush();
+    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Export gagal (kode ' + res.getResponseCode() + '). Coba lagi sebentar lagi.');
+    // Export ulang periode/format yang sama menggantikan file lama (lama ke Trash, masih bisa dipulihkan).
+    const lama = folder.getFilesByName(nama);
+    while (lama.hasNext()) lama.next().setTrashed(true);
+    const file = folder.createFile(res.getBlob().setName(nama));
+    SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID')).getSheetByName('_LOG')
+      .appendRow([new Date(), email, 'exportExcel', String(r[1]), '', String(idKlien), nama]);
+    return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
+  } finally {
+    temp.setTrashed(true);
+  }
+}
+
+/** Rumus di tab lain yang merujuk tab yang akan dibuang diganti nilainya, agar tidak menjadi #REF! di .xlsx. */
+function bekukanRujukan_(ss, namaTab) {
+  namaTab.forEach(function (n) {
+    ss.createTextFinder("'?" + n + "'?!").useRegularExpression(true).matchFormulaText(true).findAll()
+      .filter(function (rg) { return namaTab.indexOf(rg.getSheet().getName()) === -1; })
+      .forEach(function (rg) { rg.copyTo(rg, { contentsOnly: true }); });
+  });
+}
+
 // ---------------------------------------------------------------- akses spreadsheet
 
 function aturTampilan_(ss, p) {
@@ -95,10 +143,17 @@ function kolomTampil_(p) {
   };
 }
 
+/** {NamaKlien}_LapKeu_{Tahun}-{Bulan|Tahunan}_{BulanIni|DuaKolom}.xlsx; karakter selain huruf/angka jadi "-". */
+function namaFileExport_(namaKlien, tahun, p) {
+  const klien = String(namaKlien).trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'Klien';
+  const bulan = p.periode === 'Tahunan' ? 'Tahunan' : ('0' + p.periode).slice(-2);
+  return klien + '_LapKeu_' + tahun + '-' + bulan + '_' + p.format.replace(' ', '') + '.xlsx';
+}
+
 function adaIsi_(r) {
   return r.some(function (v) { return String(v).trim() !== ''; });
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { validasiPeriode_: validasiPeriode_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_ };
+  module.exports = { validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_ };
 }

@@ -27,9 +27,11 @@ function initLaporan(el) {
     BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join('') + '</select></label>' +
     '<label>Format <select id="lpFormat"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
     '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
-    '</div><button type="button" class="tombol" id="lpTampil">Tampilkan laporan</button>' +
+    '</div><button type="button" class="tombol" id="lpTampil">Tampilkan laporan</button> ' +
+    '<button type="button" class="tombol-2" id="lpExport">Export Excel</button>' +
     '<p><small>Mengubah periode/format juga mengubah tampilan di spreadsheet klien. CALK hanya disertakan pada laporan tahunan.</small></p>' +
     '<div id="lpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<p id="lpUnduh" hidden></p>' +
     '<div id="lpHasil" hidden><h3>Indikator kesehatan laporan</h3><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
     '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table>' +
     '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div></div>';
@@ -93,6 +95,19 @@ function initLaporan(el) {
     google.script.run.withSuccessHandler(function (d) { tombol.disabled = false; render(d); })
       .withFailureHandler(function (e) { tombol.disabled = false; tampilPesan(e.message, false); })
       .muatLaporan($('lpKlien').value, $('lpPeriode').value, $('lpPeriode').value === 'Tahunan' ? 'Dua Kolom' : $('lpFormat').value);
+  };
+  $('lpExport').onclick = function () {
+    if (!$('lpKlien').value) { tampilPesan('Pilih klien dulu.', false); return; }
+    const btn = this, unduh = $('lpUnduh');
+    btn.disabled = true; unduh.hidden = true; tampilPesan('Membuat file Excel... (bisa 30-60 detik)', true);
+    google.script.run.withSuccessHandler(function (h) {
+      btn.disabled = false; tampilPesan('File tersimpan di folder klien: ' + h.nama, true);
+      unduh.innerHTML = '';
+      const a = document.createElement('a'); a.href = h.unduh; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Unduh ' + h.nama;
+      const b = document.createElement('a'); b.href = h.url; b.target = '_blank'; b.rel = 'noopener'; b.textContent = 'buka di Drive';
+      unduh.append(a, ' · ', b); unduh.hidden = false;
+    }).withFailureHandler(function (e) { btn.disabled = false; tampilPesan(e.message, false); })
+      .exportExcel($('lpKlien').value, $('lpPeriode').value, $('lpPeriode').value === 'Tahunan' ? 'Dua Kolom' : $('lpFormat').value);
   };
   google.script.run.withSuccessHandler(function (list) {
     const pilih = $('lpKlien');

@@ -15,4 +15,7 @@ assert.deepStrictEqual(L.kolomTampil_({ periode: 3, format: 'Dua Kolom' }), { ar
 
 assert.strictEqual(L.adaIsi_(['', ' ', '']), false);
 assert.strictEqual(L.adaIsi_(['', '0']), true);
+assert.strictEqual(L.namaFileExport_('PT Dummy Dagang', 2026, { periode: 3, format: 'Dua Kolom' }), 'PT-Dummy-Dagang_LapKeu_2026-03_DuaKolom.xlsx');
+assert.strictEqual(L.namaFileExport_(' CV. Maju/Jaya ', 2026, { periode: 12, format: 'Bulan Ini' }), 'CV-Maju-Jaya_LapKeu_2026-12_BulanIni.xlsx');
+assert.strictEqual(L.namaFileExport_('PT A', 2026, { periode: 'Tahunan', format: 'Dua Kolom' }), 'PT-A_LapKeu_2026-Tahunan_DuaKolom.xlsx');
 console.log('laporan.test.js OK');
