@@ -65,11 +65,19 @@ function penggunaSaatIni_() {
   const email = emailSaatIni_();
   const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
   if (!id) return null;
-  let ma;
-  // openById bisa "malas": izin baru dicek saat isi dibaca, jadi getSheets() ikut di dalam try.
-  try { ma = SpreadsheetApp.openById(id); ma.getSheets(); } catch (e) { return null; }
-  if (email === emailPemilik_(ma)) return { email: email, nama: 'Pemilik', role: 'Super Admin', status: 'Aktif', klien: [], pemilik: true };
-  return cariUser_(ma.getSheetByName('USERS').getDataRange().getValues(), email);
+  let pemilik, rows;
+  // Izin Drive baru dicek saat isi sel dibaca, jadi semua pembacaan MASTER_ADMIN ada di dalam try.
+  // Gagal baca = belum dibagikan = belum disetujui; kecuali OWNER_EMAIL kosong (salah konfigurasi, tetap dilempar).
+  try {
+    const ma = SpreadsheetApp.openById(id);
+    pemilik = emailPemilik_(ma);
+    rows = email === pemilik ? [] : ma.getSheetByName('USERS').getDataRange().getValues();
+  } catch (e) {
+    if (/^OWNER_EMAIL/.test(e.message)) throw e;
+    return null;
+  }
+  if (email === pemilik) return { email: email, nama: 'Pemilik', role: 'Super Admin', status: 'Aktif', klien: [], pemilik: true };
+  return cariUser_(rows, email);
 }
 
 // ---------------------------------------------------------------- pendaftaran (halaman Daftar)
