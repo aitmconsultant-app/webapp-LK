@@ -15,6 +15,7 @@ var LAYOUT = {
 var CARA_BAYAR = ['Kas', 'Bank', 'Kredit'];
 var BARANG_BARU = '__BARU__'; // nilai pilihan "+ Tambah barang baru" di form register
 var BARANG_MAX_ROW = 500;     // rumus template (MUTASI_STOK, F Nilai_Awal) hanya membaca MASTER_BARANG baris 2..500
+var SUMBER_NOTA = ['OCR', 'BULK']; // kolom Sumber: OCR = satu nota, BULK = dari unggah banyak nota sekaligus
 var KOL_ALIAS = 9;            // kolom J MASTER_BARANG/MASTER_ITEM: nama di nota yang sudah dipetakan ke barang ini
 
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
@@ -88,9 +89,9 @@ function simpanTransaksi(sesi, idKlien, data) {
       barangAktif: aktifB,
       buktiAktif: buktiAktif_(isi, sheet, edit)
     });
-    // Sumber OCR hanya bila ada file nota; edit tanpa nota baru mempertahankan sumber & link versi lama.
+    // Sumber OCR/BULK hanya bila ada file nota; edit tanpa nota baru mempertahankan sumber & link versi lama.
     if (siap.baru.length || siap.alias.length) tulisBarang_(shB, isiB, siap);
-    norm.sumber = link ? (data.sumber === 'OCR' ? 'OCR' : 'WEBAPP') : lama.length ? String(lama[0].nilai[L.sumber] || 'WEBAPP') : 'WEBAPP';
+    norm.sumber = link ? (SUMBER_NOTA.indexOf(data.sumber) !== -1 ? data.sumber : 'WEBAPP') : lama.length ? String(lama[0].nilai[L.sumber] || 'WEBAPP') : 'WEBAPP';
     norm.linkBukti = link || (lama.length ? String(lama[0].nilai[L.link] || '') : '');
     const tz = ss.getSpreadsheetTimeZone();
     const tgl = function (s) { return s ? Utilities.parseDate(s, tz, 'yyyy-MM-dd') : ''; }; // tanggal murni di zona sheet (tanpa jam)
@@ -135,6 +136,24 @@ function batalTransaksi(sesi, idKlien, sheet, noBukti, alasan) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Sebelum simpan banyak draft: tandai nomor bukti yang sudah dipakai (pasti ditolak server) dan bukti lain yang mirip
+ * (tanggal + total sama, pihak sama atau kosong) = kemungkinan nota yang sama terunggah dua kali dengan nomor berbeda.
+ * drafts = [{ sheet, noBukti, tanggal 'yyyy-MM-dd', pihak, baris }]. Hanya membaca, tidak menulis apa pun.
+ */
+function cekDobel(sesi, idKlien, drafts) {
+  wajibAkses(sesi, idKlien);
+  if (!Array.isArray(drafts) || drafts.length > 50) throw new Error('Daftar draft tidak valid (maksimal 50).');
+  const ss = bukaKlien_(idKlien), tz = ss.getSpreadsheetTimeZone(), isi = {};
+  const tglStr = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim(); };
+  return drafts.map(function (d) {
+    const sheet = String((d || {}).sheet || '');
+    if (!LAYOUT[sheet]) return { noSama: false, mirip: [] };
+    if (!isi[sheet]) { const sh = ss.getSheetByName(sheet); isi[sheet] = sh ? bacaIsi_(sh) : []; }
+    return { noSama: !!buktiAktif_(isi[sheet], sheet, '')[normBukti_(d.noBukti)], mirip: buktiMirip_(isi[sheet], sheet, d, tglStr) };
+  });
 }
 
 // ---------------------------------------------------------------- akses spreadsheet
@@ -317,6 +336,34 @@ function wajibBukanAuto_(noBukti) {
   if (/^AUTO-/i.test(String(noBukti || '').trim())) throw new Error('Jurnal otomatis (AUTO-...) tidak bisa diedit/dibatalkan manual. Jalankan ulang dari halaman Proses.');
 }
 
+/** Ringkasan pembanding satu bukti: total jurnal = jumlah debet; register = jumlah qty x harga + PPN. */
+function totalBukti_(sheet, baris) {
+  const jurnal = LAYOUT[sheet].lebar === 13;
+  return Math.round(baris.reduce(function (t, b) {
+    return t + (jurnal ? (Number(b.debet) || 0) : (Number(b.qty) || 0) * (Number(b.harga) || 0) + (Number(b.ppn) || 0));
+  }, 0) * 100) / 100;
+}
+
+/** No. bukti aktif lain di tab yang sama dengan tanggal & total sama, pihak sama (atau salah satu kosong). AUTO-* diabaikan. */
+function buktiMirip_(isi, sheet, draft, tglStr) {
+  const L = LAYOUT[sheet], jurnal = L.lebar === 13;
+  const kol = jurnal ? { pihak: 12, debet: 6 } : sheet === 'REGISTER_BELI' ? { pihak: 3, qty: 7, harga: 8, ppn: 10 } : { pihak: 4, qty: 8, harga: 9, ppn: 11 };
+  const per = {};
+  isi.forEach(function (r) {
+    const no = normBukti_(r[L.no]);
+    if (!no || String(r[0]).indexOf('AUTO-') === 0 || String(r[L.status]).trim().toLowerCase() === 'batal') return;
+    const p = per[no] || (per[no] = { no: String(r[L.no]).trim(), tanggal: tglStr(r[1]), pihak: String(r[kol.pihak] || '').trim().toLowerCase(), baris: [] });
+    p.baris.push(jurnal ? { debet: r[kol.debet] } : { qty: r[kol.qty], harga: r[kol.harga], ppn: r[kol.ppn] });
+  });
+  const tgl = String(draft.tanggal || '').trim(), pihak = String(draft.pihak || '').trim().toLowerCase();
+  const total = totalBukti_(sheet, draft.baris || []), sendiri = normBukti_(draft.noBukti);
+  if (!tgl || !total) return [];
+  return Object.keys(per).filter(function (no) {
+    const p = per[no];
+    return no !== sendiri && p.tanggal === tgl && totalBukti_(sheet, p.baris) === total && (!pihak || !p.pihak || p.pihak === pihak);
+  }).map(function (no) { return per[no].no; });
+}
+
 function normBukti_(s) { return String(s == null ? '' : s).trim().toUpperCase(); }
 
 function cocokAktif_(r, sheet, noBukti) {
@@ -425,7 +472,7 @@ function validasiTransaksi_(data, ctx) {
 
 /** Ubah data bersih menjadi baris sheet; null = kolom rumus (dilewati saat menulis). tgl(s) mengubah 'yyyy-MM-dd' jadi nilai sel. */
 function bangunBaris_(n, idDasar, tgl) {
-  const sumber = n.sumber === 'OCR' ? 'OCR' : 'WEBAPP', link = teksAman_(n.linkBukti);
+  const sumber = SUMBER_NOTA.indexOf(n.sumber) !== -1 ? n.sumber : 'WEBAPP', link = teksAman_(n.linkBukti);
   return n.baris.map(function (b, i) {
     const id = idDasar + '-' + (i + 1);
     if (n.sheet === 'REGISTER_BELI') {
@@ -486,5 +533,5 @@ function hitungSaran_(sheet, isi) {
 if (typeof module !== 'undefined') {
   module.exports = { teksAman_: teksAman_, segmen_: segmen_, validasiTransaksi_: validasiTransaksi_, bangunBaris_: bangunBaris_,
     keForm_: keForm_, hitungSaran_: hitungSaran_, buktiAktif_: buktiAktif_, barisAktif_: barisAktif_,
-    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_, LAYOUT: LAYOUT };
+    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_, buktiMirip_: buktiMirip_, totalBukti_: totalBukti_, LAYOUT: LAYOUT };
 }

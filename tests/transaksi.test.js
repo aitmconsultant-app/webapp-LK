@@ -108,4 +108,34 @@ assert.strictEqual(T.hitungSaran_('REGISTER_BELI', [tanpaPetik(rb)])['cv alfa'].
     baris: r.baris.slice(0, 1).map(b => Object.assign(b, { harga: 1000 })) }, Object.assign(ctx(), { barangAktif: { 'BRG-008': 1 } }));
   assert.strictEqual(v.baris[0].kodeBarang, 'BRG-008');
 }
+// ---- Tahap 1 bulk: sumber BULK & deteksi nota mirip
+{
+  const n2 = T.validasiTransaksi_(jurnal(), ctx());
+  assert.strictEqual(T.bangunBaris_(Object.assign({}, n2, { sumber: 'BULK', linkBukti: 'http://x' }), 'TX-1', (s) => s)[0][9], 'BULK');
+  assert.strictEqual(T.bangunBaris_(Object.assign({}, n2, { sumber: 'OCR', linkBukti: 'http://x' }), 'TX-1', (s) => s)[0][9], 'OCR');
+  assert.strictEqual(T.bangunBaris_(Object.assign({}, n2, { sumber: 'HACK' }), 'TX-1', (s) => s)[0][9], 'WEBAPP');
+
+  const tg = (s) => s; // tanggal di isi sheet sudah 'yyyy-MM-dd' untuk tes
+  // KAS: [id, tgl, no, akun, rumus, uraian, debet, kredit, status, sumber, link, catatan, pihak]
+  const kas = [
+    ['TX-1-1', '2026-02-15', 'KK-001', '6611', null, 'Bensin', 500000, '', 'Aktif', 'WEBAPP', '', '', 'SPBU 54'],
+    ['TX-1-2', '2026-02-15', 'KK-001', '1101', null, 'Bensin', '', 500000, 'Aktif', 'WEBAPP', '', '', 'SPBU 54'],
+    ['TX-2-1', '2026-02-15', 'KK-009', '6611', null, 'Bensin', 500000, '', 'Batal', 'WEBAPP', '', '', 'SPBU 54'],
+    ['TX-3-1', '2026-02-15', 'KK-010', '6611', null, 'Parkir', 500000, '', 'Aktif', 'WEBAPP', '', '', 'Toko Lain'],
+    ['AUTO-1', '2026-02-15', 'AUTO-PR', '6611', null, 'x', 500000, '', 'Aktif', 'PROSES', '', '', '']];
+  const draft = (u = {}) => Object.assign({ noBukti: 'NOTA-77', tanggal: '2026-02-15', pihak: 'spbu 54',
+    baris: [{ akun: '6611', debet: '500000', kredit: '' }, { akun: '1101', debet: '', kredit: '500000' }] }, u);
+  assert.deepStrictEqual(T.buktiMirip_(kas, 'KAS', draft(), tg), ['KK-001']); // Batal, pihak lain, AUTO diabaikan
+  assert.deepStrictEqual(T.buktiMirip_(kas, 'KAS', draft({ pihak: '' }), tg), ['KK-001', 'KK-010']); // pihak kosong = cocok semua
+  assert.deepStrictEqual(T.buktiMirip_(kas, 'KAS', draft({ noBukti: 'kk-001' }), tg), []); // nomor sama ditangani noSama
+  assert.deepStrictEqual(T.buktiMirip_(kas, 'KAS', draft({ tanggal: '2026-02-16' }), tg), []);
+  assert.deepStrictEqual(T.buktiMirip_(kas, 'KAS', draft({ baris: [{ debet: 499999 }] }), tg), []);
+  assert.deepStrictEqual(T.buktiMirip_(kas, 'KAS', draft({ baris: [] }), tg), []); // total 0 tidak dibandingkan
+
+  // REGISTER_BELI: [id, tgl, no, supplier, kode, r, r, qty, harga, r, ppn, pph22, r, cara, status, sumber, link]
+  const beli = [['TX-5-1', '2026-03-01', 'INV-1', 'PT Sumber', 'BRG-001', null, null, 2, 100000, null, 22000, 0, null, 'Kredit', 'Aktif', 'OCR', '']];
+  assert.deepStrictEqual(T.buktiMirip_(beli, 'REGISTER_BELI', { noBukti: 'INV-1B', tanggal: '2026-03-01', pihak: 'PT SUMBER',
+    baris: [{ kodeBarang: 'BRG-001', qty: '2', harga: '100000', ppn: '22000' }] }, tg), ['INV-1']);
+  assert.strictEqual(T.totalBukti_('REGISTER_BELI', [{ qty: 2, harga: 100000, ppn: 22000 }, { qty: 1, harga: 0.5 }]), 222000.5);
+}
 console.log('OK: semua uji transaksi lulus');
