@@ -164,7 +164,9 @@ function panggilGemini_(key, model, mime, base64) {
     })
   };
   let res = UrlFetchApp.fetch(url, opsi);
-  if (res.getResponseCode() >= 500) { Utilities.sleep(2000); res = UrlFetchApp.fetch(url, opsi); } // satu kali coba ulang
+  [3000, 8000].forEach(function (jeda) { // 5xx (mis. 503 model sibuk) biasanya sementara: coba ulang 2x dengan jeda bertambah
+    if (res.getResponseCode() >= 500) { Utilities.sleep(jeda); res = UrlFetchApp.fetch(url, opsi); }
+  });
   if (res.getResponseCode() !== 200) throw new Error(pesanGagalGemini_(res.getResponseCode(), res.getContentText(), model));
   return bacaJawabanGemini_(res.getContentText());
 }
@@ -199,7 +201,7 @@ function pesanGagalGemini_(kode, isi, model) {
   if (kode === 429) return 'Batas pemakaian Gemini sedang tercapai (terlalu banyak permintaan atau kuota habis). Tunggu beberapa menit lalu coba lagi. Kuota harian Gemini direset sekitar pukul 15.00 WIB. Sementara itu, transaksi bisa diinput manual.';
   if (kode === 401 || kode === 403) return 'Kunci Gemini (GEMINI_API_KEY) ditolak: tidak valid, kedaluwarsa, atau diblokir. Periksa kunci di Script Properties.';
   if (kode === 404) return 'Model Gemini "' + model + '" tidak tersedia. Isi baris GEMINI_MODEL di CONFIG MASTER_ADMIN dengan model Flash yang tersedia.';
-  if (kode >= 500) return 'Layanan Gemini sedang gangguan. Coba lagi beberapa saat lagi, atau input manual.';
+  if (kode >= 500) return 'Layanan Gemini sedang gangguan (kode ' + kode + (msg ? ': ' + msg.slice(0, 150) : '') + '). Coba lagi beberapa saat lagi, atau input manual.';
   return 'Gemini menolak permintaan (kode ' + kode + ')' + (msg ? ': ' + msg.slice(0, 200) : '') + '.';
 }
 

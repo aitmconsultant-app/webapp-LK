@@ -526,7 +526,7 @@ function initInputTransaksi(el) {
     if (!it) { membaca = false; renderAntre(); return cekDobelAntre(); }
     membaca = true; it.status = 'membaca'; renderAntre();
     const id = $('itKlien').value, rd = new FileReader();
-    const selesai = function () { delete it.file; if (batch === BATCH) { renderAntre(); bacaBerikutnya(batch); } };
+    const selesai = function () { if (it.status !== 'gagal') delete it.file; if (batch === BATCH) { renderAntre(); bacaBerikutnya(batch); } }; // file gagal disimpan untuk "Baca ulang"
     rd.onerror = function () { it.status = 'gagal'; it.error = 'File gagal dibaca di browser.'; selesai(); };
     rd.onload = function () {
       google.script.run.withSuccessHandler(function (r) {
@@ -537,6 +537,15 @@ function initInputTransaksi(el) {
         .ocrNota(SESI, id, { nama: it.nama, mime: it.mime, base64: String(rd.result).split(',')[1] || '' });
     };
     rd.readAsDataURL(it.file);
+  }
+
+  /** Kirim ulang nota yang gagal dibaca (file masih di browser) ke OCR. */
+  function bacaUlang(i) {
+    const it = ANTRE[i];
+    if (menyimpan || !it.file) return;
+    if (AKTIF === i) { AKTIF = null; buangDraft(); kosongkanForm(); f.hidden = true; }
+    it.status = 'antre'; delete it.error; delete it.nota; delete it.cek;
+    if (!membaca) bacaBerikutnya(BATCH); else renderAntre();
   }
 
   /** Draft terkini satu nota: hasil edit di form, atau draft OCR (jurnal) bila belum pernah dibuka. */
@@ -737,6 +746,12 @@ function initInputTransaksi(el) {
         const hapus = document.createElement('button'); hapus.type = 'button'; hapus.className = 'tombol-2';
         hapus.textContent = 'Hapus'; hapus.setAttribute('aria-label', 'Hapus nota ' + (i + 1) + ' dari antrean'); hapus.onclick = function () { hapusItem(i); };
         cAksi.appendChild(buka); cAksi.appendChild(hapus);
+        if (it.status === 'gagal' && it.file && !it.data) {
+          const ulang = document.createElement('button'); ulang.type = 'button'; ulang.className = 'tombol-2';
+          ulang.textContent = 'Baca ulang'; ulang.setAttribute('aria-label', 'Baca ulang nota ' + (i + 1) + ' ' + it.nama);
+          ulang.onclick = function () { bacaUlang(i); };
+          cAksi.appendChild(ulang);
+        }
       }
     });
     t.appendChild(tb);
