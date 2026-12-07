@@ -65,7 +65,7 @@ function initBeranda(el, bukaKlien) {
       span.className = 'br-st ' + st[0]; span.textContent = st[1]; tSt.appendChild(span);
       total.bukti += r.bukti; if (st[0] === 'perlu') total.perlu++;
       $('brBukti').textContent = total.bukti; $('brPerlu').textContent = total.perlu;
-    }).withFailureHandler(function (e) { tTrx.textContent = 'Gagal dimuat'; tSt.textContent = e.message; }).ringkasanKlien(k.id);
+    }).withFailureHandler(function (e) { tTrx.textContent = 'Gagal dimuat'; tSt.textContent = e.message; }).ringkasanKlien(SESI, k.id);
     return tr;
   }
   function muat() {
@@ -78,7 +78,7 @@ function initBeranda(el, bukaKlien) {
       list.forEach(function (k) { isi.appendChild(baris(k)); });
       $('brTabel').hidden = !list.length;
       tampilPesan(list.length ? '' : 'Belum ada klien aktif. Buat klien baru di halaman Klien.', true);
-    }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif();
+    }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
   }
   $('brMuat').onclick = muat;
   document.addEventListener('klienBaru', muat);

@@ -67,7 +67,7 @@ function initProses(el) {
         isi.appendChild(tr);
       });
       tabel.hidden = false;
-    }).withFailureHandler(function (e) { tabel.hidden = true; tampilPesan(e.message, false); }).statusBulan(pilih.value);
+    }).withFailureHandler(function (e) { tabel.hidden = true; tampilPesan(e.message, false); }).statusBulan(SESI, pilih.value);
   }
   pilih.onchange = function () { muat(false); };
   google.script.run.withSuccessHandler(function (list) {
@@ -75,6 +75,6 @@ function initProses(el) {
     list.forEach(function (k) {
       const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama + ' (' + k.jenis + ' ' + k.tahun + ')'; pilih.appendChild(o);
     });
-  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif();
+  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
 }
 </script>

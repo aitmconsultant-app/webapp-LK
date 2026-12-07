@@ -100,7 +100,7 @@ function initLaporan(el) {
     const id = $('lpKlien').value;
     google.script.run.withSuccessHandler(function (d) { tombol.disabled = false; d.idKlien = id; render(d); })
       .withFailureHandler(function (e) { tombol.disabled = false; tampilPesan(e.message, false); })
-      .muatLaporan($('lpKlien').value, $('lpPeriode').value, $('lpPeriode').value === 'Tahunan' ? 'Dua Kolom' : $('lpFormat').value);
+      .muatLaporan(SESI, $('lpKlien').value, $('lpPeriode').value, $('lpPeriode').value === 'Tahunan' ? 'Dua Kolom' : $('lpFormat').value);
   };
   let tampil = null; // hasil Tampilkan terakhir: export memakai klien/periode/format yang sama dengan yang dilihat user
   $('lpKlien').onchange = function () { $('lpHasil').hidden = true; tampil = null; };
@@ -115,7 +115,7 @@ function initLaporan(el) {
       const b = document.createElement('a'); b.href = h.url; b.target = '_blank'; b.rel = 'noopener'; b.textContent = 'buka di Drive';
       unduh.append(a, ' · ', b); unduh.hidden = false;
     }).withFailureHandler(function (e) { nyala(true); tampilPesan(e.message, false); })
-      .exportLaporan(tampil.idKlien, tampil.periode, tampil.format, jenis);
+      .exportLaporan(SESI, tampil.idKlien, tampil.periode, tampil.format, jenis);
   }; });
   google.script.run.withSuccessHandler(function (list) {
     const pilih = $('lpKlien');
@@ -123,6 +123,6 @@ function initLaporan(el) {
     list.forEach(function (k) {
       const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama + ' (' + k.jenis + ' ' + k.tahun + ')'; pilih.appendChild(o);
     });
-  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif();
+  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
 }
 </script>

@@ -99,7 +99,7 @@ function initInputTransaksi(el) {
       opsi($('itKlien'), list.map(function (k) { return [k.id, k.nama + ' (' + k.jenis + ' ' + k.tahun + ')']; }),
         list.length ? '-- Pilih klien --' : 'Belum ada klien aktif');
       $('itKlien').value = dipilih;
-    }).withFailureHandler(gagal).daftarKlienAktif();
+    }).withFailureHandler(gagal).daftarKlienAktif(SESI);
   }
   muatDaftarKlien();
   document.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah buatKlienBaru sukses
@@ -117,7 +117,7 @@ function initInputTransaksi(el) {
         $('itJenis').disabled = false; $('itOcr').hidden = false; pesan(); gantiJenis();
       }
       isiPihak();
-    }).withFailureHandler(gagal).muatDataInput(id);
+    }).withFailureHandler(gagal).muatDataInput(SESI, id);
   }
 
   $('itJenis').onchange = gantiJenis;
@@ -315,7 +315,7 @@ function initInputTransaksi(el) {
       pesan('sukses', (h.edit ? 'Perubahan bukti ' : 'Bukti ') + h.noBukti + ' tersimpan (' + h.jumlahBaris + ' baris).' +
         (h.edit ? ' Versi lama ditandai Batal.' : '') + (h.barangBaru && h.barangBaru.length ? ' Barang baru ditambahkan: ' + h.barangBaru.join(', ') + '.' : ''));
       buangDraft(); keluarEdit(); kosongkanForm(); tombol(false); muat(false);
-    }).withFailureHandler(gagal).simpanTransaksi($('itKlien').value, kumpulkan());
+    }).withFailureHandler(gagal).simpanTransaksi(SESI, $('itKlien').value, kumpulkan());
   };
   $('itMuat').onclick = function () {
     const no = $('itCariNo').value.trim();
@@ -330,7 +330,7 @@ function initInputTransaksi(el) {
       $('itEditInfo').textContent = 'Mode edit: bukti ' + d.noBukti + '. Saat disimpan, versi lama ditandai "Batal" dan versi baru ditambahkan.';
       $('itAlasanEdit').hidden = false; $('itBatalEdit').hidden = false; $('itSaran').hidden = true;
       tombol(false); f.tanggal.focus();
-    }).withFailureHandler(gagal).ambilTransaksi($('itKlien').value, jenis(), no);
+    }).withFailureHandler(gagal).ambilTransaksi(SESI, $('itKlien').value, jenis(), no);
   };
   $('itBatalEdit').onclick = function () { keluarEdit(); kosongkanForm(); };
 
@@ -371,7 +371,7 @@ function initInputTransaksi(el) {
         $('itJenis').value = target;
         gantiJenis(); // mengisi form dari draft lewat isiDraft()
       }).withFailureHandler(function (e) { $('itBaca').textContent = 'Upload'; gagal(e); })
-        .ocrNota($('itKlien').value, { nama: file.name, mime: mime, base64: String(rd.result).split(',')[1] || '' });
+        .ocrNota(SESI, $('itKlien').value, { nama: file.name, mime: mime, base64: String(rd.result).split(',')[1] || '' });
     };
     rd.readAsDataURL(file);
   };
@@ -472,7 +472,7 @@ function initInputTransaksi(el) {
       if (editNo && editNo.toUpperCase() === no.toUpperCase()) { keluarEdit(); kosongkanForm(); }
       pesan('sukses', 'Bukti ' + h.noBukti + ' dibatalkan (' + h.jumlahBaris + ' baris ditandai Batal).');
       muat(false);
-    }).withFailureHandler(gagal).batalTransaksi($('itKlien').value, jenis(), no, alasan);
+    }).withFailureHandler(gagal).batalTransaksi(SESI, $('itKlien').value, jenis(), no, alasan);
   };
 }
 </script>

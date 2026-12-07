@@ -99,7 +99,7 @@ function initKlien(el) {
   // ---- daftar
   function muatDaftar(lalu) {
     google.script.run.withSuccessHandler(function (list) { KLIEN = list; gambarDaftar(); if (lalu) lalu(); })
-      .withFailureHandler(gagalDi('klPesanDaftar')).daftarKlien();
+      .withFailureHandler(gagalDi('klPesanDaftar')).daftarKlien(SESI);
   }
   function gambarDaftar() {
     const q = $('klCari').value.trim().toLowerCase(), qAngka = q.replace(/\D/g, '');
@@ -148,7 +148,7 @@ function initKlien(el) {
         baris(x[0], v);
       });
       $('klEdit').disabled = false;
-    }).withFailureHandler(gagalDi('klPesanProfil')).ambilProfilKlien(id);
+    }).withFailureHandler(gagalDi('klPesanProfil')).ambilProfilKlien(SESI, id);
   }
   $('klEdit').onclick = function () { if (aktif) bukaForm(aktif); };
   $('klBukaSheet').onclick = function () { if (aktif) window.open(aktif.url, '_blank'); };
@@ -163,7 +163,7 @@ function initKlien(el) {
       btn.disabled = false; aktif = null;
       muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru')); // daftar klien di halaman lain ikut diperbarui
       tampil('klDaftar'); pesan('klPesanDaftar', 'sukses', 'Klien "' + h.nama + '" dihapus. File & folder ada di Trash Google Drive.');
-    }).withFailureHandler(function (e) { btn.disabled = false; gagalDi('klPesanProfil')(e); }).hapusKlien(aktif.id, ketik);
+    }).withFailureHandler(function (e) { btn.disabled = false; gagalDi('klPesanProfil')(e); }).hapusKlien(SESI, aktif.id, ketik);
   };
 
   // ---- form tambah / edit (satu form; mode edit = jenis usaha & tahun buku dikunci)
@@ -192,12 +192,12 @@ function initKlien(el) {
       run.withSuccessHandler(function (h) {
         selesai(); muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru'));
         bukaProfil(h.idKlien, 'Profil "' + h.nama + '" tersimpan.');
-      }).simpanProfilKlien(edit.id, data);
+      }).simpanProfilKlien(SESI, edit.id, data);
     } else {
       run.withSuccessHandler(function (h) {
         selesai(); muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru')); // daftar klien di Input Transaksi ikut diperbarui
         bukaProfil(h.idKlien, 'Klien "' + h.nama + '" berhasil dibuat (ID ' + h.idKlien + ').');
-      }).buatKlienBaru(data);
+      }).buatKlienBaru(SESI, data);
     }
   };
 
