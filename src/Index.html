@@ -40,7 +40,8 @@
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    let SESI = ''; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
+    let SESI = '';
+    let MENU = []; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
     const simpanSesi = function (v) { try { if (v) sessionStorage.setItem('sesiLK', v); else sessionStorage.removeItem('sesiLK'); } catch (e) {} };
@@ -65,7 +66,7 @@
       document.getElementById('masuk').hidden = true;
       document.getElementById('masukPin').value = '';
       nav.textContent = ''; main.textContent = '';
-      const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan'].concat(info.role === 'Super Admin' ? ['Kelola User'] : []);
+      MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Proses', 'Laporan'].concat(info.role === 'Super Admin' ? ['Kelola User'] : []);
       MENU.forEach(function (nama, i) {
         const btn = document.createElement('button');
         btn.textContent = nama;
@@ -84,14 +85,9 @@
       initBeranda(main.children[0], bukaKlien);
       initKlien(main.children[1]);
       initInputTransaksi(main.children[2]);
-      initProses(main.children[4]);
-      initLaporan(main.children[5]);
-      if (info.role === 'Super Admin') initKelolaUser(main.children[6]);
-      main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
-      const keInput = document.createElement('button');
-      keInput.className = 'tombol'; keInput.textContent = 'Buka Input Transaksi';
-      keInput.onclick = function () { buka(2); };
-      main.children[3].appendChild(keInput);
+      initProses(main.children[3]);
+      initLaporan(main.children[4]);
+      if (info.role === 'Super Admin') initKelolaUser(main.children[5]);
       buka(0);
     }
     function buka(idx) {
@@ -100,8 +96,10 @@
       });
       main.querySelectorAll('section').forEach(function (s, i) { s.hidden = i !== idx; });
     }
-    /** Pintasan dari Beranda: buka halaman lalu pilih klien di dropdown halaman itu (bila daftarnya sudah termuat). */
-    function bukaKlien(idx, idKlien) {
+    /** Pintasan dari Beranda (nama halaman, bukan nomor urut): buka halaman lalu pilih klien di dropdown-nya bila sudah termuat. */
+    function bukaKlien(namaHalaman, idKlien) {
+      const idx = MENU.indexOf(namaHalaman);
+      if (idx === -1) return;
       buka(idx);
       const pilih = main.children[idx].querySelector('select[id$="Klien"]');
       if (!pilih || !Array.prototype.some.call(pilih.options, function (o) { return o.value === idKlien; })) return;

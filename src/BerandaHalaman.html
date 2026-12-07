@@ -50,7 +50,7 @@ function initBeranda(el, bukaKlien) {
     td(tr, k.nama, k.jenis + ' ' + k.tahun);
     const tTrx = td(tr, 'Memuat...'), tPr = td(tr, ''), tSt = td(tr, '');
     const tBuka = document.createElement('td');
-    [['Input', 2], ['Proses', 4], ['Laporan', 5]].forEach(function (x) {
+    [['Input', 'Input Transaksi'], ['Proses', 'Proses'], ['Laporan', 'Laporan']].forEach(function (x) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = x[0];
       b.setAttribute('aria-label', x[0] + ' ' + k.nama);
       b.onclick = function () { bukaKlien(x[1], k.id); };
