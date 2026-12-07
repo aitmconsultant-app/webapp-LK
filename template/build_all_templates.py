@@ -14,6 +14,7 @@ Semua varian mewarisi struktur bersih v2:
 from __future__ import annotations
 
 import os
+import re
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -237,13 +238,40 @@ def setup_sheet(wb, name: str, group: str, hidden: bool = False):
     return ws
 
 
-def add_report_header(ws, title: str):
+BULAN_PROPER = '"Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"'
+BULANAN = "ISNUMBER(PROFIL!$B$16)"
+TGL_AKHIR = f'DAY(PROFIL!$B$23)&" "&CHOOSE(PROFIL!$B$21,{BULAN_PROPER})&" "&PROFIL!$B$12'
+TGL_BULAN_LALU = f'DAY(EOMONTH(PROFIL!$B$23,-1))&" "&CHOOSE(MONTH(EOMONTH(PROFIL!$B$23,-1)),{BULAN_PROPER})&" "&YEAR(EOMONTH(PROFIL!$B$23,-1))'
+LBL_BULAN_INI = f'IF({BULANAN},PROFIL!$B$24,"Tahun "&PROFIL!$B$12)'
+LBL_SD = f'"1 Januari s.d. "&{TGL_AKHIR}'
+
+
+def pct(r) -> str:
+    """% terhadap penjualan bersih, mengikuti kolom yang tampil (format "Bulan Ini" = kolom bulan ini)."""
+    return (f'IF(AND({BULANAN},PROFIL!$B$17="Bulan Ini"),IF(LABA_RUGI!$C$8=0,0,C{r}/LABA_RUGI!$C$8),'
+            f'IF(LABA_RUGI!$D$8=0,0,D{r}/LABA_RUGI!$D$8))')
+
+
+def add_report_header(ws, title: str, jenis: str = "periode"):
+    """Judul otomatis: "LAPORAN LABA RUGI - Bulan Maret 2026" + "Untuk periode 1 Januari s.d. 31 Maret 2026"."""
     ws["A1"] = "=PROFIL!B3"
     ws["A1"].font = FONT_TITLE
-    ws["A2"] = title
+    if jenis == "tahunan":
+        ws["A2"] = f'=PROFIL!$B$26&"{title}"'
+        ws["A3"] = '="Untuk tahun yang berakhir 31 Desember "&PROFIL!$B$12'
+    else:
+        ws["A2"] = f'=PROFIL!$B$26&"{title} - "&{LBL_BULAN_INI}'
+        ws["A3"] = f'="Per "&{TGL_AKHIR}' if jenis == "posisi" else f'="Untuk periode "&{LBL_SD}'
     ws["A2"].font = FONT_BOLD
-    ws["A3"] = "=PROFIL!B26&PROFIL!B24"
     ws["A3"].font = FONT_SUBTITLE
+
+
+def set_period_headers(ws, lalu_col: int | None = None):
+    """Header kolom C/D (bulan ini/akumulasi) & tahun lalu mengikuti periode di PROFIL."""
+    ws["C5"] = f"={LBL_BULAN_INI}"
+    ws["D5"] = f"={LBL_SD}"
+    if lalu_col:
+        ws.cell(row=5, column=lalu_col, value='="Tahun "&(PROFIL!$B$12-1)')
 
 
 # ==============================================================================
@@ -559,6 +587,7 @@ def build_beban(wb, coa_list: list):
     ws = setup_sheet(wb, "BEBAN", "LAPORAN")
     add_report_header(ws, "RINCIAN BEBAN USAHA")
     style_header_row(ws, 5, ["Kode_Akun", "Nama_Akun", "Bulan_Ini", "Akumulasi", "%_Penjualan", "Tahun_Lalu"], [13, 40, 18, 18, 14, 18])
+    set_period_headers(ws, 6)
 
     ops_accounts = [c for c in coa_list if c[2] == "Beban Operasional"]
     adm_accounts = [c for c in coa_list if c[2] == "Beban Umum & Admin"]
@@ -573,7 +602,7 @@ def build_beban(wb, coa_list: list):
         ws.cell(row=r, column=2, value=f'=IFERROR(INDEX(COA!$B$2:$B${COA_MAX_ROW},MATCH(A{r},COA!$A$2:$A${COA_MAX_ROW},0)),"")')
         ws.cell(row=r, column=3, value=f'=SUMIFS(KK_NRC!$AP$2:$AP${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})-SUMIFS(KK_NRC!$AQ$2:$AQ${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})').number_format = FMT_NUM
         ws.cell(row=r, column=4, value=f'=SUMIFS(KK_NRC!$AR$2:$AR${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})-SUMIFS(KK_NRC!$AS$2:$AS${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})').number_format = FMT_NUM
-        ws.cell(row=r, column=5, value=f'=IF(LABA_RUGI!$D$8=0,0,D{r}/LABA_RUGI!$D$8)').number_format = FMT_PCT
+        ws.cell(row=r, column=5, value=f'={pct(r)}').number_format = FMT_PCT
         ws.cell(row=r, column=6, value=f'=SUMIFS(COA!$G$2:$G${COA_MAX_ROW},COA!$A$2:$A${COA_MAX_ROW},A{r})').number_format = FMT_NUM
         for c_i in range(1, 7):
             ws.cell(row=r, column=c_i).font = FONT_BODY
@@ -584,7 +613,7 @@ def build_beban(wb, coa_list: list):
     ws.cell(row=r, column=2, value="TOTAL BEBAN OPERASIONAL")
     ws.cell(row=r, column=3, value=f"=SUM(C{ops_start}:C{ops_end})").number_format = FMT_NUM
     ws.cell(row=r, column=4, value=f"=SUM(D{ops_start}:D{ops_end})").number_format = FMT_NUM
-    ws.cell(row=r, column=5, value=f"=IF(LABA_RUGI!$D$8=0,0,D{r}/LABA_RUGI!$D$8)").number_format = FMT_PCT
+    ws.cell(row=r, column=5, value=f"={pct(r)}").number_format = FMT_PCT
     ws.cell(row=r, column=6, value=f"=SUM(F{ops_start}:F{ops_end})").number_format = FMT_NUM
     for c_i in range(1, 7):
         ws.cell(row=r, column=c_i).font = FONT_BOLD
@@ -601,7 +630,7 @@ def build_beban(wb, coa_list: list):
         ws.cell(row=r, column=2, value=f'=IFERROR(INDEX(COA!$B$2:$B${COA_MAX_ROW},MATCH(A{r},COA!$A$2:$A${COA_MAX_ROW},0)),"")')
         ws.cell(row=r, column=3, value=f'=SUMIFS(KK_NRC!$AP$2:$AP${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})-SUMIFS(KK_NRC!$AQ$2:$AQ${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})').number_format = FMT_NUM
         ws.cell(row=r, column=4, value=f'=SUMIFS(KK_NRC!$AR$2:$AR${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})-SUMIFS(KK_NRC!$AS$2:$AS${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},A{r})').number_format = FMT_NUM
-        ws.cell(row=r, column=5, value=f'=IF(LABA_RUGI!$D$8=0,0,D{r}/LABA_RUGI!$D$8)').number_format = FMT_PCT
+        ws.cell(row=r, column=5, value=f'={pct(r)}').number_format = FMT_PCT
         ws.cell(row=r, column=6, value=f'=SUMIFS(COA!$G$2:$G${COA_MAX_ROW},COA!$A$2:$A${COA_MAX_ROW},A{r})').number_format = FMT_NUM
         for c_i in range(1, 7):
             ws.cell(row=r, column=c_i).font = FONT_BODY
@@ -612,7 +641,7 @@ def build_beban(wb, coa_list: list):
     ws.cell(row=r, column=2, value="TOTAL BEBAN UMUM & ADMINISTRASI")
     ws.cell(row=r, column=3, value=f"=SUM(C{adm_start}:C{adm_end})").number_format = FMT_NUM
     ws.cell(row=r, column=4, value=f"=SUM(D{adm_start}:D{adm_end})").number_format = FMT_NUM
-    ws.cell(row=r, column=5, value=f"=IF(LABA_RUGI!$D$8=0,0,D{r}/LABA_RUGI!$D$8)").number_format = FMT_PCT
+    ws.cell(row=r, column=5, value=f"={pct(r)}").number_format = FMT_PCT
     ws.cell(row=r, column=6, value=f"=SUM(F{adm_start}:F{adm_end})").number_format = FMT_NUM
     for c_i in range(1, 7):
         ws.cell(row=r, column=c_i).font = FONT_BOLD
@@ -624,7 +653,7 @@ def build_beban(wb, coa_list: list):
     ws.cell(row=r, column=2, value="TOTAL BEBAN USAHA")
     ws.cell(row=r, column=3, value=f"=C{ops_total_row}+C{adm_total_row}").number_format = FMT_NUM
     ws.cell(row=r, column=4, value=f"=D{ops_total_row}+D{adm_total_row}").number_format = FMT_NUM
-    ws.cell(row=r, column=5, value=f"=IF(LABA_RUGI!$D$8=0,0,D{r}/LABA_RUGI!$D$8)").number_format = FMT_PCT
+    ws.cell(row=r, column=5, value=f"={pct(r)}").number_format = FMT_PCT
     ws.cell(row=r, column=6, value=f"=F{ops_total_row}+F{adm_total_row}").number_format = FMT_NUM
     for c_i in range(1, 7):
         ws.cell(row=r, column=c_i).font = FONT_BOLD
@@ -638,6 +667,7 @@ def build_ekuitas(wb, lr_rows: dict):
     ws = setup_sheet(wb, "EKUITAS", "LAPORAN")
     add_report_header(ws, "LAPORAN PERUBAHAN EKUITAS")
     style_header_row(ws, 5, ["Kode_Akun", "Uraian", "Bulan_Ini", "Akumulasi", "Tahun_Lalu"], [13, 40, 18, 18, 18])
+    set_period_headers(ws, 5)
 
     def mutasi_kredit(kode: str, col_d: str, col_k: str) -> str:
         return f'SUMIFS(KK_NRC!${col_k}$2:${col_k}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")-SUMIFS(KK_NRC!${col_d}$2:${col_d}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
@@ -645,11 +675,17 @@ def build_ekuitas(wb, lr_rows: dict):
     def saldo_awal_k(kode: str) -> str:
         return f'-SUMIFS(KK_NRC!$E$2:$E${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
 
+    def saldo_awal_bln(kode: str) -> str:
+        return f'-SUMIFS(KK_NRC!$AU$2:$AU${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
+
     def lalu(kode: str) -> str:
         return f'SUMIFS(COA!$G$2:$G${COA_MAX_ROW},COA!$A$2:$A${COA_MAX_ROW},"{kode}")'
 
     rows_spec = [
-        ("4401/4410", "Ekuitas Awal Tahun (Modal + Saldo Laba Awal)", "=0", f"={saldo_awal_k('4401')}+{saldo_awal_k('4402')}+{saldo_awal_k('4410')}", f"={lalu('4401')}+{lalu('4402')}+{lalu('4410')}", True),
+        # Kolom bulan ini: ekuitas awal bulan = saldo akun ekuitas awal bulan (KK_NRC AU) + laba Januari s.d. bulan lalu.
+        ("4401/4410", "Ekuitas Awal Periode (Modal + Saldo Laba Awal)",
+         f"={saldo_awal_bln('4401')}+{saldo_awal_bln('4402')}+{saldo_awal_bln('4410')}+{saldo_awal_bln('4420')}+LABA_RUGI!D{lr_rows['laba_bersih']}-LABA_RUGI!C{lr_rows['laba_bersih']}",
+         f"={saldo_awal_k('4401')}+{saldo_awal_k('4402')}+{saldo_awal_k('4410')}+{saldo_awal_k('4420')}", f"={lalu('4401')}+{lalu('4402')}+{lalu('4410')}", True),
         ("4401", "Penambahan / (Pengurangan) Modal Disetor", f"={mutasi_kredit('4401','AP','AQ')}", f"={mutasi_kredit('4401','AR','AS')}", 0, False),
         ("4402", "Tambahan Modal Disetor Periode Berjalan", f"={mutasi_kredit('4402','AP','AQ')}", f"={mutasi_kredit('4402','AR','AS')}", 0, False),
         ("4410", "Penyesuaian Saldo Laba", f"={mutasi_kredit('4410','AP','AQ')}", f"={mutasi_kredit('4410','AR','AS')}", 0, False),
@@ -676,6 +712,7 @@ def build_mutasi_kas(wb):
     ws = setup_sheet(wb, "MUTASI_KAS", "LAPORAN")
     add_report_header(ws, "LAPORAN MUTASI KAS & BANK")
     style_header_row(ws, 5, ["Kode_Akun", "Uraian", "Bulan_Ini", "Akumulasi"], [13, 40, 18, 18])
+    set_period_headers(ws)
 
     def val_kk(kode: str, col: str) -> str:
         return f'SUMIFS(KK_NRC!${col}$2:${col}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
@@ -1048,6 +1085,7 @@ def build_hpp_dagang(wb):
     ws = setup_sheet(wb, "HPP", "LAPORAN")
     add_report_header(ws, "PERHITUNGAN BEBAN POKOK PENJUALAN")
     style_header_row(ws, 5, ["Kode", "Uraian", "Bulan_Ini", "Akumulasi", "%_Penjualan", "Tahun_Lalu"], [12, 38, 18, 18, 14, 18])
+    set_period_headers(ws, 6)
     data = [
         ("1151", "Persediaan Awal Barang Dagangan",
          f'=SUMIFS(KK_NRC!$AU$2:$AU${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"1151")',
@@ -1068,7 +1106,7 @@ def build_hpp_dagang(wb):
         ws.cell(row=idx, column=2, value=uraian)
         ws.cell(row=idx, column=3, value=f_bln).number_format = FMT_NUM
         ws.cell(row=idx, column=4, value=f_akum).number_format = FMT_NUM
-        ws.cell(row=idx, column=5, value=f'=IF(LABA_RUGI!$D$8=0,0,D{idx}/LABA_RUGI!$D$8)').number_format = FMT_PCT
+        ws.cell(row=idx, column=5, value=f'={pct(idx)}').number_format = FMT_PCT
         ws.cell(row=idx, column=6, value=f_lalu).number_format = FMT_NUM
         for c_i in range(1, 7):
             cell = ws.cell(row=idx, column=c_i)
@@ -1083,6 +1121,7 @@ def build_hpp_produksi(wb):
     ws = setup_sheet(wb, "HPP_PRODUKSI", "LAPORAN")
     add_report_header(ws, "LAPORAN HARGA POKOK PRODUKSI & HARGA POKOK PENJUALAN")
     style_header_row(ws, 5, ["Kode", "Uraian", "Bulan_Ini", "Akumulasi", "%_Penjualan", "Tahun_Lalu"], [12, 46, 18, 18, 14, 18])
+    set_period_headers(ws, 6)
 
     def net_d(kode: str, col_d: str, col_k: str) -> str:
         return f'SUMIFS(KK_NRC!${col_d}$2:${col_d}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")-SUMIFS(KK_NRC!${col_k}$2:${col_k}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
@@ -1126,7 +1165,7 @@ def build_hpp_produksi(wb):
         else:
             ws.cell(row=idx, column=3, value=f_bln).number_format = FMT_NUM
             ws.cell(row=idx, column=4, value=f_akum).number_format = FMT_NUM
-            ws.cell(row=idx, column=5, value=f"=IF(LABA_RUGI!$D$8=0,0,D{idx}/LABA_RUGI!$D$8)").number_format = FMT_PCT
+            ws.cell(row=idx, column=5, value=f"={pct(idx)}").number_format = FMT_PCT
             ws.cell(row=idx, column=6, value=f_lalu).number_format = FMT_NUM
             is_bold = kind in ("SUBTOTAL", "GRAND")
             for c_i in range(1, 7):
@@ -1142,6 +1181,7 @@ def build_laba_rugi_modul(wb, modul: str, coa_list: list, beban_rows: dict, hpp_
     ws = setup_sheet(wb, "LABA_RUGI", "LAPORAN")
     add_report_header(ws, "LAPORAN LABA RUGI")
     style_header_row(ws, 5, ["Kode_Akun", "Uraian", "Bulan_Ini", "Akumulasi", "%_Penjualan", "Tahun_Lalu"], [13, 42, 18, 18, 14, 18])
+    set_period_headers(ws, 6)
 
     def net_kredit(kode: str, col_d: str, col_k: str) -> str:
         return f'SUMIFS(KK_NRC!${col_k}$2:${col_k}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")-SUMIFS(KK_NRC!${col_d}$2:${col_d}${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
@@ -1233,7 +1273,7 @@ def build_laba_rugi_modul(wb, modul: str, coa_list: list, beban_rows: dict, hpp_
         ws.cell(row=r, column=2, value=uraian)
         ws.cell(row=r, column=3, value=f_bln).number_format = FMT_NUM
         ws.cell(row=r, column=4, value=f_akum).number_format = FMT_NUM
-        ws.cell(row=r, column=5, value=f"=IF($D$8=0,0,D{r}/$D$8)").number_format = FMT_PCT
+        ws.cell(row=r, column=5, value=f"={pct(r)}").number_format = FMT_PCT
         ws.cell(row=r, column=6, value=f_lalu).number_format = FMT_NUM
         for c_i in range(1, 7):
             cell = ws.cell(row=r, column=c_i)
@@ -1255,8 +1295,16 @@ def build_laba_rugi_modul(wb, modul: str, coa_list: list, beban_rows: dict, hpp_
 
 def build_neraca_modul(wb, modul: str, lr_rows: dict):
     ws = setup_sheet(wb, "NERACA", "LAPORAN")
-    add_report_header(ws, "LAPORAN POSISI KEUANGAN (NERACA)")
-    style_header_row(ws, 5, ["Kode_Akun", "Uraian", "Periode_Ini", "Tahun_Lalu"], [13, 44, 20, 20])
+    add_report_header(ws, "LAPORAN POSISI KEUANGAN (NERACA)", "posisi")
+    style_header_row(ws, 5, ["Kode_Akun", "Uraian", "Periode_Ini", "Tahun_Lalu", "Akhir_Bulan_Lalu"], [13, 44, 20, 20, 20])
+    ws["C5"] = f'="Per "&{TGL_AKHIR}'
+    ws["D5"] = '="Per 31 Desember "&(PROFIL!$B$12-1)'
+    ws["E5"] = f'="Per "&{TGL_BULAN_LALU}'
+    laba_bln_lalu = f"=LABA_RUGI!D{lr_rows['laba_bersih']}-LABA_RUGI!C{lr_rows['laba_bersih']}"
+
+    def ke_bulan_lalu(f: str) -> str:
+        # Kolom E = rumus kolom C dengan saldo awal bulan (KK_NRC AU = saldo akhir bulan lalu).
+        return re.sub(r"(?<![A-Z$!])C(\d+)", r"E\1", f.replace("$AT$", "$AU$"))
 
     def saldo_d(kode: str) -> str:
         return f'SUMIFS(KK_NRC!$AT$2:$AT${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
@@ -1348,14 +1396,16 @@ def build_neraca_modul(wb, modul: str, lr_rows: dict):
         ws.cell(row=idx, column=1, value=kode)
         ws.cell(row=idx, column=2, value=uraian)
         if kind == "SECTION":
-            for c_i in range(1, 5):
+            for c_i in range(1, 6):
                 ws.cell(row=idx, column=c_i).font = FONT_SECTION
                 ws.cell(row=idx, column=c_i).fill = FILL_SECTION
         else:
             ws.cell(row=idx, column=3, value=f_ini).number_format = FMT_NUM
             ws.cell(row=idx, column=4, value=f_lalu).number_format = FMT_NUM
+            f_e = laba_bln_lalu if key == "laba_berjalan" else ke_bulan_lalu(f_ini)
+            ws.cell(row=idx, column=5, value=f_e).number_format = FMT_NUM
             is_bold = kind in ("SUBTOTAL", "GRAND")
-            for c_i in range(1, 5):
+            for c_i in range(1, 6):
                 cell = ws.cell(row=idx, column=c_i)
                 cell.font = FONT_BOLD if is_bold else FONT_BODY
                 cell.border = BORDER_TOTAL if kind == "GRAND" else BORDER_DATA
@@ -1365,9 +1415,11 @@ def build_neraca_modul(wb, modul: str, lr_rows: dict):
 
 
 def build_calk_modul(wb, modul: str, nrc_rows: dict, lr_rows: dict):
+    """CALK tahunan: kalimat template + angka yang ditarik dari NERACA/LABA_RUGI (disembunyikan untuk laporan bulanan)."""
     ws = setup_sheet(wb, "CALK", "LAPORAN")
-    add_report_header(ws, "CATATAN ATAS LAPORAN KEUANGAN (KHUSUS LAPORAN TAHUNAN)")
-    style_header_row(ws, 5, ["No", "Pos / Keterangan", "Nilai"], [8, 66, 20])
+    add_report_header(ws, "CATATAN ATAS LAPORAN KEUANGAN", "tahunan")
+    style_header_row(ws, 5, ["No", "Pos / Keterangan", "Nilai"], [8, 90, 20])
+    ws.column_dimensions["B"].width = 90
 
     def saldo_d(kode: str) -> str:
         return f'SUMIFS(KK_NRC!$AT$2:$AT${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
@@ -1375,53 +1427,95 @@ def build_calk_modul(wb, modul: str, nrc_rows: dict, lr_rows: dict):
     def saldo_k(kode: str) -> str:
         return f'-SUMIFS(KK_NRC!$AT$2:$AT${COA_MAX_ROW},KK_NRC!$A$2:$A${COA_MAX_ROW},"{kode}")'
 
+    def nama(kode: str) -> str:
+        return f'=IFERROR(INDEX(COA!$B$2:$B${COA_MAX_ROW},MATCH("{kode}",COA!$A$2:$A${COA_MAX_ROW},0)),"{kode}")'
+
+    def rp(ref: str) -> str:
+        return f'"Rp "&TEXT({ref},"#,##0")'
+
+    per = '"31 Desember "&PROFIL!$B$12'
+    nrc = lambda key: f"NERACA!C{nrc_rows[key]}"
+    lr = lambda key: f"LABA_RUGI!D{lr_rows[key]}"
+    kalimat = lambda teks: ("", teks, None, False)
+    persediaan_kebijakan = {
+        "DAGANG": "Persediaan barang dagangan dinilai sebesar harga perolehan dengan metode rata-rata tertimbang yang dihitung setiap bulan.",
+        "MANUFAKTUR": "Persediaan bahan baku, barang dalam proses, dan barang jadi dinilai sebesar harga perolehan dengan metode rata-rata tertimbang.",
+    }
+    pendapatan_kebijakan = ("Pendapatan jasa diakui pada saat jasa selesai diberikan kepada pelanggan." if modul == "JASA"
+                            else "Pendapatan penjualan diakui pada saat barang diserahkan kepada pelanggan.")
+
     spec = [
-        ("1.", "KAS DAN SETARA KAS", f"=NERACA!C{nrc_rows['kas_bank']}", True),
-        ("", '="Saldo Kas & Setara Kas "&PROFIL!B3&" untuk "&PROFIL!B24&" terdiri dari:"', None, False),
-        ("1.1", f'=INDEX(COA!$B$2:$B${COA_MAX_ROW},MATCH("1101",COA!$A$2:$A${COA_MAX_ROW},0))', f"={saldo_d('1101')}", False),
-        ("1.2", f'=INDEX(COA!$B$2:$B${COA_MAX_ROW},MATCH("1111",COA!$A$2:$A${COA_MAX_ROW},0))', f"={saldo_d('1111')}", False),
-        ("1.3", f'=INDEX(COA!$B$2:$B${COA_MAX_ROW},MATCH("1112",COA!$A$2:$A${COA_MAX_ROW},0))', f"={saldo_d('1112')}", False),
-        ("2.", "PIUTANG USAHA", f"=NERACA!C{nrc_rows['piutang']}", True),
-        ("", '="Saldo merupakan tagihan kepada pelanggan yang belum dilunasi per "&TEXT(PROFIL!B23,"dd mmmm yyyy")&"."', None, False),
+        ("1.", "UMUM", None, True),
+        kalimat('=PROFIL!B3&" (""Perusahaan"") adalah wajib pajak dengan NPWP "&PROFIL!B4&", berkedudukan di "&PROFIL!B6&", "&PROFIL!B7&IF(PROFIL!B28="","",", dengan kegiatan usaha "&LOWER(PROFIL!B28))&"."'),
+        kalimat('="Laporan keuangan ini disusun untuk tahun buku yang berakhir pada tanggal "&' + per + '&" dan ditandatangani oleh "&PROFIL!B13&" selaku "&PROFIL!B14&"."'),
+        ("2.", "IKHTISAR KEBIJAKAN AKUNTANSI", None, True),
+        ("a.", "Laporan keuangan disusun berdasarkan konsep harga perolehan dengan dasar akrual, dalam mata uang Rupiah.", None, False),
     ]
-    pos_no = 3
+    if modul in persediaan_kebijakan:
+        spec.append(("b.", persediaan_kebijakan[modul], None, False))
+    spec.extend([
+        ("c." if modul in persediaan_kebijakan else "b.", "Aset tetap dicatat sebesar harga perolehan dikurangi akumulasi penyusutan. Penyusutan dihitung dengan metode garis lurus sesuai tarif per kelompok aset dan dibebankan setiap bulan.", None, False),
+        ("d." if modul in persediaan_kebijakan else "c.", pendapatan_kebijakan + " Beban diakui pada saat terjadinya.", None, False),
+        ("3.", "KAS DAN SETARA KAS", f"={nrc('kas_bank')}", True),
+        kalimat(f'="Saldo kas dan setara kas per "&{per}&" sebesar "&{rp(nrc("kas_bank"))}&", dengan rincian:"'),
+        ("", nama("1101"), f"={saldo_d('1101')}", False),
+        ("", nama("1111"), f"={saldo_d('1111')}", False),
+        ("", nama("1112"), f"={saldo_d('1112')}", False),
+        ("4.", "PIUTANG USAHA", f"={nrc('piutang')}", True),
+        kalimat(f'="Piutang usaha merupakan tagihan kepada pelanggan yang belum dilunasi per "&{per}&" sebesar "&{rp(nrc("piutang"))}&". Manajemen berpendapat seluruh piutang dapat ditagih sehingga tidak dibentuk cadangan kerugian piutang."'),
+    ])
+    no = 5
     if modul == "DAGANG":
         spec.extend([
-            (f"{pos_no}.", "PERSEDIAAN BARANG DAGANG", f"=NERACA!C{nrc_rows['persediaan_bb']}", True),
-            ("", '="Saldo merupakan nilai persediaan barang dagangan per "&TEXT(PROFIL!B23,"dd mmmm yyyy")&"."', None, False),
+            (f"{no}.", "PERSEDIAAN", f"={nrc('persediaan_bb')}", True),
+            kalimat(f'="Persediaan barang dagangan per "&{per}&" sebesar "&{rp(nrc("persediaan_bb"))}&", dinilai dengan metode rata-rata tertimbang."'),
         ])
-        pos_no += 1
+        no += 1
     elif modul == "MANUFAKTUR":
+        tot = f"{nrc('persediaan_bb')}+{nrc('persediaan_wip')}+{nrc('persediaan_fg')}"
         spec.extend([
-            (f"{pos_no}.", "PERSEDIAAN PRODUKSI", f"=NERACA!C{nrc_rows['persediaan_bb']}+NERACA!C{nrc_rows['persediaan_wip']}+NERACA!C{nrc_rows['persediaan_fg']}", True),
-            (f"{pos_no}.1", "Persediaan Bahan Baku", f"=NERACA!C{nrc_rows['persediaan_bb']}", False),
-            (f"{pos_no}.2", "Persediaan Barang Dalam Proses (WIP)", f"=NERACA!C{nrc_rows['persediaan_wip']}", False),
-            (f"{pos_no}.3", "Persediaan Barang Jadi", f"=NERACA!C{nrc_rows['persediaan_fg']}", False),
+            (f"{no}.", "PERSEDIAAN", f"={tot}", True),
+            kalimat(f'="Persediaan per "&{per}&" sebesar "&{rp(tot)}&", dengan rincian:"'),
+            ("", "Persediaan Bahan Baku", f"={nrc('persediaan_bb')}", False),
+            ("", "Persediaan Barang Dalam Proses", f"={nrc('persediaan_wip')}", False),
+            ("", "Persediaan Barang Jadi", f"={nrc('persediaan_fg')}", False),
         ])
-        pos_no += 1
-
+        no += 1
     spec.extend([
-        (f"{pos_no}.", "ASET TETAP (NILAI BUKU)", f"=NERACA!C{nrc_rows['nilai_buku']}", True),
-        ("", "Harga Perolehan Aset Tetap", f"=NERACA!C{nrc_rows['harga_perolehan']}", False),
-        ("", "Akumulasi Penyusutan Aset Tetap", f"=NERACA!C{nrc_rows['akum_peny']}", False),
-        (f"{pos_no+1}.", "HUTANG USAHA", f"=NERACA!C{nrc_rows['hutang_usaha']}", True),
-        (f"{pos_no+2}.", "HUTANG PAJAK", f"=NERACA!C{nrc_rows['hutang_pajak']}", True),
-        (f"{pos_no+2}.1", "Hutang PPh Pasal 21", f"={saldo_k('3393')}", False),
-        (f"{pos_no+2}.2", "Hutang PPh Pasal 23", f"={saldo_k('3395')}", False),
-        (f"{pos_no+2}.3", "Hutang PPh Pasal 25", f"={saldo_k('3391')}", False),
-        (f"{pos_no+2}.4", "Hutang PPh Pasal 29", f"={saldo_k('3392')}", False),
-        (f"{pos_no+2}.5", "Hutang PPN", f"={saldo_k('3394')}", False),
-        (f"{pos_no+2}.6", "Hutang PPh Pasal 4(2)", f"={saldo_k('3396')}", False),
-        (f"{pos_no+3}.", "EKUITAS", f"=NERACA!C{nrc_rows['ekuitas']}", True),
-        (f"{pos_no+3}.1", "Modal Disetor", f"=NERACA!C{nrc_rows['modal']}", False),
-        (f"{pos_no+3}.2", "Tambahan Modal", f"=NERACA!C{nrc_rows['tambahan_modal']}", False),
-        (f"{pos_no+3}.3", "Saldo Laba", f"=NERACA!C{nrc_rows['saldo_laba']}", False),
-        (f"{pos_no+3}.4", "Prive", f"=NERACA!C{nrc_rows['prive']}", False),
-        (f"{pos_no+3}.5", "Laba / (Rugi) Tahun Berjalan", f"=LABA_RUGI!D{lr_rows['laba_bersih']}", False),
+        (f"{no}.", "ASET TETAP", f"={nrc('nilai_buku')}", True),
+        kalimat(f'="Aset tetap per "&{per}&" terdiri dari harga perolehan "&{rp(nrc("harga_perolehan"))}&" dikurangi akumulasi penyusutan "&{rp("-" + nrc("akum_peny"))}&", sehingga nilai buku sebesar "&{rp(nrc("nilai_buku"))}&". Beban penyusutan tahun berjalan sebesar "&{rp("ASET_TETAP!N" + str(ASET_MAX_ROW + 1))}&"."'),
+        ("", "Harga perolehan", f"={nrc('harga_perolehan')}", False),
+        ("", "Akumulasi penyusutan", f"={nrc('akum_peny')}", False),
+        (f"{no + 1}.", "HUTANG USAHA", f"={nrc('hutang_usaha')}", True),
+        kalimat(f'="Hutang usaha merupakan kewajiban kepada pemasok yang belum dibayar per "&{per}&" sebesar "&{rp(nrc("hutang_usaha"))}&"."'),
+        (f"{no + 2}.", "HUTANG PAJAK", f"={nrc('hutang_pajak')}", True),
+        kalimat(f'="Hutang pajak per "&{per}&" sebesar "&{rp(nrc("hutang_pajak"))}&", dengan rincian:"'),
+        ("", "Hutang PPh Pasal 21", f"={saldo_k('3393')}", False),
+        ("", "Hutang PPh Pasal 23", f"={saldo_k('3395')}", False),
+        ("", "Hutang PPh Pasal 25", f"={saldo_k('3391')}", False),
+        ("", "Hutang PPh Pasal 29", f"={saldo_k('3392')}", False),
+        ("", "Hutang PPN", f"={saldo_k('3394')}", False),
+        ("", "Hutang PPh Pasal 4(2)", f"={saldo_k('3396')}", False),
+        (f"{no + 3}.", "EKUITAS", f"={nrc('ekuitas')}", True),
+        kalimat(f'="Jumlah ekuitas per "&{per}&" sebesar "&{rp(nrc("ekuitas"))}&", terdiri dari:"'),
+        ("", "Modal disetor", f"={nrc('modal')}", False),
+        ("", "Tambahan modal", f"={nrc('tambahan_modal')}", False),
+        ("", "Saldo laba", f"={nrc('saldo_laba')}", False),
+        ("", "Prive", f"={nrc('prive')}", False),
+        ("", "Laba / (rugi) tahun berjalan", f"={lr('laba_bersih')}", False),
+        (f"{no + 4}.", "PENDAPATAN" if modul == "JASA" else "PENJUALAN", f"={lr('penjualan_bersih')}", True),
+        kalimat(f'="Pendapatan bersih untuk tahun yang berakhir "&{per}&" sebesar "&{rp(lr("penjualan_bersih"))}&"."'),
+        (f"{no + 5}.", "BEBAN LANGSUNG JASA" if modul == "JASA" else "BEBAN POKOK PENJUALAN", f"={lr('hpp_or_langsung')}", True),
+        kalimat(f'="Jumlahnya sebesar "&{rp(lr("hpp_or_langsung"))}&" atau "&TEXT(IF({lr("penjualan_bersih")}=0,0,{lr("hpp_or_langsung")}/{lr("penjualan_bersih")}),"0.0%")&" dari pendapatan bersih."'),
+        (f"{no + 6}.", "BEBAN USAHA", f"={lr('beban_usaha')}", True),
+        kalimat(f'="Beban usaha tahun berjalan sebesar "&{rp(lr("beban_usaha"))}&", rinciannya disajikan pada laporan Rincian Beban Usaha."'),
+        (f"{no + 7}.", "LABA BERSIH", f"={lr('laba_bersih')}", True),
+        kalimat(f'="Laba bersih setelah pajak tahun berjalan sebesar "&{rp(lr("laba_bersih"))}&", setelah dikurangi taksiran PPh Badan "&{rp(lr("pajak"))}&"."'),
     ])
-    for idx, (no, ket, val, is_bold) in enumerate(spec, start=6):
-        ws.cell(row=idx, column=1, value=no)
-        ws.cell(row=idx, column=2, value=ket)
+    for idx, (no_, ket, val, is_bold) in enumerate(spec, start=6):
+        ws.cell(row=idx, column=1, value=no_)
+        c2 = ws.cell(row=idx, column=2, value=ket)
+        c2.alignment = Alignment(wrap_text=True, vertical="top")
         c3 = ws.cell(row=idx, column=3, value=val)
         if val is not None:
             c3.number_format = FMT_NUM
@@ -1474,6 +1568,16 @@ def build_cek_kesehatan_modul(wb, modul: str, kk_total_row: int, aset_total_row:
          f"=BEBAN!D{beban_rows['grand_total']}", f"=LABA_RUGI!D{lr_rows['beban_usaha']}"),
         ("Saldo Akhir EKUITAS = Jumlah Ekuitas di NERACA",
          f"=EKUITAS!D{ekuitas_rows['akhir_row']}", f"=NERACA!C{nrc_rows['ekuitas']}"),
+        ("Bulanan nyambung ke tahunan: mutasi debet Jan-Des di KK_NRC = total debet jurnal setahun",
+         "=" + "+".join(f"KK_NRC!{get_column_letter(6 + (m - 1) * 3)}{kk_total_row}" for m in range(1, 13)),
+         "=" + "+".join(
+             f'SUMIFS({t}!$G$2:$G${INPUT_MAX_ROW},{t}!$B$2:$B${INPUT_MAX_ROW},">="&PROFIL!$B$19,{t}!$B$2:$B${INPUT_MAX_ROW},"<="&PROFIL!$B$20,{t}!$I$2:$I${INPUT_MAX_ROW},"Aktif")'
+             for t in ("KAS", "BANK", "JM"))),
+        ("Neraca bulanan nyambung: total aset akhir bulan lalu (NERACA) = saldo bulan sebelumnya di KK_NRC",
+         f"=NERACA!E{nrc_rows['total_aktiva']}",
+         "=" + "+".join(
+             f'SUMIFS(INDEX(KK_NRC!$E$2:$AO${COA_MAX_ROW},0,3*IF(ISNUMBER(PROFIL!$B$16),PROFIL!$B$21-1,0)+1),COA!$C$2:$C${COA_MAX_ROW},"{k}")'
+             for k in ("Aset Lancar", "Aset Tetap"))),
     ]
 
     if modul == "DAGANG":

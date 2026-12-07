@@ -18,12 +18,13 @@
   <?!= include_('InputTransaksi') ?>
   <?!= include_('Klien') ?>
   <?!= include_('ProsesHalaman') ?>
+  <?!= include_('LaporanHalaman') ?>
 </head>
 <body>
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    // shortcut: halaman selain Klien, Input Transaksi, Upload Nota & Proses masih placeholder, diisi pada tahap berikutnya.
+    // shortcut: halaman Beranda & Export masih placeholder, diisi pada tahap berikutnya.
     const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan', 'Export'];
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
@@ -39,6 +40,7 @@
     initKlien(main.children[1]);
     initInputTransaksi(main.children[2]);
     initProses(main.children[4]);
+    initLaporan(main.children[5]);
     main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
     const keInput = document.createElement('button');
     keInput.className = 'tombol'; keInput.textContent = 'Buka Input Transaksi';

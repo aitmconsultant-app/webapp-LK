@@ -1,0 +1,105 @@
+<style>
+  .lp-cek { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; margin: 8px 0 20px; }
+  .lp-cek td, .lp-cek th { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  .lp-cek td.angka { text-align: right; white-space: nowrap; }
+  .lp-lampu { display: inline-block; padding: 2px 10px; border-radius: 10px; font-weight: bold; color: #fff; }
+  .lp-lampu.hijau { background: #2e7d32; }
+  .lp-lampu.merah { background: #c62828; }
+  .lp-tab { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .lp-tab button[aria-pressed="true"] { background: #1f3a5f; color: #fff; }
+  .lp-lap { background: #fff; padding: 12px; max-width: 1100px; border: 1px solid #ccc; }
+  .lp-lap h3 { margin: 0; } .lp-lap p { margin: 2px 0 10px; color: #444; }
+  .lp-tabel { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .lp-tabel th { background: #1f3a5f; color: #fff; padding: 6px; text-align: left; position: sticky; top: 0; }
+  .lp-tabel td { border-bottom: 1px solid #e5e5e5; padding: 4px 6px; vertical-align: top; }
+  .lp-tabel td.angka { text-align: right; white-space: nowrap; }
+  .lp-tabel tr.tebal td { font-weight: bold; background: #f3f4f6; }
+</style>
+<script>
+/** Halaman Laporan (Tahap 1.8): pilih periode & format, tampilkan laporan baca-saja + indikator kesehatan. */
+function initLaporan(el) {
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  el.innerHTML =
+    '<h2>Laporan Keuangan</h2>' +
+    '<div class="it-grid">' +
+    '<label>Klien <select id="lpKlien"><option value="">Memuat daftar klien...</option></select></label>' +
+    '<label>Periode <select id="lpPeriode"><option value="Tahunan">Tahunan</option>' +
+    BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join('') + '</select></label>' +
+    '<label>Format <select id="lpFormat"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
+    '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
+    '</div><button type="button" class="tombol" id="lpTampil">Tampilkan laporan</button>' +
+    '<p><small>Mengubah periode/format juga mengubah tampilan di spreadsheet klien. CALK hanya disertakan pada laporan tahunan.</small></p>' +
+    '<div id="lpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<div id="lpHasil" hidden><h3>Indikator kesehatan laporan</h3><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
+    '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table>' +
+    '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div></div>';
+
+  const $ = function (id) { return el.querySelector('#' + id); };
+  const pesan = $('lpPesan'), tombol = $('lpTampil');
+  function tampilPesan(teks, sukses) {
+    pesan.hidden = !teks; pesan.textContent = teks || '';
+    pesan.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal');
+  }
+  function sel(tr, teks, kelas) { const td = document.createElement('td'); td.textContent = teks; if (kelas) td.className = kelas; tr.appendChild(td); return td; }
+  const angka = function (v) { return /^[\s(\-]*[\d.,]+\)?%?$|^-$/.test(String(v).trim()); };
+
+  function tampilLaporan(l, btns, i) {
+    btns.forEach(function (b, j) { b.setAttribute('aria-pressed', String(i === j)); });
+    const box = $('lpLap'); box.innerHTML = '';
+    const h = document.createElement('h3'); h.textContent = l.judul[1] || l.nama; box.appendChild(h);
+    l.judul.filter(function (_, j) { return j !== 1; }).forEach(function (t) { const p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
+    const wrap = document.createElement('div'); wrap.className = 'it-wrap';
+    const tb = document.createElement('table'); tb.className = 'lp-tabel';
+    const tr0 = document.createElement('tr');
+    l.header.forEach(function (x) { const th = document.createElement('th'); th.textContent = x; tr0.appendChild(th); });
+    const thead = document.createElement('thead'); thead.appendChild(tr0); tb.appendChild(thead);
+    const body = document.createElement('tbody');
+    l.baris.forEach(function (r) {
+      const tr = document.createElement('tr');
+      const uraian = String(r[1] || '');
+      if (uraian && uraian === uraian.toUpperCase() && /[A-Z]/.test(uraian)) tr.className = 'tebal';
+      r.forEach(function (v) { sel(tr, v, angka(v) ? 'angka' : ''); });
+      body.appendChild(tr);
+    });
+    tb.appendChild(body); wrap.appendChild(tb); box.appendChild(wrap);
+  }
+
+  function render(d) {
+    const cek = $('lpCek'); cek.innerHTML = '';
+    d.cek.forEach(function (c) {
+      const tr = document.createElement('tr');
+      sel(tr, c.cek); sel(tr, c.a, 'angka'); sel(tr, c.b, 'angka');
+      const td = document.createElement('td'), s = document.createElement('span');
+      s.className = 'lp-lampu ' + (c.ok ? 'hijau' : 'merah'); s.textContent = c.ok ? 'HIJAU' : 'MERAH';
+      td.appendChild(s); tr.appendChild(td); cek.appendChild(tr);
+    });
+    const merah = d.cek.filter(function (c) { return !c.ok; }).length;
+    tampilPesan(merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai.' : 'Semua pemeriksaan HIJAU.', !merah);
+    const tab = $('lpTab'); tab.innerHTML = '';
+    const btns = d.laporan.map(function (l, i) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = l.nama;
+      b.onclick = function () { tampilLaporan(l, btns, i); };
+      tab.appendChild(b); return b;
+    });
+    if (d.laporan.length) tampilLaporan(d.laporan[0], btns, 0);
+    $('lpHasil').hidden = false;
+  }
+
+  $('lpPeriode').onchange = function () { $('lpFormat').disabled = this.value === 'Tahunan'; };
+  $('lpFormat').disabled = true;
+  tombol.onclick = function () {
+    if (!$('lpKlien').value) { tampilPesan('Pilih klien dulu.', false); return; }
+    tombol.disabled = true; tampilPesan('Menghitung laporan...', true);
+    google.script.run.withSuccessHandler(function (d) { tombol.disabled = false; render(d); })
+      .withFailureHandler(function (e) { tombol.disabled = false; tampilPesan(e.message, false); })
+      .muatLaporan($('lpKlien').value, $('lpPeriode').value, $('lpPeriode').value === 'Tahunan' ? 'Dua Kolom' : $('lpFormat').value);
+  };
+  google.script.run.withSuccessHandler(function (list) {
+    const pilih = $('lpKlien');
+    pilih.innerHTML = '<option value="">-- pilih klien --</option>';
+    list.forEach(function (k) {
+      const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama + ' (' + k.jenis + ' ' + k.tahun + ')'; pilih.appendChild(o);
+    });
+  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif();
+}
+</script>
