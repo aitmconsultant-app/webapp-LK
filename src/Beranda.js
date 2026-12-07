@@ -3,7 +3,7 @@
  * lewat ringkasanKlien() supaya dashboard tampil bertahap dan satu klien bermasalah tidak menggagalkan yang lain.
  */
 function ringkasanKlien(idKlien) {
-  wajibPemilik();
+  wajibAkses(idKlien);
   const ss = bukaKlien_(idKlien);
   const tz = ss.getSpreadsheetTimeZone();
   const tabs = {};

@@ -12,7 +12,7 @@ var URUTAN_LAPORAN = [['HPP', 'HPP'], ['HPP_PRODUKSI', 'HPP Produksi'], ['LABA_R
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
 
 function muatLaporan(idKlien, periode, format) {
-  wajibPemilik();
+  wajibAkses(idKlien);
   const p = validasiPeriode_(periode, format);
   const ss = bukaKlien_(idKlien);
   const lock = LockService.getScriptLock();
@@ -20,12 +20,15 @@ function muatLaporan(idKlien, periode, format) {
   try {
     const profil = ss.getSheetByName('PROFIL');
     profil.getRange('B16:B17').setValues([[p.periode], [p.format]]);
-    aturTampilan_(ss, p);
     SpreadsheetApp.flush();
+    // Kolom/tab tidak disembunyikan di file asli: tab laporan dilindungi (hanya pemilik), staf tidak boleh mengubahnya.
+    const k = kolomTampil_(p);
     const laporan = [];
     URUTAN_LAPORAN.forEach(function (t) {
       const sh = ss.getSheetByName(t[0]);
-      if (sh && !sh.isSheetHidden()) laporan.push(Object.assign({ tab: t[0], nama: t[1] }, bacaLaporan_(sh)));
+      if (!sh || (t[0] === 'CALK' ? !k.calk : sh.isSheetHidden())) return;
+      const kolom = TAB_ARUS.indexOf(t[0]) !== -1 ? k.arus : t[0] === 'NERACA' ? k.neraca : {};
+      laporan.push(Object.assign({ tab: t[0], nama: t[1] }, bacaLaporan_(sh, kolom)));
     });
     const cek = ss.getSheetByName('CEK_KESEHATAN');
     const adaInput = Object.keys(LAYOUT).some(function (n) { const sh = ss.getSheetByName(n); return sh && bacaIsi_(sh).length > 0; });
@@ -44,7 +47,7 @@ var TAB_SISTEM = ['_LOG', '_CONFIG'];
 var PDF_OPSI = '&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false&sheetnames=false&pagenum=CENTER';
 
 function exportLaporan(idKlien, periode, format, jenisFile) {
-  const email = wajibPemilik();
+  const email = wajibAkses(idKlien);
   const p = validasiPeriode_(periode, format);
   if (jenisFile !== 'xlsx' && jenisFile !== 'pdf') throw new Error('Jenis file harus Excel atau PDF.');
   const r = klienRow_(idKlien);
@@ -73,8 +76,7 @@ function exportLaporan(idKlien, periode, format, jenisFile) {
     const lama = folder.getFilesByName(nama);
     while (lama.hasNext()) lama.next().setTrashed(true);
     const file = folder.createFile(res.getBlob().setName(nama));
-    SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID')).getSheetByName('_LOG')
-      .appendRow([new Date(), email, 'export ' + jenisFile, String(r[1]), '', String(idKlien), nama]);
+    catatLog_(ss, email, 'export ' + jenisFile, '', '', '', nama, ''); // _LOG klien: staf hanya Pelihat di MASTER_ADMIN
     return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
   } finally {
     temp.setTrashed(true);
@@ -107,12 +109,12 @@ function tampilkan_(sh, kolom) {
   });
 }
 
-/** Baris 1-3 judul, baris 5 header, baris 6+ isi; ASET_TETAP: header baris 1. Kolom tersembunyi & baris kosong dibuang. */
-function bacaLaporan_(sh) {
+/** Baris 1-3 judul, baris 5 header, baris 6+ isi; ASET_TETAP: header baris 1. kolom = {no: tampil?} menimpa status sembunyi. */
+function bacaLaporan_(sh, kolom) {
   const nilai = sh.getDataRange().getDisplayValues();
   const lebar = nilai[0].length;
   const tampil = [];
-  for (let c = 1; c <= lebar; c++) if (!sh.isColumnHiddenByUser(c)) tampil.push(c - 1);
+  for (let c = 1; c <= lebar; c++) if (c in kolom ? kolom[c] : !sh.isColumnHiddenByUser(c)) tampil.push(c - 1);
   const ambil = function (r) { return tampil.map(function (c) { return r[c]; }); };
   const proses = sh.getName() === 'ASET_TETAP';
   const judul = proses ? ['Daftar Aset Tetap & Penyusutan'] : nilai.slice(0, 3).map(function (r) { return r[0]; }).filter(String);

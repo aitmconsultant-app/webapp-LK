@@ -20,12 +20,14 @@
   <?!= include_('Klien') ?>
   <?!= include_('ProsesHalaman') ?>
   <?!= include_('LaporanHalaman') ?>
+  <?!= include_('KelolaUser') ?>
 </head>
 <body>
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan'];
+    const ROLE = <?= role ?>;
+    const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan'].concat(ROLE === 'Super Admin' ? ['Kelola User'] : []);
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
     MENU.forEach(function (nama, i) {
@@ -41,6 +43,7 @@
     initInputTransaksi(main.children[2]);
     initProses(main.children[4]);
     initLaporan(main.children[5]);
+    if (ROLE === 'Super Admin') initKelolaUser(main.children[6]);
     main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
     const keInput = document.createElement('button');
     keInput.className = 'tombol'; keInput.textContent = 'Buka Input Transaksi';

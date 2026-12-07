@@ -1,11 +1,17 @@
 /**
- * Tahap 1.3 - Kerangka WebApp. Deploy: Deploy > New deployment > Web app.
+ * Tahap 1.3/2.1 - Kerangka WebApp. Deploy: Jalankan sebagai "Pengguna yang mengakses", akses "Siapa saja yang memiliki Akun Google".
+ * Yang belum Aktif di USERS hanya melihat halaman Daftar.
  */
 function doGet() {
-  try { wajibPemilik(); } catch (e) {
-    return HtmlService.createHtmlOutput('<h3>' + e.message + '</h3>').setTitle('Akses ditolak');
+  let u;
+  try { u = penggunaSaatIni_(); } catch (e) {
+    return HtmlService.createHtmlOutput('<h3>Akses ditolak</h3>').setTitle('Akses ditolak');
   }
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  const aktif = u && u.status === 'Aktif';
+  const t = HtmlService.createTemplateFromFile(aktif ? 'Index' : 'Daftar');
+  t.email = Session.getActiveUser().getEmail();
+  t.role = aktif ? u.role : '';
+  return t.evaluate()
     .setTitle('WebApp LK')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }

@@ -20,14 +20,14 @@ var KOL_ALIAS = 9;            // kolom J MASTER_BARANG/MASTER_ITEM: nama di nota
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
 
 function daftarKlienAktif() {
-  wajibPemilik();
-  return klienRows_().filter(function (r) { return String(r[7]).toLowerCase() === 'aktif'; })
+  const u = wajibAktif_();
+  return klienRows_().filter(function (r) { return String(r[7]).toLowerCase() === 'aktif' && bolehKlien_(u, r[0]); })
     .map(function (r) { return { id: String(r[0]), nama: String(r[1]), jenis: String(r[3]), tahun: String(r[4]) }; });
 }
 
 /** Dimuat sekali per klien: COA aktif, barang aktif, dan saran per pihak. */
 function muatDataInput(idKlien) {
-  wajibPemilik();
+  wajibAkses(idKlien);
   return dataKlien_(bukaKlien_(idKlien));
 }
 
@@ -47,7 +47,7 @@ function dataKlien_(ss) {
 }
 
 function ambilTransaksi(idKlien, sheet, noBukti) {
-  wajibPemilik();
+  wajibAkses(idKlien);
   const ss = bukaKlien_(idKlien);
   const sh = sheetInput_(ss, sheet);
   wajibBukanAuto_(noBukti);
@@ -59,7 +59,7 @@ function ambilTransaksi(idKlien, sheet, noBukti) {
 
 /** data.editNoBukti terisi = mode edit: versi lama ditandai Batal lalu versi baru ditulis. */
 function simpanTransaksi(idKlien, data) {
-  const email = wajibPemilik();
+  const email = wajibAkses(idKlien);
   const ss = bukaKlien_(idKlien);
   const sheet = String((data || {}).sheet || '');
   const sh = sheetInput_(ss, sheet);
@@ -116,7 +116,7 @@ function simpanTransaksi(idKlien, data) {
 }
 
 function batalTransaksi(idKlien, sheet, noBukti, alasan) {
-  const email = wajibPemilik();
+  const email = wajibAkses(idKlien);
   alasan = String(alasan || '').trim();
   if (!alasan) throw new Error('Alasan pembatalan wajib diisi.');
   wajibBukanAuto_(noBukti);
