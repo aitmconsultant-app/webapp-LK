@@ -544,6 +544,17 @@ def build_aset_tetap(wb):
     return tot_r
 
 
+def build_penyesuaian(wb):
+    # Jadwal amortisasi beban dibayar di muka & akrual rutin; dibaca tombol "Buat jurnal penyesuaian" (src/Proses.js).
+    ws = setup_sheet(wb, "PENYESUAIAN", "PROSES")
+    style_header_row(ws, 1, ["Jenis", "Uraian", "Akun_Debet", "Akun_Kredit", "Bulan_Mulai", "Jumlah_Bulan", "Nilai_Total", "Status"],
+                     [14, 34, 12, 12, 13, 13, 18, 11])
+    for r in range(2, ASET_MAX_ROW + 1):
+        ws.cell(row=r, column=5).number_format = FMT_DATE
+        ws.cell(row=r, column=7).number_format = FMT_NUM
+    ws.freeze_panes = "A2"
+
+
 def build_beban(wb, coa_list: list):
     ws = setup_sheet(wb, "BEBAN", "LAPORAN")
     add_report_header(ws, "RINCIAN BEBAN USAHA")
@@ -1540,6 +1551,7 @@ def build_variant(modul: str, out_path: str):
         build_manufaktur_proses_sheets(wb)
     kk_total_row = build_kk_nrc(wb, len(coa_list))
     aset_total_row = build_aset_tetap(wb)
+    build_penyesuaian(wb)
 
     # 4. LAPORAN
     hpp_prod_rows = None

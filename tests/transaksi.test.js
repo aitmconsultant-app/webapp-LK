@@ -24,6 +24,7 @@ gagal(jurnal({ tanggal: '' }), /Tanggal wajib/);
 gagal(jurnal({ noBukti: ' ' }), /No. bukti wajib/);
 gagal(jurnal({ noBukti: 'kk-002' }), /sudah dipakai/, ctx({ 'KK-002': true }));
 gagal(jurnal({ uraian: '' }), /Uraian wajib/);
+gagal(jurnal({ noBukti: 'auto-proses-2026-01' }), /AUTO-/);
 gagal(jurnal({ baris: [{ akun: '6611', debet: 1 }] }), /minimal 2 baris/);
 gagal(jurnal({ baris: [{ akun: '7701', debet: 5 }, { akun: '1101', kredit: 5 }] }), /7701 tidak ada di COA.*nonaktif/);
 gagal(jurnal({ baris: [{ akun: '6611', debet: 5, kredit: 5 }, { akun: '1101', kredit: 5 }] }), /salah satu saja/);

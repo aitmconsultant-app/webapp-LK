@@ -1,0 +1,80 @@
+<style>
+  .pr-tabel { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; margin-top: 12px; }
+  .pr-tabel th, .pr-tabel td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: middle; }
+  .pr-tabel th { background: #1f3a5f; color: #fff; }
+  .pr-tabel small { display: block; color: #555; }
+  .pr-st { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 13px; }
+  .pr-st.belum { background: #eee; }
+  .pr-st.sudah { background: #e3f4e6; border: 1px solid #3a8a4a; }
+  .pr-st.ubah { background: #fff3b0; border: 1px solid #c9a227; }
+  .pr-tabel .tombol-2 { font-size: 13px; padding: 6px 10px; }
+</style>
+<script>
+/** Halaman Proses (Tahap 1.7): per bulan, tombol Proses Bulan & Buat jurnal penyesuaian + statusnya. */
+function initProses(el) {
+  el.innerHTML =
+    '<h2>Proses Bulanan</h2>' +
+    '<div class="it-grid"><label>Klien <select id="prKlien"><option value="">Memuat daftar klien...</option></select></label></div>' +
+    '<div class="it-info"><b>Proses Bulan</b> membuat jurnal di JM dari Register Beli/Jual (persediaan, PPN, PPh 22, kas/bank/hutang/piutang ' +
+    'sesuai cara bayar) dan menghitung Mutasi Stok + HPP dengan rata-rata tertimbang per bulan. Karena itu, pembayaran tunai/bank yang ' +
+    'sudah dicatat di register <b>jangan</b> diinput lagi di KAS/BANK; yang dicatat di KAS/BANK hanya pelunasan hutang/piutang.<br>' +
+    '<b>Jurnal penyesuaian</b> dibuat per bulan dari tab ASET_TETAP (penyusutan) dan tab PENYESUAIAN (amortisasi beban dibayar di muka ' +
+    '& akrual rutin: isi Nilai_Total dan Jumlah_Bulan, dibagi rata mulai Bulan_Mulai).<br>' +
+    'Menjalankan ulang bulan yang sama menimpa hasil lama bulan itu, tidak menumpuk.</div>' +
+    '<div id="prPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<div class="it-wrap"><table class="pr-tabel" id="prTabel" hidden><thead><tr><th>Bulan</th><th>Posting register & stok</th><th></th>' +
+    '<th>Jurnal penyesuaian</th><th></th></tr></thead><tbody id="prIsi"></tbody></table></div>';
+
+  const pilih = el.querySelector('#prKlien'), isi = el.querySelector('#prIsi'), tabel = el.querySelector('#prTabel'), pesan = el.querySelector('#prPesan');
+  const KELAS = { 'Belum diproses': 'belum', 'Sudah diproses': 'sudah', 'Ada perubahan setelah diproses': 'ubah' };
+
+  function tampilPesan(teks, sukses) {
+    pesan.hidden = !teks; pesan.textContent = teks || '';
+    pesan.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal');
+  }
+  function sel(s) {
+    const td = document.createElement('td'), span = document.createElement('span');
+    span.className = 'pr-st ' + KELAS[s.status]; span.textContent = s.status;
+    td.appendChild(span);
+    if (s.waktu || s.catatan) { const k = document.createElement('small'); k.textContent = [s.waktu ? 'Terakhir ' + s.waktu : '', s.catatan || ''].filter(String).join(' — '); td.appendChild(k); }
+    return td;
+  }
+  function tombol(label, fn, b) {
+    const td = document.createElement('td'), btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tombol-2'; btn.textContent = label;
+    btn.onclick = function () {
+      el.querySelectorAll('#prIsi button').forEach(function (x) { x.disabled = true; });
+      tampilPesan('Memproses ' + b.nama + '... (bisa sampai 1-2 menit)', true);
+      google.script.run.withSuccessHandler(function (r) {
+        tampilPesan(label + ' selesai: ' + r.jumlahJurnal + ' baris jurnal ' + r.noBukti + (r.jumlahBarang ? ', ' + r.jumlahBarang + ' barang di Mutasi Stok' : '') + '.', true);
+        muat(true);
+      }).withFailureHandler(function (e) { tampilPesan(e.message, false); muat(true); })[fn](pilih.value, b.bulan);
+    };
+    td.appendChild(btn);
+    return td;
+  }
+  function muat(diam) {
+    if (!pilih.value) { tabel.hidden = true; return; }
+    if (!diam) tampilPesan('Memuat status...', true);
+    google.script.run.withSuccessHandler(function (d) {
+      if (!diam) tampilPesan('', true);
+      isi.innerHTML = '';
+      d.bulan.forEach(function (b) {
+        const tr = document.createElement('tr'), th = document.createElement('td');
+        th.textContent = b.nama + ' ' + d.tahun; tr.appendChild(th);
+        tr.appendChild(sel(b.proses)); tr.appendChild(tombol('Proses Bulan ' + b.nama, 'prosesBulan', b));
+        tr.appendChild(sel(b.penyesuaian)); tr.appendChild(tombol('Buat jurnal penyesuaian bulan ' + b.nama, 'buatPenyesuaian', b));
+        isi.appendChild(tr);
+      });
+      tabel.hidden = false;
+    }).withFailureHandler(function (e) { tabel.hidden = true; tampilPesan(e.message, false); }).statusBulan(pilih.value);
+  }
+  pilih.onchange = function () { muat(false); };
+  google.script.run.withSuccessHandler(function (list) {
+    pilih.innerHTML = '<option value="">-- pilih klien --</option>';
+    list.forEach(function (k) {
+      const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama + ' (' + k.jenis + ' ' + k.tahun + ')'; pilih.appendChild(o);
+    });
+  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif();
+}
+</script>

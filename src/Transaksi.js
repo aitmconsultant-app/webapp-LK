@@ -50,6 +50,7 @@ function ambilTransaksi(idKlien, sheet, noBukti) {
   wajibPemilik();
   const ss = bukaKlien_(idKlien);
   const sh = sheetInput_(ss, sheet);
+  wajibBukanAuto_(noBukti);
   const tz = ss.getSpreadsheetTimeZone();
   const baris = bacaIsi_(sh).filter(function (r) { return cocokAktif_(r, sheet, noBukti); });
   if (!baris.length) throw new Error('Bukti "' + noBukti + '" tidak ditemukan atau sudah dibatalkan di ' + LAYOUT[sheet].label + '.');
@@ -118,6 +119,7 @@ function batalTransaksi(idKlien, sheet, noBukti, alasan) {
   const email = wajibPemilik();
   alasan = String(alasan || '').trim();
   if (!alasan) throw new Error('Alasan pembatalan wajib diisi.');
+  wajibBukanAuto_(noBukti);
   const ss = bukaKlien_(idKlien);
   const sh = sheetInput_(ss, sheet);
   const lock = LockService.getScriptLock();
@@ -311,6 +313,10 @@ function segmen_(lebar, rumus) {
   return out;
 }
 
+function wajibBukanAuto_(noBukti) {
+  if (/^AUTO-/i.test(String(noBukti || '').trim())) throw new Error('Jurnal otomatis (AUTO-...) tidak bisa diedit/dibatalkan manual. Jalankan ulang dari halaman Proses.');
+}
+
 function normBukti_(s) { return String(s == null ? '' : s).trim().toUpperCase(); }
 
 function cocokAktif_(r, sheet, noBukti) {
@@ -366,6 +372,7 @@ function validasiTransaksi_(data, ctx) {
 
   const noBukti = String(data.noBukti || '').trim();
   if (!noBukti) throw new Error(labelNo + ' wajib diisi.');
+  if (/^AUTO-/i.test(noBukti)) throw new Error(labelNo + ' berawalan "AUTO-" dipakai jurnal otomatis (halaman Proses). Gunakan nomor lain.');
   if (ctx.buktiAktif[normBukti_(noBukti)]) throw new Error(labelNo + ' "' + noBukti + '" sudah dipakai di ' + L.label + '. Gunakan nomor lain, atau edit bukti tersebut.');
   const out = { sheet: sheet, noBukti: noBukti, tanggal: tanggal_(data.tanggal, 'Tanggal', ctx.tahun), pihak: String(data.pihak || '').trim() };
 
