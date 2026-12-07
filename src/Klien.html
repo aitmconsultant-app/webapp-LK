@@ -6,6 +6,7 @@
   .kl-tabel th { background: #1f3a5f; color: #fff; }
   .kl-tabel button.kl-nama { background: none; border: 0; padding: 0; color: #1f3a5f; font-size: 15px; text-decoration: underline; cursor: pointer; text-align: left; }
   .kl-nonaktif { color: #888; }
+  .kl-hapus { color: #b33; border-color: #b33; }
   .kl-profil { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; border: 2px solid #222; }
   .kl-profil caption { background: #ccc; border: 2px solid #222; border-bottom: 0; padding: 6px; font-weight: bold; font-family: 'Times New Roman', serif; }
   .kl-profil th, .kl-profil td { padding: 4px 8px; border-bottom: 1px solid #e5e5e5; text-align: left; font-family: 'Times New Roman', serif; font-size: 16px; }
@@ -51,7 +52,8 @@ function initKlien(el) {
     '<div id="klPesanProfil" class="kl-pesan" role="status" aria-live="polite" hidden></div>' +
     '<table class="kl-profil"><caption>INFORMASI PROFIL WAJIB PAJAK</caption><tbody id="klProfilIsi"></tbody></table>' +
     '<p><button type="button" class="tombol" id="klEdit">Edit profil</button> ' +
-    '<button type="button" class="tombol-2" id="klBukaSheet">Buka spreadsheet</button></p></div>' +
+    '<button type="button" class="tombol-2" id="klBukaSheet">Buka spreadsheet</button> ' +
+    '<button type="button" class="tombol-2 kl-hapus" id="klHapus">Hapus klien</button></p></div>' +
 
     '<div id="klIsian" hidden>' +
     '<p><button type="button" class="tombol-2" id="klBatal">&larr; Batal</button></p>' +
@@ -150,6 +152,19 @@ function initKlien(el) {
   }
   $('klEdit').onclick = function () { if (aktif) bukaForm(aktif); };
   $('klBukaSheet').onclick = function () { if (aktif) window.open(aktif.url, '_blank'); };
+  $('klHapus').onclick = function () {
+    if (!aktif) return;
+    const nama = aktif.form.nama;
+    const ketik = window.prompt('Hapus klien "' + nama + '"?\n\nSpreadsheet dan folder klien (termasuk nota & file export) dipindah ke Trash Google Drive ' +
+      '(bisa dipulihkan dari Trash selama 30 hari), dan klien hilang dari daftar.\n\nKetik nama klien persis untuk konfirmasi:');
+    if (ketik === null) return;
+    const btn = this; btn.disabled = true; pesan('klPesanProfil', '', 'Menghapus klien...');
+    google.script.run.withSuccessHandler(function (h) {
+      btn.disabled = false; aktif = null;
+      muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru')); // daftar klien di halaman lain ikut diperbarui
+      tampil('klDaftar'); pesan('klPesanDaftar', 'sukses', 'Klien "' + h.nama + '" dihapus. File & folder ada di Trash Google Drive.');
+    }).withFailureHandler(function (e) { btn.disabled = false; gagalDi('klPesanProfil')(e); }).hapusKlien(aktif.id, ketik);
+  };
 
   // ---- form tambah / edit (satu form; mode edit = jenis usaha & tahun buku dikunci)
   function bukaForm(prof) {

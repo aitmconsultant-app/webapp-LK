@@ -141,6 +141,46 @@ function simpanProfilKlien(idKlien, form) {
   }
 }
 
+/**
+ * Hapus klien salah input: spreadsheet & folder tahunnya (berisi Nota & export) ke Trash Drive (bisa dipulihkan 30 hari),
+ * folder klien ikut ke Trash bila kosong, baris KLIEN dihapus. ID klien berbasis waktu, jadi hapus baris aman.
+ * konfirmasiNama harus sama dengan nama klien supaya tidak terhapus karena salah klik.
+ */
+function hapusKlien(idKlien, konfirmasiNama) {
+  const email = wajibPemilik();
+  const masterAdmin = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID'));
+  const klienSheet = masterAdmin.getSheetByName('KLIEN');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  try {
+    const rows = klienSheet.getDataRange().getValues();
+    let i = 0;
+    for (let k = 1; k < rows.length; k++) if (String(rows[k][0]) === String(idKlien)) i = k;
+    if (!i) throw new Error('Klien tidak ditemukan. Muat ulang daftar klien.');
+    const r = rows[i], nama = String(r[1]).replace(/^'/, '').trim();
+    if (String(konfirmasiNama || '').trim() !== nama) throw new Error('Nama konfirmasi tidak sama dengan "' + nama + '". Klien tidak dihapus.');
+    const catatan = [];
+    try { DriveApp.getFileById(String(r[5])).setTrashed(true); } catch (e) { catatan.push('spreadsheet tidak ditemukan'); }
+    try {
+      const folderTahun = DriveApp.getFolderById(String(r[6]));
+      const induk = folderTahun.getParents();
+      folderTahun.setTrashed(true);
+      if (induk.hasNext()) {
+        const fk = induk.next();
+        if (fk.getId() !== PropertiesService.getScriptProperties().getProperty('FOLDER_ID_02_KLIEN') &&
+            !fk.getFiles().hasNext() && !fk.getFolders().hasNext()) fk.setTrashed(true);
+      }
+    } catch (e) { catatan.push('folder tidak ditemukan'); }
+    klienSheet.deleteRow(i + 1);
+    masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'hapusKlien', nama, '', String(idKlien),
+      'Klien dihapus; spreadsheet ' + r[5] + ' & folder ' + r[6] + ' ke Trash' + (catatan.length ? ' (' + catatan.join(', ') + ')' : '')]);
+    SpreadsheetApp.flush();
+    return { nama: nama };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** Jalankan sekali dari editor: tambahkan baris PROFIL 27..40 ke template Google Sheet dan semua klien terdaftar. */
 function perbaruiProfilSemua() {
   wajibPemilik();
