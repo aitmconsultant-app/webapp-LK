@@ -4,3 +4,4 @@ node_modules/
 *.xlsx
 *.csv
 .DS_Store
+uji-tahunan/*.xlsx

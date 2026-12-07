@@ -1,0 +1,115 @@
+{
+ "jumlah_bukti": 190,
+ "bukti_aktif": 186,
+ "bukti_batal": 4,
+ "per_tab": {
+  "KAS": 27,
+  "BANK": 66,
+  "JM": 16,
+  "REGISTER_BELI": 31,
+  "REGISTER_JUAL": 50
+ },
+ "LR": {
+  "penjualan_bersih": 721535000,
+  "hpp": 524400260,
+  "laba_kotor": 197134740,
+  "beban_usaha": 152405000,
+  "laba_usaha": 44729740,
+  "lain_lain": 1020000,
+  "laba_sebelum_pajak": 45749740,
+  "pph_badan": 5032471,
+  "laba_bersih": 40717269
+ },
+ "NERACA": {
+  "kas_bank": 228155725,
+  "kas": 61812500,
+  "bank": 166343225,
+  "ayat_silang": 0,
+  "piutang_usaha": 61803750,
+  "uang_muka_pembelian": 0,
+  "pajak_dibayar_dimuka": 20752025,
+  "persediaan_gl": 70659740,
+  "persediaan_mutasi_stok": 71889740,
+  "harga_perolehan_aset": 219000000,
+  "akum_penyusutan": -30125000,
+  "hutang_usaha": 39460500,
+  "hutang_pajak": 16868471,
+  "uang_muka_penjualan": 0,
+  "total_aktiva": 570246240
+ },
+ "penyusutan_setahun": 24125000,
+ "stok_akhir": {
+  "BRG-001": [
+   480,
+   29352147
+  ],
+  "BRG-002": [
+   150,
+   4918293
+  ],
+  "BRG-003": [
+   1480,
+   21362462
+  ],
+  "BRG-004": [
+   1380,
+   14096838
+  ],
+  "BRG-005": [
+   80,
+   2160000
+  ]
+ },
+ "saldo_gl": {
+  "1101": 61812500,
+  "1109": 0,
+  "1111": 166343225,
+  "1130": 61803750,
+  "1147": 1549875,
+  "1151": 70659740,
+  "1152": 19202150,
+  "1160": 0,
+  "2230": 180000000,
+  "2231": -16875000,
+  "2240": 39000000,
+  "2241": -13250000,
+  "3331": -39460500,
+  "3345": 0,
+  "3392": -5032471,
+  "3394": -11836000,
+  "4401": -200000000,
+  "4410": -273200000,
+  "4414": 5032471,
+  "5501": -721680000,
+  "5502": 145000,
+  "5511": 524400260,
+  "6611": 7200000,
+  "6612": 1800000,
+  "7701": 96000000,
+  "7729": 3000000,
+  "7731": 14580000,
+  "7733": 5400000,
+  "7761": 300000,
+  "7792": 16875000,
+  "7793": 7250000,
+  "8801": -1020000
+ },
+ "kasus": [
+  "Ayat silang",
+  "Dibatalkan",
+  "Dibatalkan (invoice batal)",
+  "Edit: versi baru",
+  "Edit: versi lama",
+  "Edit: versi lama (qty salah)",
+  "PPN masa",
+  "PPh 22 dipungut pembeli (BUMN)",
+  "PPh 22 impor atas pembelian",
+  "Pembelian aset (tanggal terakhir bulan)",
+  "Penjualan tanggal terakhir bulan",
+  "Retur pembelian",
+  "Retur penjualan",
+  "Tanggal terakhir tahun",
+  "Uang muka pembelian",
+  "Uang muka penjualan"
+ ]
+}
