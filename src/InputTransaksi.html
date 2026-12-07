@@ -24,19 +24,31 @@
   .it-ringkas td { padding: 3px 10px 3px 0; vertical-align: top; }
   .it-ringkas tr.ragu td { background: #fff3b0; }
   .it-ocr-ragu { margin: 6px 0 0 18px; padding: 0; }
+  .it-antre { max-width: 900px; background: #fff; border: 1px solid #bbb; border-radius: 4px; padding: 10px; margin-top: 12px; }
+  .it-antre table { border-collapse: collapse; width: 100%; }
+  .it-antre th, .it-antre td { border-bottom: 1px solid #e3e3e3; padding: 6px 4px; text-align: left; vertical-align: top; font-size: 14px; }
+  .it-antre tr.aktif td { background: #e8f0fa; }
+  .it-antre .tombol-2 { font-size: 13px; padding: 4px 8px; margin: 0 4px 4px 0; }
+  .it-st { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 12px; margin: 0 4px 3px 0; }
+  .it-st.ok { background: #e3f4e6; border: 1px solid #3a8a4a; }
+  .it-st.cek { background: #fff3b0; border: 1px solid #c9a227; }
+  .it-st.salah { background: #fbe4e4; border: 1px solid #b33; }
   fieldset { max-width: 900px; margin-top: 20px; border: 1px solid #bbb; border-radius: 4px; }
 </style>
 <script>
 function initInputTransaksi(el) {
+  const MAKS_ANTRE = 20; // unggah banyak nota: satu file = satu nota (akurasi OCR terjaga)
   el.innerHTML =
     '<h2>Input Transaksi</h2>' +
     '<div class="it-grid">' +
     '<label>Klien <select id="itKlien"><option value="">Memuat daftar klien...</option></select></label>' +
     '<label>Jenis input <select id="itJenis" disabled></select></label></div>' +
     '<fieldset id="itOcr" hidden><legend>Isi dari foto/PDF nota (OCR)</legend>' +
-    '<p style="margin:4px 0 8px">JPG, PNG, atau PDF, maksimal 5 MB. Hasil OCR hanya mengisi form sebagai draft; tidak ada yang tersimpan sebelum Anda klik Simpan.</p>' +
-    '<input type="file" id="itFile" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" aria-label="File nota"> ' +
+    '<p style="margin:4px 0 8px">JPG, PNG, atau PDF, maksimal 5 MB per file. Hasil OCR hanya mengisi form sebagai draft; tidak ada yang tersimpan sebelum Anda klik Simpan. ' +
+    'Bisa memilih beberapa file sekaligus (maks. ' + MAKS_ANTRE + '): satu file = satu nota, dibaca satu per satu lalu masuk antrean.</p>' +
+    '<input type="file" id="itFile" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" aria-label="File nota"> ' +
     '<button type="button" class="tombol" id="itBaca">Upload</button></fieldset>' +
+    '<div id="itAntre" class="it-antre" hidden></div>' +
     '<form id="itForm" hidden novalidate>' +
     '<div id="itEditInfo" class="it-info" hidden></div>' +
     '<div id="itOcrInfo" class="it-info" hidden></div>' +
@@ -107,7 +119,7 @@ function initInputTransaksi(el) {
   $('itKlien').onchange = function () { muat(true); };
   function muat(gantiKlien) {
     const id = $('itKlien').value;
-    if (gantiKlien) { DATA = null; buangDraft(); f.hidden = true; $('itCari').hidden = true; $('itOcr').hidden = true; $('itJenis').disabled = true; pesan(); }
+    if (gantiKlien) { DATA = null; resetAntre(); buangDraft(); f.hidden = true; $('itCari').hidden = true; $('itOcr').hidden = true; $('itJenis').disabled = true; pesan(); }
     if (!id) return;
     if (gantiKlien) pesan('', 'Memuat data klien...');
     google.script.run.withSuccessHandler(function (d) {
@@ -137,6 +149,7 @@ function initInputTransaksi(el) {
     f.hidden = false; $('itCari').hidden = false;
     isiPihak();
     isiDraft();
+    aturModeAntre();
   }
   function isiPihak() {
     const dl = $('itPihakList'); dl.innerHTML = '';
@@ -308,7 +321,7 @@ function initInputTransaksi(el) {
   }
   f.onsubmit = function (e) {
     e.preventDefault();
-    if (sedangProses) return;
+    if (sedangProses || ANTRE.length) return; // mode antrean: simpan lewat "Simpan semua" (Tahap 3)
     sedangProses = true; tombol(true); pesan();
     google.script.run.withSuccessHandler(function (h) {
       sedangProses = false;
@@ -346,6 +359,8 @@ function initInputTransaksi(el) {
   const MIME_OK = { 'image/jpeg': 1, 'image/png': 1, 'application/pdf': 1 };
   const MIME_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
   $('itBaca').onclick = function () {
+    const files = Array.prototype.slice.call($('itFile').files);
+    if (files.length > 1 || (files.length && ANTRE.length)) return bacaBanyak(files);
     const file = $('itFile').files[0];
     if (!file) return pesan('gagal', 'Pilih file nota terlebih dahulu.');
     const mime = file.type || MIME_EXT[(file.name.split('.').pop() || '').toLowerCase()] || '';
@@ -384,15 +399,20 @@ function initInputTransaksi(el) {
     if (!d) return pesan('gagal', 'Draft OCR tidak tersedia untuk ' + LABEL[jenis()] + '. Pilih jenis input lain.');
     pesan();
     isiForm(d);
-    (d.ragu || []).forEach(function (k) {
-      const m = /^baris\.(\d+)\.(\w+)$/.exec(k), tr = m && $('itBody').querySelectorAll('tr')[+m[1]];
-      const el = m ? (tr && tr.querySelector(m[2] === 'akun' ? '.akun' : '[name=' + m[2] + ']')) : f[k];
-      if (el) el.classList.add('ragu');
-    });
+    tandaiRagu(d.ragu || []);
     if (reg) d.baris.forEach(function (b, i) { // nama di nota belum dikenal: tawarkan sebagai barang baru, atau admin pilih barang lama
       const sel = $('itBody').querySelectorAll('tr')[i].querySelector('select');
       if (sel && b.namaOcr) sel.title = 'Di nota: ' + b.namaOcr;
       if (sel && !b.kodeBarang && b.namaOcr) { sel.value = BARU; sel.dispatchEvent(new Event('change')); sel.classList.add('ragu'); }
+    });
+  }
+
+  /** k = nama kolom header ("tanggal") atau "baris.<i>.<kolom>". */
+  function tandaiRagu(list) {
+    list.forEach(function (k) {
+      const m = /^baris\.(\d+)\.(\w+)$/.exec(k), tr = m && $('itBody').querySelectorAll('tr')[+m[1]];
+      const el = m ? (tr && tr.querySelector(m[2] === 'akun' ? '.akun' : '[name=' + m[2] + ']')) : f[k];
+      if (el) el.classList.add('ragu');
     });
   }
 
@@ -448,8 +468,8 @@ function initInputTransaksi(el) {
     }
     const buang = document.createElement('button');
     buang.type = 'button'; buang.className = 'tombol-2'; buang.style.marginTop = '8px';
-    buang.textContent = OCR ? 'Buang draft OCR' : 'Lepas nota';
-    buang.onclick = function () { buangDraft(); kosongkanForm(); };
+    buang.textContent = ANTRE.length ? 'Hapus nota ini dari antrean' : OCR ? 'Buang draft OCR' : 'Lepas nota';
+    buang.onclick = function () { if (ANTRE.length && AKTIF !== null) return hapusItem(AKTIF); buangDraft(); kosongkanForm(); };
     box.appendChild(buang);
   }
   function buangDraft() { OCR = null; NOTA = null; tampilInfoOcr(); }
@@ -474,5 +494,206 @@ function initInputTransaksi(el) {
       muat(false);
     }).withFailureHandler(gagal).batalTransaksi(SESI, $('itKlien').value, jenis(), no, alasan);
   };
+
+  // ---- Antrean unggah banyak nota (Tahap 2: baca & tinjau; penyimpanan "Simpan semua" menyusul di Tahap 3)
+  // Tiap nota dibuka di form yang sama; isi form disimpan kembali ke antrean saat pindah nota.
+  let ANTRE = [], AKTIF = null, BATCH = 0, membaca = false;
+
+  function resetAntre() { ANTRE = []; AKTIF = null; BATCH++; membaca = false; renderAntre(); }
+
+  function bacaBanyak(files) {
+    if (membaca) return;
+    if (editNo) keluarEdit();
+    const sisa = MAKS_ANTRE - ANTRE.length;
+    if (files.length > sisa) return pesan('gagal', 'Antrean maksimal ' + MAKS_ANTRE + ' nota. Masih bisa ditambah ' + sisa + ' file.');
+    const tolak = [];
+    files.forEach(function (file) {
+      const mime = file.type || MIME_EXT[(file.name.split('.').pop() || '').toLowerCase()] || '';
+      const salah = !MIME_OK[mime] ? 'jenis file tidak didukung' : file.size > 5 * 1024 * 1024 ? 'lebih dari 5 MB' : '';
+      if (salah) tolak.push(file.name + ' (' + salah + ')');
+      else ANTRE.push({ nama: file.name, file: file, mime: mime, status: 'antre' });
+    });
+    $('itFile').value = '';
+    pesan(tolak.length ? 'gagal' : '', tolak.length ? 'Tidak dimasukkan ke antrean: ' + tolak.join('; ') + '.' : '');
+    simpanAktif(); AKTIF = null;
+    renderAntre();
+    bacaBerikutnya(BATCH);
+  }
+
+  function bacaBerikutnya(batch) {
+    if (batch !== BATCH) return;
+    const it = ANTRE.filter(function (x) { return x.status === 'antre'; })[0];
+    if (!it) { membaca = false; renderAntre(); return cekDobelAntre(); }
+    membaca = true; it.status = 'membaca'; renderAntre();
+    const id = $('itKlien').value, rd = new FileReader();
+    const selesai = function () { delete it.file; if (batch === BATCH) { renderAntre(); bacaBerikutnya(batch); } };
+    rd.onerror = function () { it.status = 'gagal'; it.error = 'File gagal dibaca di browser.'; selesai(); };
+    rd.onload = function () {
+      google.script.run.withSuccessHandler(function (r) {
+        it.nota = r.file;
+        if (r.error) { it.status = 'gagal'; it.error = r.error; } else { it.status = 'terbaca'; it.ocr = r; }
+        selesai();
+      }).withFailureHandler(function (e) { it.status = 'gagal'; it.error = e.message; selesai(); })
+        .ocrNota(SESI, id, { nama: it.nama, mime: it.mime, base64: String(rd.result).split(',')[1] || '' });
+    };
+    rd.readAsDataURL(it.file);
+  }
+
+  /** Draft terkini satu nota: hasil edit di form, atau draft OCR (jurnal) bila belum pernah dibuka. */
+  function draftItem(it) {
+    if (it.data) return it.data;
+    return it.ocr ? it.ocr.draft.jurnal : null;
+  }
+  function totalDraft(d) {
+    const jurnal = ['KAS', 'BANK', 'JM'].indexOf(d.sheet) !== -1;
+    return Math.round((d.baris || []).reduce(function (t, b) {
+      return t + (jurnal ? (Number(b.debet) || 0) : (Number(b.qty) || 0) * (Number(b.harga) || 0) + (Number(b.ppn) || 0));
+    }, 0) * 100) / 100;
+  }
+  /** [kelas, teks] tanda status satu nota. Kosong = siap disimpan. */
+  function tandaItem(it, i) {
+    if (it.status === 'antre') return [['cek', 'Menunggu dibaca']];
+    if (it.status === 'membaca') return [['cek', 'Sedang dibaca...']];
+    const d = draftItem(it), t = [];
+    if (it.status === 'gagal' && !it.data) t.push(['salah', 'Gagal dibaca: ' + it.error + ' Buka untuk input manual.']);
+    if (!d) return t;
+    const jurnal = ['KAS', 'BANK', 'JM'].indexOf(d.sheet) !== -1, baris = d.baris || [];
+    if (!d.tanggal) t.push(['salah', 'Tanggal kosong']);
+    if (!String(d.noBukti || '').trim()) t.push(['salah', 'No. bukti kosong']);
+    if (jurnal) {
+      const deb = baris.reduce(function (s, b) { return s + (Number(b.debet) || 0); }, 0);
+      const kre = baris.reduce(function (s, b) { return s + (Number(b.kredit) || 0); }, 0);
+      if (!deb || Math.round((deb - kre) * 100)) t.push(['salah', 'Tidak seimbang']);
+      if (baris.some(function (b) { return (Number(b.debet) || Number(b.kredit)) && !String(b.akun || '').trim(); })) t.push(['salah', 'Ada akun kosong']);
+    } else if (baris.some(function (b) { return !b.kodeBarang; })) t.push(['salah', 'Barang belum dipilih']);
+    if (!it.dibuka && it.ocr && (d.ragu || []).length) t.push(['cek', 'Perlu dicek (kolom kuning)']);
+    if (it.cek && it.cek.noSama) t.push(['salah', 'No. bukti sudah dipakai']);
+    if (it.cek && it.cek.mirip.length) t.push(['cek', 'Mirip bukti tersimpan: ' + it.cek.mirip.join(', ')]);
+    ANTRE.forEach(function (lain, j) { // dobel di dalam antrean sendiri
+      const e = j !== i && draftItem(lain);
+      if (!e || e.sheet !== d.sheet) return;
+      if (String(e.noBukti || '').trim().toUpperCase() === String(d.noBukti || '').trim().toUpperCase() && d.noBukti) t.push(['salah', 'No. bukti sama dengan nota #' + (j + 1)]);
+      else if (e.tanggal === d.tanggal && totalDraft(e) && totalDraft(e) === totalDraft(d)) t.push(['cek', 'Mirip nota #' + (j + 1)]);
+    });
+    return t;
+  }
+
+  function cekDobelAntre() {
+    const isi = ANTRE.map(function (it, i) { return { i: i, d: draftItem(it) }; }).filter(function (x) { return x.d; });
+    if (!isi.length) return;
+    const batch = BATCH;
+    google.script.run.withSuccessHandler(function (hasil) {
+      if (batch !== BATCH) return;
+      hasil.forEach(function (h, k) { if (ANTRE[isi[k].i]) ANTRE[isi[k].i].cek = h; });
+      renderAntre();
+    }).withFailureHandler(function (e) { pesan('gagal', 'Cek dobel gagal: ' + e.message); })
+      .cekDobel(SESI, $('itKlien').value, isi.map(function (x) {
+        return { sheet: x.d.sheet, noBukti: x.d.noBukti, tanggal: x.d.tanggal, pihak: x.d.pihak, baris: x.d.baris };
+      }));
+  }
+
+  /** Simpan isi form ke nota yang sedang dibuka (akun disimpan sebagai kode, tanda kuning yang tersisa ikut diingat). */
+  function simpanAktif() {
+    if (AKTIF === null || !ANTRE[AKTIF] || f.hidden) return;
+    const d = kumpulkan();
+    d.baris.forEach(function (b) { if (b.akun !== undefined) b.akun = String(b.akun).split(' - ')[0].replace(/\s*\(nonaktif.*$/, '').trim(); });
+    const rows = Array.prototype.slice.call($('itBody').querySelectorAll('tr'));
+    d.raguSisa = Array.prototype.map.call(f.querySelectorAll('.ragu'), function (x) {
+      const tr = x.closest('tbody') ? x.closest('tr') : null;
+      return tr ? 'baris.' + rows.indexOf(tr) + '.' + (x.classList.contains('akun') ? 'akun' : x.name) : x.name;
+    }).filter(Boolean);
+    ANTRE[AKTIF].data = d; ANTRE[AKTIF].dibuka = true;
+    delete ANTRE[AKTIF].cek; // isi berubah: cek dobel diulang
+  }
+
+  function bukaItem(i) {
+    if (membaca && ANTRE[i].status !== 'terbaca' && ANTRE[i].status !== 'gagal') return;
+    simpanAktif();
+    const it = ANTRE[i];
+    AKTIF = i; OCR = it.ocr || null; NOTA = it.nota || null;
+    const d = draftItem(it);
+    if (d && Array.prototype.some.call($('itJenis').options, function (o) { return o.value === d.sheet; })) $('itJenis').value = d.sheet;
+    gantiJenis(); // kosongkan form, isi dari draft OCR (bila ada), tampilkan info nota
+    if (it.data) { isiForm(it.data); tandaiRagu(it.data.raguSisa || []); hitungTotal(); pesan(); }
+    renderAntre(); cekDobelAntre();
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function hapusItem(i) {
+    if (!confirm('Hapus "' + ANTRE[i].nama + '" dari antrean? Draft-nya hilang; file nota tetap tersimpan di folder Nota klien.')) return;
+    ANTRE.splice(i, 1);
+    if (AKTIF === i) { AKTIF = null; buangDraft(); kosongkanForm(); } else if (AKTIF > i) AKTIF--;
+    if (!ANTRE.length) return tutupAntre(true);
+    renderAntre();
+  }
+
+  function tutupAntre(tanpaTanya) {
+    if (!tanpaTanya && !confirm('Tutup antrean? Semua draft yang belum disimpan hilang. File nota tetap tersimpan di folder Nota klien.')) return;
+    resetAntre(); buangDraft(); kosongkanForm(); gantiJenis();
+  }
+
+  /** Mode antrean: tombol Simpan biasa & edit/batal bukti disembunyikan; form hanya tampil saat satu nota dibuka. */
+  function aturModeAntre() {
+    const ada = ANTRE.length > 0;
+    $('itSimpan').hidden = ada;
+    if (ada) { $('itCari').hidden = true; if (AKTIF === null) f.hidden = true; }
+  }
+
+  function renderAntre() {
+    const box = $('itAntre');
+    box.textContent = '';
+    box.hidden = !ANTRE.length;
+    aturModeAntre();
+    if (!ANTRE.length) { if (DATA && $('itJenis').value) { f.hidden = false; $('itCari').hidden = false; } return; }
+    const siap = ANTRE.filter(function (it, i) { return (it.status === 'terbaca' || it.data) && !tandaItem(it, i).length; }).length;
+    const sedang = ANTRE.filter(function (it) { return it.status === 'antre' || it.status === 'membaca'; }).length;
+    const judul = document.createElement('p'); judul.style.margin = '0 0 8px';
+    const b = document.createElement('strong');
+    b.textContent = 'Antrean ' + ANTRE.length + ' nota' + (sedang ? ' — membaca ' + (ANTRE.length - sedang + 1) + '/' + ANTRE.length + '...' : '') +
+      ': ' + siap + ' siap, ' + (ANTRE.length - siap - sedang) + ' perlu dicek.';
+    judul.appendChild(b);
+    box.appendChild(judul);
+    const info = document.createElement('p'); info.style.margin = '0 0 8px'; info.style.fontSize = '14px';
+    info.textContent = 'Klik "Buka" untuk memeriksa dan mengedit tiap nota di form di bawah. Perubahan tersimpan di antrean saat Anda membuka nota lain. ' +
+      'Penyimpanan ke sheet ("Simpan semua") belum aktif di versi uji ini.';
+    box.appendChild(info);
+    const t = document.createElement('table');
+    t.innerHTML = '<thead><tr><th>#</th><th>Nota</th><th>Jenis / No. bukti</th><th>Tanggal</th><th>Total</th><th>Status</th><th></th></tr></thead>';
+    const tb = document.createElement('tbody');
+    ANTRE.forEach(function (it, i) {
+      const tr = tb.insertRow(); if (i === AKTIF) tr.className = 'aktif';
+      const d = draftItem(it);
+      tr.insertCell().textContent = i + 1;
+      const cNota = tr.insertCell();
+      if (it.nota) { const a = document.createElement('a'); a.href = it.nota.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = it.nama; cNota.appendChild(a); }
+      else cNota.textContent = it.nama;
+      tr.insertCell().textContent = d ? (LABEL[d.sheet] || d.sheet) + ' / ' + (d.noBukti || '—') : '—';
+      tr.insertCell().textContent = d && d.tanggal ? d.tanggal : '—';
+      tr.insertCell().textContent = d ? rupiah(totalDraft(d)) : '—';
+      const cSt = tr.insertCell(), tanda = tandaItem(it, i);
+      (tanda.length ? tanda : [['ok', 'Siap']]).forEach(function (x) {
+        const sp = document.createElement('span'); sp.className = 'it-st ' + x[0]; sp.textContent = x[1]; cSt.appendChild(sp);
+      });
+      const cAksi = tr.insertCell();
+      if (it.status === 'terbaca' || it.status === 'gagal') {
+        const buka = document.createElement('button'); buka.type = 'button'; buka.className = 'tombol-2';
+        buka.textContent = i === AKTIF ? 'Sedang dibuka' : 'Buka'; buka.disabled = i === AKTIF;
+        buka.setAttribute('aria-label', 'Buka nota ' + (i + 1) + ' ' + it.nama); buka.onclick = function () { bukaItem(i); };
+        const hapus = document.createElement('button'); hapus.type = 'button'; hapus.className = 'tombol-2';
+        hapus.textContent = 'Hapus'; hapus.setAttribute('aria-label', 'Hapus nota ' + (i + 1) + ' dari antrean'); hapus.onclick = function () { hapusItem(i); };
+        cAksi.appendChild(buka); cAksi.appendChild(hapus);
+      }
+    });
+    t.appendChild(tb);
+    const wrap = document.createElement('div'); wrap.className = 'it-wrap'; wrap.appendChild(t);
+    box.appendChild(wrap);
+    const bawah = document.createElement('p'); bawah.style.margin = '8px 0 0';
+    const cek = document.createElement('button'); cek.type = 'button'; cek.className = 'tombol-2'; cek.textContent = 'Periksa ulang dobel';
+    cek.disabled = membaca; cek.onclick = function () { simpanAktif(); cekDobelAntre(); renderAntre(); };
+    const tutup = document.createElement('button'); tutup.type = 'button'; tutup.className = 'tombol-2'; tutup.textContent = 'Tutup antrean';
+    tutup.onclick = function () { tutupAntre(false); };
+    bawah.appendChild(cek); bawah.appendChild(tutup);
+    box.appendChild(bawah);
+  }
 }
 </script>
