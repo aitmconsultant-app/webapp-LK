@@ -14,6 +14,10 @@
     input, select { padding: 8px; font-size: 15px; border: 1px solid #aaa; border-radius: 4px; }
     .tombol { background: #1f3a5f; color: #fff; border: 0; padding: 10px 16px; font-size: 15px; border-radius: 4px; cursor: pointer; }
     .tombol:disabled { opacity: .6; cursor: wait; }
+    .masuk { max-width: 420px; margin: 40px auto; padding: 0 16px; }
+    .masuk form { display: grid; gap: 12px; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 16px; }
+    .masuk-pesan { margin-top: 12px; padding: 12px; border-radius: 4px; background: #fbe4e4; border: 1px solid #b33; }
+    nav .siapa { margin-left: auto; color: #dbe6f3; padding: 14px 8px; font-size: 14px; align-self: center; }
   </style>
   <?!= include_('InputTransaksi') ?>
   <?!= include_('BerandaHalaman') ?>
@@ -23,32 +27,73 @@
   <?!= include_('KelolaUser') ?>
 </head>
 <body>
+  <div id="masuk" class="masuk" hidden>
+    <h2>Masuk WebApp LK</h2>
+    <p>Gunakan email yang didaftarkan Super Admin dan PIN 6 digit yang Anda terima.</p>
+    <form id="formMasuk">
+      <label>Email <input id="masukEmail" type="email" required autocomplete="username"></label>
+      <label>PIN <input id="masukPin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="current-password"></label>
+      <button class="tombol" id="masukKirim">Masuk</button>
+    </form>
+    <div id="masukPesan" class="masuk-pesan" role="alert" hidden></div>
+  </div>
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    const ROLE = <?= role ?>;
-    const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan'].concat(ROLE === 'Super Admin' ? ['Kelola User'] : []);
+    let SESI = ''; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
-    MENU.forEach(function (nama, i) {
-      const btn = document.createElement('button');
-      btn.textContent = nama;
-      btn.onclick = function () { buka(i); };
-      nav.appendChild(btn);
-      const sec = document.createElement('section');
-      main.appendChild(sec);
-    });
-    initBeranda(main.children[0], bukaKlien);
-    initKlien(main.children[1]);
-    initInputTransaksi(main.children[2]);
-    initProses(main.children[4]);
-    initLaporan(main.children[5]);
-    if (ROLE === 'Super Admin') initKelolaUser(main.children[6]);
-    main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
-    const keInput = document.createElement('button');
-    keInput.className = 'tombol'; keInput.textContent = 'Buka Input Transaksi';
-    keInput.onclick = function () { buka(2); };
-    main.children[3].appendChild(keInput);
+    const simpanSesi = function (v) { try { if (v) sessionStorage.setItem('sesiLK', v); else sessionStorage.removeItem('sesiLK'); } catch (e) {} };
+    const ambilSesi = function () { try { return sessionStorage.getItem('sesiLK') || ''; } catch (e) { return ''; } };
+
+    function tampilMasuk(pesan) {
+      nav.textContent = ''; main.textContent = '';
+      document.getElementById('masuk').hidden = false;
+      document.getElementById('masukKirim').disabled = false;
+      const p = document.getElementById('masukPesan');
+      p.hidden = !pesan; p.textContent = pesan || '';
+    }
+    document.getElementById('formMasuk').onsubmit = function (ev) {
+      ev.preventDefault();
+      document.getElementById('masukKirim').disabled = true;
+      google.script.run.withSuccessHandler(mulai).withFailureHandler(function (e) { tampilMasuk(e.message); })
+        .login(document.getElementById('masukEmail').value, document.getElementById('masukPin').value);
+    };
+
+    function mulai(info) {
+      SESI = info.sesi; simpanSesi(info.sesi);
+      document.getElementById('masuk').hidden = true;
+      document.getElementById('masukPin').value = '';
+      nav.textContent = ''; main.textContent = '';
+      const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan'].concat(info.role === 'Super Admin' ? ['Kelola User'] : []);
+      MENU.forEach(function (nama, i) {
+        const btn = document.createElement('button');
+        btn.textContent = nama;
+        btn.onclick = function () { buka(i); };
+        nav.appendChild(btn);
+        main.appendChild(document.createElement('section'));
+      });
+      const siapa = document.createElement('span'); siapa.className = 'siapa';
+      siapa.textContent = info.nama + ' (' + info.role + ')';
+      nav.appendChild(siapa);
+      if (!info.pemilik) {
+        const keluar = document.createElement('button'); keluar.textContent = 'Keluar';
+        keluar.onclick = function () { google.script.run.logout(SESI); SESI = ''; simpanSesi(''); tampilMasuk(''); };
+        nav.appendChild(keluar);
+      }
+      initBeranda(main.children[0], bukaKlien);
+      initKlien(main.children[1]);
+      initInputTransaksi(main.children[2]);
+      initProses(main.children[4]);
+      initLaporan(main.children[5]);
+      if (info.role === 'Super Admin') initKelolaUser(main.children[6]);
+      main.children[3].innerHTML = '<h2>Upload Nota</h2><p>Upload foto/PDF nota (OCR) ada di halaman Input Transaksi, supaya hasilnya langsung mengisi form.</p>';
+      const keInput = document.createElement('button');
+      keInput.className = 'tombol'; keInput.textContent = 'Buka Input Transaksi';
+      keInput.onclick = function () { buka(2); };
+      main.children[3].appendChild(keInput);
+      buka(0);
+    }
     function buka(idx) {
       nav.querySelectorAll('button').forEach(function (b, i) {
         if (i === idx) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -63,7 +108,8 @@
       pilih.value = idKlien;
       pilih.dispatchEvent(new Event('change'));
     }
-    buka(0);
+    // Pemilik dikenali langsung; staf memulihkan sesi dari tab ini, atau melihat form masuk.
+    google.script.run.withSuccessHandler(mulai).withFailureHandler(function () { simpanSesi(''); tampilMasuk(''); }).sesiSaya(ambilSesi());
   </script>
 </body>
 </html>

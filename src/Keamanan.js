@@ -1,13 +1,18 @@
 /**
  * Keamanan & pengguna.
  * Tahap 1.3: wajibPemilik() - hanya OWNER_EMAIL (CONFIG MASTER_ADMIN). Dipakai fungsi pemeliharaan yang dijalankan dari editor.
- * Tahap 2.1: WebApp dijalankan "sebagai pengguna yang mengakses" (Gmail gratis tidak memberi email staf bila "sebagai saya"),
- *   jadi izin Drive = pagar utama, wajibAkses()/wajibRole() = pagar kedua di setiap fungsi backend.
- *   Pemilik selalu Super Admin (tidak perlu baris USERS) supaya tidak pernah terkunci di luar.
+ * Tahap 2.1: WebApp berjalan "sebagai saya" (pemilik). Di Gmail gratis Google tidak memberi email staf, jadi staf masuk
+ *   dengan email + PIN yang dibuat Super Admin di Kelola User. Hasil login = token sesi (CacheService, 6 jam) yang dikirim
+ *   browser di setiap pemanggilan. Staf tidak pernah diberi akses Drive ke file klien.
+ *   Pemilik dikenali langsung dari akun Google-nya (tanpa PIN) dan selalu Super Admin, supaya tidak pernah terkunci di luar.
  */
 var ROLE_VALID = ['Super Admin', 'Staff'];
-var STATUS_USER_VALID = ['Pending', 'Aktif', 'Nonaktif'];
-var MAKS_PENDAFTAR = 50; // antrean pendaftaran di Script Properties (batas 9 KB per nilai)
+var STATUS_USER_VALID = ['Aktif', 'Nonaktif'];
+var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai'];
+var SESI_DETIK = 21600;       // 6 jam (batas maksimum CacheService)
+var MAKS_GAGAL = 5;           // salah PIN berturut-turut sebelum dikunci
+var KUNCI_MENIT = 15;
+var PESAN_SALAH = 'Email atau PIN salah.';
 
 function wajibPemilik() {
   const email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
@@ -27,29 +32,39 @@ function wajibPemilik() {
 }
 
 /** Pengguna aktif dengan role tertentu. Mengembalikan email (untuk _LOG). */
-function wajibRole(role) {
-  const u = wajibAktif_();
+function wajibRole(sesi, role) {
+  const u = wajibAktif_(sesi);
   if (u.role !== role) throw new Error('Akses ditolak: hanya ' + role + ' yang boleh melakukan ini.');
   return u.email;
 }
 
 /** Pengguna aktif yang diizinkan membuka klien ini (Super Admin: semua klien). Mengembalikan email. */
-function wajibAkses(idKlien) {
-  const u = wajibAktif_();
+function wajibAkses(sesi, idKlien) {
+  const u = wajibAktif_(sesi);
   if (!bolehKlien_(u, idKlien)) throw new Error('Akses ditolak: Anda tidak diizinkan membuka klien ini.');
   return u.email;
 }
 
-function wajibAktif_() {
-  const u = penggunaSaatIni_();
-  if (!u || u.status !== 'Aktif') throw new Error('Akses ditolak: akun Anda belum disetujui atau sudah dinonaktifkan.');
+/** Status dibaca ulang dari USERS di setiap pemanggilan, jadi user yang dinonaktifkan langsung tertolak. */
+function wajibAktif_(sesi) {
+  const ma = masterAdmin_();
+  const pemilik = emailPemilik_(ma);
+  if (String(Session.getActiveUser().getEmail() || '').trim().toLowerCase() === pemilik) {
+    return { email: pemilik, nama: 'Pemilik', role: 'Super Admin', status: 'Aktif', klien: [], pemilik: true };
+  }
+  const cache = CacheService.getScriptCache();
+  const email = sesi ? cache.get('sesi:' + sesi) : null;
+  if (!email) throw new Error('Sesi berakhir. Silakan masuk lagi dengan email dan PIN.');
+  const u = cariUser_(ma.getSheetByName('USERS').getDataRange().getValues(), email);
+  if (!u || u.status !== 'Aktif') { cache.remove('sesi:' + sesi); throw new Error('Akses ditolak: akun Anda tidak aktif.'); }
+  cache.put('sesi:' + sesi, email, SESI_DETIK); // sesi diperpanjang selama dipakai
   return u;
 }
 
-function emailSaatIni_() {
-  const email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-  if (!email) throw new Error('Akses ditolak: identitas pengguna tidak diketahui.');
-  return email;
+function masterAdmin_() {
+  const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
+  if (!id) throw new Error('Sistem belum disiapkan. Jalankan setupAwal() terlebih dahulu.');
+  return SpreadsheetApp.openById(id);
 }
 
 function emailPemilik_(ma) {
@@ -60,154 +75,210 @@ function emailPemilik_(ma) {
   return owner;
 }
 
-/** Pengguna yang login, atau null bila belum terdaftar / MASTER_ADMIN belum dibagikan kepadanya (= belum disetujui). */
-function penggunaSaatIni_() {
-  const email = emailSaatIni_();
-  const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
-  if (!id) return null;
-  let pemilik, rows;
-  // Izin Drive baru dicek saat isi sel dibaca, jadi semua pembacaan MASTER_ADMIN ada di dalam try.
-  // Gagal baca = belum dibagikan = belum disetujui; kecuali OWNER_EMAIL kosong (salah konfigurasi, tetap dilempar).
-  try {
-    const ma = SpreadsheetApp.openById(id);
-    pemilik = emailPemilik_(ma);
-    rows = email === pemilik ? [] : ma.getSheetByName('USERS').getDataRange().getValues();
-  } catch (e) {
-    if (/^OWNER_EMAIL/.test(e.message)) throw e;
-    return null;
-  }
-  if (email === pemilik) return { email: email, nama: 'Pemilik', role: 'Super Admin', status: 'Aktif', klien: [], pemilik: true };
-  return cariUser_(rows, email);
-}
+// ---------------------------------------------------------------- login / sesi (dipanggil dari WebApp tanpa sesi)
 
-// ---------------------------------------------------------------- pendaftaran (halaman Daftar)
-
-/**
- * Staf baru belum punya akses ke MASTER_ADMIN (script berjalan sebagai dia), jadi pendaftaran ditampung di
- * Script Properties lalu dipindah ke USERS (status Pending) saat Super Admin membuka Kelola User.
- */
-function daftarSaya(nama) {
-  const email = emailSaatIni_();
-  nama = String(nama || '').trim().replace(/\s+/g, ' ');
-  if (!nama) throw new Error('Nama wajib diisi.');
-  if (nama.length > 100) throw new Error('Nama maksimal 100 karakter.');
+function login(email, pin) {
+  email = String(email || '').trim().toLowerCase();
+  pin = String(pin || '').trim();
+  if (!email || !/^\d{6}$/.test(pin)) throw new Error(PESAN_SALAH);
+  const ma = masterAdmin_();
+  const sh = usersSheet_(ma);
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  let hasil, u;
   try {
-    const antre = bacaPendaftar_();
-    if (!antre[email] && Object.keys(antre).length >= MAKS_PENDAFTAR) throw new Error('Antrean pendaftaran penuh. Hubungi Super Admin.');
-    antre[email] = { nama: nama, waktu: new Date().toISOString() };
-    PropertiesService.getScriptProperties().setProperty('PENDAFTAR', JSON.stringify(antre));
-    return { email: email };
+    const rows = sh.getDataRange().getValues();
+    u = cariUser_(rows, email);
+    hasil = nilaiLogin_(u, !!u && cocokPin_(pin, u.pinHash), Date.now());
+    if (u && hasil.ubah) {
+      sh.getRange(u.baris, 7, 1, 2).setValues([[hasil.gagal, hasil.kunciSampai ? new Date(hasil.kunciSampai) : '']]);
+      if (hasil.kunciSampai) ma.getSheetByName('_LOG').appendRow([new Date(), email, 'login dikunci', email, '', '', MAKS_GAGAL + 'x PIN salah']);
+    }
   } finally {
     lock.releaseLock();
   }
+  if (!hasil.ok) throw new Error(hasil.pesan);
+  const sesi = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put('sesi:' + sesi, email, SESI_DETIK);
+  return { sesi: sesi, email: email, nama: u.nama, role: u.role, pemilik: false };
 }
 
-function bacaPendaftar_() {
-  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PENDAFTAR') || '{}'); } catch (e) { return {}; }
+/** Saat halaman dibuka: pulihkan sesi (atau kenali pemilik). Gagal = tampilkan form masuk. */
+function sesiSaya(sesi) {
+  const u = wajibAktif_(sesi);
+  return { sesi: u.pemilik ? '' : sesi, email: u.email, nama: u.nama, role: u.role, pemilik: !!u.pemilik };
+}
+
+function logout(sesi) {
+  if (sesi) CacheService.getScriptCache().remove('sesi:' + sesi);
 }
 
 // ---------------------------------------------------------------- Kelola User (Super Admin)
 
-/** Daftar user + klien untuk dicentang. Pendaftar baru dipindah dulu ke USERS sebagai Pending. */
-function daftarUser() {
-  const email = wajibRole('Super Admin');
-  const ma = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID'));
-  const sh = ma.getSheetByName('USERS');
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
-  try {
-    const antre = bacaPendaftar_();
-    const ada = sh.getDataRange().getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); });
-    Object.keys(antre).forEach(function (e) {
-      if (ada.indexOf(e) !== -1) return;
-      sh.appendRow([e, teksAman_(antre[e].nama), 'Staff', 'Pending', '']);
-      ma.getSheetByName('_LOG').appendRow([new Date(), email, 'daftarUser', e, '', 'Pending', 'Pendaftaran baru dari halaman Daftar']);
-    });
-    PropertiesService.getScriptProperties().deleteProperty('PENDAFTAR');
-  } finally {
-    lock.releaseLock();
-  }
+function daftarUser(sesi) {
+  wajibRole(sesi, 'Super Admin');
+  const ma = masterAdmin_();
   const pemilik = emailPemilik_(ma);
   return {
-    users: sh.getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
+    users: usersSheet_(ma).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
       .map(function (r) { return cariUser_([[], r], String(r[0])); })
-      .filter(function (u) { return u.email !== pemilik; }),
+      .filter(function (u) { return u.email !== pemilik; })
+      .map(function (u) { return { email: u.email, nama: u.nama, role: u.role, status: u.status, klien: u.klien,
+        terkunci: !!u.kunciSampai && u.kunciSampai > Date.now() }; }),
     klien: klienRows_().filter(function (r) { return String(r[0]).trim(); })
       .map(function (r) { return { id: String(r[0]), nama: String(r[1]).replace(/^'/, ''), tahun: String(r[4]) }; })
   };
 }
 
-/**
- * Simpan role/status/klien satu user, lalu samakan izin Drive dengan izin baru:
- * Super Admin = Editor folder KN-Akuntansi (semua klien + MASTER_ADMIN); Staff = Viewer MASTER_ADMIN + Editor folder tahun klien
- * yang dicentang; Pending/Nonaktif = tanpa akses. Selisih lama -> baru saja yang dibagikan/dicabut.
- */
-function simpanUser(emailUser, data) {
-  const email = wajibRole('Super Admin');
-  const props = PropertiesService.getScriptProperties();
-  const ma = SpreadsheetApp.openById(props.getProperty('MASTER_ADMIN_ID'));
-  const sh = ma.getSheetByName('USERS');
-  emailUser = String(emailUser || '').trim().toLowerCase();
-  if (emailUser === emailPemilik_(ma)) throw new Error('Akun pemilik tidak bisa diubah dari sini.');
-  const klienRows = klienRows_().filter(function (r) { return String(r[0]).trim(); });
-  const baru = validasiUser_(data, klienRows.map(function (r) { return String(r[0]); }));
-
+/** Daftarkan email baru (status Aktif) dan buat PIN. PIN hanya ditampilkan sekali ke Super Admin. */
+function tambahUser(sesi, data) {
+  const oleh = wajibRole(sesi, 'Super Admin');
+  data = data || {};
+  const email = validasiEmail_(data.email);
+  const nama = String(data.nama || '').trim().replace(/\s+/g, ' ');
+  if (!nama) throw new Error('Nama wajib diisi.');
+  if (nama.length > 100) throw new Error('Nama maksimal 100 karakter.');
+  const ma = masterAdmin_();
+  if (email === emailPemilik_(ma)) throw new Error('Pemilik sudah otomatis Super Admin, tidak perlu didaftarkan.');
+  const baru = validasiUser_(Object.assign({}, data, { status: 'Aktif' }), idKlienSemua_());
+  const sh = usersSheet_(ma);
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
   try {
-    const rows = sh.getDataRange().getValues();
-    let i = 0;
-    for (let k = 1; k < rows.length; k++) if (String(rows[k][0]).trim().toLowerCase() === emailUser) i = k;
-    if (!i) throw new Error('User tidak ditemukan. Muat ulang daftar user.');
-    const lama = cariUser_(rows, emailUser);
-    const sasaran = { email: emailUser, role: baru.role, status: baru.status, klien: baru.klien };
-    const ids = { root: props.getProperty('KN_ROOT_FOLDER_ID'), master: props.getProperty('MASTER_ADMIN_ID') };
-    const beda = selisihAkses_(aksesSeharusnya_(lama, klienRows, ids), aksesSeharusnya_(sasaran, klienRows, ids));
-
-    const gagal = [];
-    beda.cabut.concat(beda.beri).forEach(function (a) {
-      const beri = beda.beri.indexOf(a) !== -1;
-      try {
-        const obj = a.folder ? DriveApp.getFolderById(a.id) : DriveApp.getFileById(a.id);
-        if (a.peran === 'edit') { if (beri) obj.addEditor(emailUser); else obj.removeEditor(emailUser); }
-        else if (beri) obj.addViewer(emailUser); else obj.removeViewer(emailUser);
-      } catch (e) { gagal.push((beri ? 'beri ' : 'cabut ') + a.peran + ' ' + a.id + ': ' + e.message); }
-    });
-
-    sh.getRange(i + 1, 3, 1, 3).setValues([[baru.role, baru.status, baru.klien.join(',')]]);
-    ma.getSheetByName('_LOG').appendRow([new Date(), email, 'simpanUser', emailUser,
-      JSON.stringify({ role: lama.role, status: lama.status, klien: lama.klien }),
-      JSON.stringify({ role: baru.role, status: baru.status, klien: baru.klien }),
-      'Dibagikan ' + beda.beri.length + ', dicabut ' + beda.cabut.length + (gagal.length ? '; GAGAL: ' + gagal.join(' | ') : '')]);
+    if (cariUser_(sh.getDataRange().getValues(), email)) throw new Error('Email ' + email + ' sudah terdaftar.');
+    const pin = buatPin_();
+    sh.appendRow([email, teksAman_(nama), baru.role, 'Aktif', baru.klien.join(','), hashPin_(pin), 0, '']);
+    ma.getSheetByName('_LOG').appendRow([new Date(), oleh, 'tambahUser', email, '',
+      JSON.stringify({ role: baru.role, klien: baru.klien }), 'User baru didaftarkan, PIN dibuat']);
     SpreadsheetApp.flush();
-    return { email: emailUser, dibagikan: beda.beri.length, dicabut: beda.cabut.length, gagal: gagal };
+    return { email: email, pin: pin };
   } finally {
     lock.releaseLock();
   }
 }
 
+/** Ubah role, status (Aktif/Nonaktif), dan klien yang diizinkan. Data klien tidak tersentuh. */
+function simpanUser(sesi, emailUser, data) {
+  const oleh = wajibRole(sesi, 'Super Admin');
+  const baru = validasiUser_(data, idKlienSemua_());
+  return ubahUser_(oleh, emailUser, 'simpanUser', function (sh, u) {
+    sh.getRange(u.baris, 3, 1, 3).setValues([[baru.role, baru.status, baru.klien.join(',')]]);
+    return { lama: { role: u.role, status: u.status, klien: u.klien }, baru: baru, alasan: 'Role/status/klien diubah' };
+  });
+}
+
+/** PIN baru (misal staf lupa PIN atau terkunci). Kunci & hitungan salah ikut direset. */
+function resetPin(sesi, emailUser) {
+  const oleh = wajibRole(sesi, 'Super Admin');
+  const pin = buatPin_();
+  const r = ubahUser_(oleh, emailUser, 'resetPin', function (sh, u) {
+    sh.getRange(u.baris, 6, 1, 3).setValues([[hashPin_(pin), 0, '']]);
+    return { lama: '', baru: '', alasan: 'PIN direset' };
+  });
+  r.pin = pin;
+  return r;
+}
+
+function ubahUser_(oleh, emailUser, aksi, ubah) {
+  const ma = masterAdmin_();
+  emailUser = String(emailUser || '').trim().toLowerCase();
+  if (emailUser === emailPemilik_(ma)) throw new Error('Akun pemilik tidak bisa diubah dari sini.');
+  const sh = usersSheet_(ma);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  try {
+    const u = cariUser_(sh.getDataRange().getValues(), emailUser);
+    if (!u) throw new Error('User tidak ditemukan. Muat ulang daftar user.');
+    const c = ubah(sh, u);
+    ma.getSheetByName('_LOG').appendRow([new Date(), oleh, aksi, emailUser,
+      c.lama ? JSON.stringify(c.lama) : '', c.baru ? JSON.stringify(c.baru) : '', c.alasan]);
+    SpreadsheetApp.flush();
+    return { email: emailUser };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Sheet USERS dengan kolom PIN (klien lama dari setupAwal hanya punya 5 kolom pertama). */
+function usersSheet_(ma) {
+  const sh = ma.getSheetByName('USERS');
+  const h = sh.getRange(1, 1, 1, HEADER_USERS.length);
+  if (h.getValues()[0].join('|') !== HEADER_USERS.join('|')) h.setValues([HEADER_USERS]).setFontWeight('bold');
+  return sh;
+}
+
+function idKlienSemua_() {
+  return klienRows_().filter(function (r) { return String(r[0]).trim(); }).map(function (r) { return String(r[0]); });
+}
+
+// shortcut: SHA-256 satu putaran; PIN 6 digit mudah ditebak bila sheet USERS bocor. Batas salah login menahan tebakan
+//   lewat WebApp. Naikkan ke hash berulang bila USERS pernah dibagikan ke selain pemilik.
+function hashPin_(pin) {
+  const garam = Utilities.getUuid();
+  return garam + ':' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, garam + ':' + pin));
+}
+
+function cocokPin_(pin, simpanan) {
+  const p = String(simpanan || '').split(':');
+  return p.length === 2 && hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, p[0] + ':' + pin)) === p[1];
+}
+
+function hex_(bytes) {
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+/** 6 digit acak dari UUID (sumber acak kriptografis), bukan Math.random. */
+function buatPin_() {
+  return Utilities.getUuid().replace(/\D/g, '').concat(Utilities.getUuid().replace(/\D/g, '')).slice(0, 6);
+}
+
 // ---------------------------------------------------------------- logika murni (diuji di tests/akses.test.js)
 
-/** Baris USERS -> objek user; null bila email tidak ada. Klien_Diizinkan = ID klien dipisah koma. */
+/** Baris USERS -> objek user (baris = nomor baris sheet); null bila email tidak ada. Klien_Diizinkan = ID dipisah koma. */
 function cariUser_(rows, email) {
   email = String(email).trim().toLowerCase();
-  const r = rows.slice(1).filter(function (x) { return String(x[0]).trim().toLowerCase() === email; })[0];
-  if (!r) return null;
-  return { email: email, nama: String(r[1]).replace(/^'/, ''), role: String(r[2]).trim(), status: String(r[3]).trim(),
-    klien: String(r[4] || '').split(',').map(function (x) { return x.trim(); }).filter(String) };
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[0]).trim().toLowerCase() !== email) continue;
+    const kunci = r[7] instanceof Date ? r[7].getTime() : Number(r[7]) || 0;
+    return { email: email, nama: String(r[1]).replace(/^'/, ''), role: String(r[2]).trim(), status: String(r[3]).trim(),
+      klien: String(r[4] || '').split(',').map(function (x) { return x.trim(); }).filter(String),
+      pinHash: String(r[5] || ''), gagal: Number(r[6]) || 0, kunciSampai: kunci, baris: i + 1 };
+  }
+  return null;
 }
 
 function bolehKlien_(u, idKlien) {
   return !!u && u.status === 'Aktif' && (u.role === 'Super Admin' || u.klien.indexOf(String(idKlien)) !== -1);
 }
 
+/**
+ * Hasil satu percobaan login. ubah = tulis gagal/kunciSampai ke USERS.
+ * Email tak dikenal / nonaktif / PIN salah memberi pesan yang sama supaya tidak bisa dipakai menebak email terdaftar.
+ */
+function nilaiLogin_(u, cocok, sekarang) {
+  if (!u || u.status !== 'Aktif') return { ok: false, ubah: false, pesan: PESAN_SALAH };
+  if (u.kunciSampai > sekarang) {
+    return { ok: false, ubah: false, pesan: 'Terlalu banyak PIN salah. Coba lagi ' + Math.ceil((u.kunciSampai - sekarang) / 60000) + ' menit lagi, atau minta Super Admin reset PIN.' };
+  }
+  if (cocok) return { ok: true, ubah: u.gagal > 0 || u.kunciSampai > 0, gagal: 0, kunciSampai: 0 };
+  const g = u.gagal + 1;
+  if (g >= MAKS_GAGAL) return { ok: false, ubah: true, gagal: 0, kunciSampai: sekarang + KUNCI_MENIT * 60000,
+    pesan: 'Terlalu banyak PIN salah. Akun dikunci ' + KUNCI_MENIT + ' menit.' };
+  return { ok: false, ubah: true, gagal: g, kunciSampai: 0, pesan: PESAN_SALAH };
+}
+
+function validasiEmail_(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/.test(email) || email.length > 254) throw new Error('Format email tidak valid.');
+  return email;
+}
+
 function validasiUser_(data, idKlienValid) {
   data = data || {};
   const role = String(data.role || '').trim(), status = String(data.status || '').trim();
   if (ROLE_VALID.indexOf(role) === -1) throw new Error('Role harus Super Admin atau Staff.');
-  if (STATUS_USER_VALID.indexOf(status) === -1) throw new Error('Status harus Pending, Aktif, atau Nonaktif.');
+  if (STATUS_USER_VALID.indexOf(status) === -1) throw new Error('Status harus Aktif atau Nonaktif.');
   const klien = (Array.isArray(data.klien) ? data.klien : []).map(String)
     .filter(function (x, i, a) { return a.indexOf(x) === i; });
   const asing = klien.filter(function (x) { return idKlienValid.indexOf(x) === -1; });
@@ -215,21 +286,5 @@ function validasiUser_(data, idKlienValid) {
   return { role: role, status: status, klien: role === 'Super Admin' ? [] : klien };
 }
 
-/** Izin Drive yang seharusnya dimiliki user. ids = { root, master }. */
-function aksesSeharusnya_(u, klienRows, ids) {
-  if (!u || u.status !== 'Aktif') return [];
-  if (u.role === 'Super Admin') return [{ id: ids.root, folder: true, peran: 'edit' }];
-  return [{ id: ids.master, folder: false, peran: 'lihat' }].concat(klienRows
-    .filter(function (r) { return u.klien.indexOf(String(r[0])) !== -1 && String(r[6]).trim(); })
-    .map(function (r) { return { id: String(r[6]), folder: true, peran: 'edit' }; }));
-}
-
-function selisihAkses_(lama, baru) {
-  const kunci = function (a) { return a.id + '|' + a.peran; };
-  const kl = lama.map(kunci), kb = baru.map(kunci);
-  return { cabut: lama.filter(function (a) { return kb.indexOf(kunci(a)) === -1; }),
-    beri: baru.filter(function (a) { return kl.indexOf(kunci(a)) === -1; }) };
-}
-
 if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
-  aksesSeharusnya_: aksesSeharusnya_, selisihAkses_: selisihAkses_ };
+  nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_ };

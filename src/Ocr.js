@@ -47,8 +47,8 @@ var OCR_PROMPT = [
 // ---------------------------------------------------------------- fungsi publik
 
 /** file = { nama, mime, base64 }. Mengembalikan draft; bila Gemini gagal, tetap mengembalikan info file + pesan error. */
-function ocrNota(idKlien, file) {
-  const email = wajibAkses(idKlien);
+function ocrNota(sesi, idKlien, file) {
+  const email = wajibAkses(sesi, idKlien);
   file = file || {};
   let bytes;
   try { bytes = Utilities.base64Decode(String(file.base64 || '')); } catch (e) {

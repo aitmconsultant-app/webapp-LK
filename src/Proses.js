@@ -19,8 +19,8 @@ var HEADER_PENYESUAIAN = ['Jenis', 'Uraian', 'Akun_Debet', 'Akun_Kredit', 'Bulan
 
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
 
-function statusBulan(idKlien) {
-  wajibAkses(idKlien);
+function statusBulan(sesi, idKlien) {
+  wajibAkses(sesi, idKlien);
   const ss = bukaKlien_(idKlien);
   const d = bacaDataProses_(ss);
   const cfg = bacaConfig_(ss);
@@ -35,18 +35,18 @@ function statusBulan(idKlien) {
   return { jenis: d.jenis, metode: d.metode, tahun: d.tahun, bulan: bulan };
 }
 
-function prosesBulan(idKlien, bulan) {
-  return jalankan_(idKlien, bulan, 'PROSES');
+function prosesBulan(sesi, idKlien, bulan) {
+  return jalankan_(sesi, idKlien, bulan, 'PROSES');
 }
 
-function buatPenyesuaian(idKlien, bulan) {
-  return jalankan_(idKlien, bulan, 'PENYESUAIAN');
+function buatPenyesuaian(sesi, idKlien, bulan) {
+  return jalankan_(sesi, idKlien, bulan, 'PENYESUAIAN');
 }
 
 // ---------------------------------------------------------------- akses spreadsheet
 
-function jalankan_(idKlien, bulan, jenis) {
-  const email = wajibAkses(idKlien);
+function jalankan_(sesi, idKlien, bulan, jenis) {
+  const email = wajibAkses(sesi, idKlien);
   const m = Number(bulan);
   if (!(m >= 1 && m <= 12 && m === Math.floor(m))) throw new Error('Bulan tidak valid.');
   const ss = bukaKlien_(idKlien);

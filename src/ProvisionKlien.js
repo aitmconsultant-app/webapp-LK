@@ -28,9 +28,9 @@ var PROFIL_TAMBAHAN = [
   ['Per_Tahun_Lalu_Aktiva', '=DATE(B12-1,12,31)', 'Rumus otomatis: 31 Desember tahun lalu']
 ];
 
-function buatKlienBaru(form) {
-  // 1) Izin pemilik & validasi form.
-  const email = wajibRole('Super Admin');
+function buatKlienBaru(sesi, form) {
+  // 1) Izin Super Admin & validasi form.
+  const email = wajibRole(sesi, 'Super Admin');
   const props = PropertiesService.getScriptProperties();
   const masterAdminId = props.getProperty('MASTER_ADMIN_ID');
   const templateFolderId = props.getProperty('FOLDER_ID_01_TEMPLATE');
@@ -96,8 +96,8 @@ function buatKlienBaru(form) {
 }
 
 /** Halaman Klien: semua klien terdaftar (termasuk nonaktif), urut nama. */
-function daftarKlien() {
-  const u = wajibAktif_();
+function daftarKlien(sesi) {
+  const u = wajibAktif_(sesi);
   return klienRows_().filter(function (r) { return String(r[0]).trim() && bolehKlien_(u, r[0]); }).map(function (r) {
     return { id: String(r[0]), nama: String(r[1]), npwp: String(r[2]).replace(/^'/, ''), jenis: String(r[3]),
       tahun: String(r[4]), status: String(r[7] || 'Aktif') };
@@ -105,8 +105,8 @@ function daftarKlien() {
 }
 
 /** Profil klien untuk halaman Klien: data form + nilai tampil (termasuk rumus otomatis) kolom B baris 1..40. */
-function ambilProfilKlien(idKlien) {
-  wajibAkses(idKlien);
+function ambilProfilKlien(sesi, idKlien) {
+  wajibAkses(sesi, idKlien);
   const ss = bukaKlien_(idKlien);
   const sh = sheetProfil_(ss);
   if (pastikanProfil_(sh)) SpreadsheetApp.flush(); // klien lama: tambahkan baris 27..40 dulu
@@ -117,8 +117,8 @@ function ambilProfilKlien(idKlien) {
 }
 
 /** Simpan perubahan profil. Jenis usaha & tahun buku tidak bisa diubah (menentukan template dan folder). */
-function simpanProfilKlien(idKlien, form) {
-  const email = wajibRole('Super Admin');
+function simpanProfilKlien(sesi, idKlien, form) {
+  const email = wajibRole(sesi, 'Super Admin');
   const masterAdmin = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID'));
   const klienSheet = masterAdmin.getSheetByName('KLIEN');
   const lock = LockService.getScriptLock();
@@ -147,8 +147,8 @@ function simpanProfilKlien(idKlien, form) {
  * folder klien ikut ke Trash bila kosong, baris KLIEN dihapus. ID klien berbasis waktu, jadi hapus baris aman.
  * konfirmasiNama harus sama dengan nama klien supaya tidak terhapus karena salah klik.
  */
-function hapusKlien(idKlien, konfirmasiNama) {
-  const email = wajibRole('Super Admin');
+function hapusKlien(sesi, idKlien, konfirmasiNama) {
+  const email = wajibRole(sesi, 'Super Admin');
   const masterAdmin = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID'));
   const klienSheet = masterAdmin.getSheetByName('KLIEN');
   const lock = LockService.getScriptLock();
@@ -197,13 +197,11 @@ function perbaruiProfilSemua() {
 }
 
 /**
- * Tahap 2.1 - Perlindungan sheet. Tab laporan & rumus: hanya pemilik yang bisa edit (script yang dijalankan staf pun ditolak,
- * jadi tab ini tidak boleh ditulis oleh fungsi WebApp). _LOG & _CONFIG: peringatan saja, karena WebApp berjalan sebagai
- * pengguna yang mengakses dan wajib menulis ke sana saat staf menyimpan transaksi / memproses bulan.
- * shortcut: _LOG/_CONFIG masih bisa diubah staf langsung di Sheet (dengan peringatan); kunci penuh di Fase 3 (WebApp "sebagai saya").
+ * Tahap 2.1 - Perlindungan sheet: tab laporan, rumus, _LOG, _CONFIG hanya bisa diedit pemilik.
+ * WebApp berjalan sebagai pemilik, jadi script tetap bisa menulis _LOG/_CONFIG; staf tidak punya akses file sama sekali.
  */
-var TAB_DILINDUNGI = ['KK_NRC', 'HPP', 'HPP_PRODUKSI', 'BEBAN', 'LABA_RUGI', 'EKUITAS', 'NERACA', 'MUTASI_KAS', 'REKON_FISKAL', 'CALK', 'CEK_KESEHATAN'];
-var TAB_PERINGATAN = ['_LOG', '_CONFIG'];
+var TAB_DILINDUNGI = ['KK_NRC', 'HPP', 'HPP_PRODUKSI', 'BEBAN', 'LABA_RUGI', 'EKUITAS', 'NERACA', 'MUTASI_KAS', 'REKON_FISKAL', 'CALK', 'CEK_KESEHATAN',
+  '_LOG', '_CONFIG'];
 
 /** Jalankan dari editor (sekali, dan setelah template diganti): pasang perlindungan di semua template & file klien. */
 function pasangProteksiSemua() {
@@ -219,23 +217,18 @@ function pasangProteksiSemua() {
   });
 }
 
-/** Idempoten: perlindungan lama milik tab yang sama dipakai ulang. Pemilik tetap editor walau file dibuat Super Admin lain. */
+/** Idempoten: perlindungan lama milik tab yang sama dipakai ulang (termasuk yang dulu hanya peringatan). */
 function pasangProteksi_(ss, pemilik) {
   const ada = {};
   ss.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) { ada[p.getRange().getSheet().getName()] = p; });
   let n = 0;
-  TAB_DILINDUNGI.concat(TAB_PERINGATAN).forEach(function (nama) {
+  TAB_DILINDUNGI.forEach(function (nama) {
     const sh = ss.getSheetByName(nama);
     if (!sh) return;
-    const p = ada[nama] || sh.protect();
-    if (TAB_PERINGATAN.indexOf(nama) !== -1) {
-      p.setDescription('WebApp LK: tab sistem, diisi otomatis oleh WebApp. Jangan diubah manual.').setWarningOnly(true);
-    } else {
-      p.setDescription('WebApp LK: laporan/rumus, hanya pemilik yang boleh mengubah.').setWarningOnly(false);
-      p.addEditor(pemilik);
-      p.removeEditors(p.getEditors().filter(function (u) { return u.getEmail().toLowerCase() !== pemilik; }));
-      if (p.canDomainEdit()) p.setDomainEdit(false);
-    }
+    const p = (ada[nama] || sh.protect()).setDescription('WebApp LK: hanya pemilik yang boleh mengubah.').setWarningOnly(false);
+    p.addEditor(pemilik);
+    p.removeEditors(p.getEditors().filter(function (u) { return u.getEmail().toLowerCase() !== pemilik; }));
+    if (p.canDomainEdit()) p.setDomainEdit(false);
     n++;
   });
   return n;

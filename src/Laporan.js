@@ -11,8 +11,8 @@ var URUTAN_LAPORAN = [['HPP', 'HPP'], ['HPP_PRODUKSI', 'HPP Produksi'], ['LABA_R
 
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
 
-function muatLaporan(idKlien, periode, format) {
-  wajibAkses(idKlien);
+function muatLaporan(sesi, idKlien, periode, format) {
+  wajibAkses(sesi, idKlien);
   const p = validasiPeriode_(periode, format);
   const ss = bukaKlien_(idKlien);
   const lock = LockService.getScriptLock();
@@ -46,8 +46,8 @@ function muatLaporan(idKlien, periode, format) {
 var TAB_SISTEM = ['_LOG', '_CONFIG'];
 var PDF_OPSI = '&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false&sheetnames=false&pagenum=CENTER';
 
-function exportLaporan(idKlien, periode, format, jenisFile) {
-  const email = wajibAkses(idKlien);
+function exportLaporan(sesi, idKlien, periode, format, jenisFile) {
+  const email = wajibAkses(sesi, idKlien);
   const p = validasiPeriode_(periode, format);
   if (jenisFile !== 'xlsx' && jenisFile !== 'pdf') throw new Error('Jenis file harus Excel atau PDF.');
   const r = klienRow_(idKlien);
@@ -76,7 +76,7 @@ function exportLaporan(idKlien, periode, format, jenisFile) {
     const lama = folder.getFilesByName(nama);
     while (lama.hasNext()) lama.next().setTrashed(true);
     const file = folder.createFile(res.getBlob().setName(nama));
-    catatLog_(ss, email, 'export ' + jenisFile, '', '', '', nama, ''); // _LOG klien: staf hanya Pelihat di MASTER_ADMIN
+    catatLog_(ss, email, 'export ' + jenisFile, '', '', '', nama, '');
     return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
   } finally {
     temp.setTrashed(true);
