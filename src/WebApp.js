@@ -7,7 +7,10 @@ function doGet() {
   try { u = penggunaSaatIni_(); } catch (e) {
     console.error(e);
     const t = HtmlService.createTemplate('<h3>Akses ditolak</h3><p><?= pesan ?></p>');
-    t.pesan = e.message;
+    // Diagnosa: email kosong + effective user dikenal = deployment masih berjalan sebagai pemilik ("Jalankan sebagai: Saya").
+    let mode = '';
+    try { mode = Session.getEffectiveUser().getEmail() ? ' [mode: sebagai pemilik]' : ' [mode: sebagai pengguna]'; } catch (x) { mode = ' [mode: ?]'; }
+    t.pesan = e.message + mode;
     return t.evaluate().setTitle('Akses ditolak');
   }
   const aktif = u && u.status === 'Aktif';
