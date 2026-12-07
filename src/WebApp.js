@@ -5,7 +5,10 @@
 function doGet() {
   let u;
   try { u = penggunaSaatIni_(); } catch (e) {
-    return HtmlService.createHtmlOutput('<h3>Akses ditolak</h3>').setTitle('Akses ditolak');
+    console.error(e);
+    const t = HtmlService.createTemplate('<h3>Akses ditolak</h3><p><?= pesan ?></p>');
+    t.pesan = e.message;
+    return t.evaluate().setTitle('Akses ditolak');
   }
   const aktif = u && u.status === 'Aktif';
   const t = HtmlService.createTemplateFromFile(aktif ? 'Index' : 'Daftar');
