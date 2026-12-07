@@ -34,7 +34,7 @@ function initKlien(el) {
     ['NAMA KUASA', 29], ['JABATAN', 30], ['KLU', 9], ['TAHUN BUKU', 32], ['PER TAHUN INI', 33], ['PER TAHUN LALU', 34],
     ['TAHUN INI', 35], ['TAHUN LALU', 36], ['PER BULAN INI', 37], ['PER BULAN INI', 38], ['PER BULAN BERJALAN (AKTIVA)', 39],
     ['PER TAHUN LALU (AKTIVA)', 40], ['KOTA DAN TGL FORM TTD', 15]];
-  const SISTEM = [['ID KLIEN', 2], ['JENIS USAHA (TEMPLATE)', 10], ['PERIODE LAPORAN', 16], ['FORMAT LAPORAN', 17], ['TARIF PPH BADAN', 18]];
+  const SISTEM = [['ID KLIEN', 2], ['JENIS USAHA (TEMPLATE)', 10], ['PERIODE LAPORAN', 16], ['TARIF PPH BADAN', 18]];
 
   el.innerHTML =
     '<div id="klDaftar">' +
@@ -80,8 +80,7 @@ function initKlien(el) {
     '<label>Tahun buku * <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
     '<label>Periode laporan <select name="periode"><option value="Tahunan">Tahunan (Januari s/d Desember)</option>' +
     BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">Januari s/d ' + b + '</option>'; }).join('') + '</select></label>' +
-    '<label>Format laporan <select name="format"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
-    '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
+    // shortcut: "Format laporan" (PROFIL!B17) disembunyikan karena belum dipakai rumus mana pun; tampilkan lagi saat halaman Laporan memakainya.
     '<label>Tarif PPh Badan (%) <input name="tarif" inputmode="decimal" value="11"><small>11 = fasilitas 50% × 22%</small></label>' +
     '<p class="penuh" id="klTerkunci" hidden><small>Jenis usaha dan tahun buku tidak bisa diubah setelah klien dibuat, karena menentukan template dan folder klien.</small></p>' +
     '<p class="penuh"><button class="tombol" type="submit" id="klSimpan">Buat klien</button> <small>* wajib diisi</small></p>' +

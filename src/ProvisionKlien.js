@@ -161,16 +161,27 @@ function sheetProfil_(ss) {
   return sh;
 }
 
-/** Tambahkan baris 27..40 bila belum ada. true = ada perubahan. Menolak menimpa isi yang tidak dikenal. */
+/**
+ * Tambahkan baris 27..40 bila belum ada, atau perbaiki rumusnya bila rusak. true = ada perubahan.
+ * Rumus wajib lewat setFormulas: setValues membaca rumus memakai locale sheet (Indonesia: pemisah ";"),
+ * sehingga "=DATE(B12-1,12,31)" menjadi #ERROR!. Menolak menimpa isi yang tidak dikenal.
+ */
 function pastikanProfil_(sh) {
-  if (String(sh.getRange('A27').getValue()).trim() === PROFIL_TAMBAHAN[0][0]) return false;
+  const RUMUS = PROFIL_TAMBAHAN.slice(4).map(function (r) { return [r[1]]; }); // baris 31..40, semuanya rumus
+  if (String(sh.getRange('A27').getValue()).trim() === PROFIL_TAMBAHAN[0][0]) {
+    const rg = sh.getRange('B31:B40'), ada = rg.getFormulas(), tampil = rg.getDisplayValues();
+    const rusak = RUMUS.some(function (r, i) { return ada[i][0] !== r[0] || /^#/.test(tampil[i][0]); });
+    if (rusak) rg.setFormulas(RUMUS);
+    return rusak;
+  }
   const kosong = sh.getRange('A27:C40').getValues().every(function (r) { return r.join('') === ''; });
   if (String(sh.getRange('A26').getValue()).trim() !== 'Status_Draft_Label' || !kosong) {
     throw new Error('Struktur tab PROFIL di "' + sh.getParent().getName() + '" tidak dikenali (baris 27-40 sudah berisi). Periksa manual.');
   }
-  sh.getRange('A27:C40').setValues(PROFIL_TAMBAHAN).setBorder(true, true, true, true, true, true, '#D1D5DB', null);
-  sh.getRange('A27:A40').setFontWeight('bold');
-  sh.getRange('C27:C40').setFontStyle('italic').setFontColor('#4B5563');
+  sh.getRange('A27:A40').setValues(PROFIL_TAMBAHAN.map(function (r) { return [r[0]]; })).setFontWeight('bold');
+  sh.getRange('C27:C40').setValues(PROFIL_TAMBAHAN.map(function (r) { return [r[2]]; })).setFontStyle('italic').setFontColor('#4B5563');
+  sh.getRange('B31:B40').setFormulas(RUMUS);
+  sh.getRange('A27:C40').setBorder(true, true, true, true, true, true, '#D1D5DB', null);
   sh.getRange('B27:B30').setNumberFormat('@').setBackground('#EFF6FF');
   ['B33', 'B34', 'B39', 'B40'].forEach(function (a) { sh.getRange(a).setNumberFormat('dd/mm/yy'); });
   return true;
