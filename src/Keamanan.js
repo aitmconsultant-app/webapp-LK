@@ -66,7 +66,8 @@ function penggunaSaatIni_() {
   const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
   if (!id) return null;
   let ma;
-  try { ma = SpreadsheetApp.openById(id); } catch (e) { return null; }
+  // openById bisa "malas": izin baru dicek saat isi dibaca, jadi getSheets() ikut di dalam try.
+  try { ma = SpreadsheetApp.openById(id); ma.getSheets(); } catch (e) { return null; }
   if (email === emailPemilik_(ma)) return { email: email, nama: 'Pemilik', role: 'Super Admin', status: 'Aktif', klien: [], pemilik: true };
   return cariUser_(ma.getSheetByName('USERS').getDataRange().getValues(), email);
 }
