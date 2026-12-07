@@ -28,25 +28,29 @@ function muatLaporan(idKlien, periode, format) {
       if (sh && !sh.isSheetHidden()) laporan.push(Object.assign({ tab: t[0], nama: t[1] }, bacaLaporan_(sh)));
     });
     const cek = ss.getSheetByName('CEK_KESEHATAN');
-    return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [] };
+    const adaInput = Object.keys(LAYOUT).some(function (n) { const sh = ss.getSheetByName(n); return sh && bacaIsi_(sh).length > 0; });
+    return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [], adaInput: adaInput };
   } finally {
     lock.releaseLock();
   }
 }
 
 /**
- * Tahap 1.9 - Export .xlsx berumus hidup. Semua perubahan dilakukan pada salinan sementara (file asli tidak disentuh):
+ * Tahap 1.9 - Export laporan. Semua perubahan dilakukan pada salinan sementara (file asli tidak disentuh):
  * isi PROFIL!B16:B17, atur kolom, buang tab sistem (+ CALK untuk bulanan), export, simpan di folder klien, salinan ke Trash.
+ * xlsx: semua tab dengan rumus hidup. pdf: hanya tab laporan (tab lain disembunyikan; kolom tersembunyi tidak tercetak).
  */
 var TAB_SISTEM = ['_LOG', '_CONFIG'];
+var PDF_OPSI = '&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false&sheetnames=false&pagenum=CENTER';
 
-function exportExcel(idKlien, periode, format) {
+function exportLaporan(idKlien, periode, format, jenisFile) {
   const email = wajibPemilik();
   const p = validasiPeriode_(periode, format);
+  if (jenisFile !== 'xlsx' && jenisFile !== 'pdf') throw new Error('Jenis file harus Excel atau PDF.');
   const r = klienRow_(idKlien);
   const ss = bukaKlien_(idKlien);
   const folder = DriveApp.getFolderById(String(r[6]));
-  const nama = namaFileExport_(r[1], tahunBuku_(ss), p);
+  const nama = namaFileExport_(r[1], tahunBuku_(ss), p, jenisFile);
   const temp = DriveApp.getFileById(ss.getId()).makeCopy('_TEMP_' + nama, folder);
   try {
     const salinan = SpreadsheetApp.openById(temp.getId());
@@ -57,8 +61,12 @@ function exportExcel(idKlien, periode, format) {
       .map(function (n) { return salinan.getSheetByName(n); }).filter(Boolean);
     bekukanRujukan_(salinan, buang.map(function (sh) { return sh.getName(); }));
     buang.forEach(function (sh) { salinan.deleteSheet(sh); });
+    if (jenisFile === 'pdf') {
+      const lap = URUTAN_LAPORAN.map(function (t) { return t[0]; });
+      salinan.getSheets().forEach(function (sh) { if (lap.indexOf(sh.getName()) === -1) sh.hideSheet(); });
+    }
     SpreadsheetApp.flush();
-    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx',
+    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=' + jenisFile + (jenisFile === 'pdf' ? PDF_OPSI : ''),
       { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) throw new Error('Export gagal (kode ' + res.getResponseCode() + '). Coba lagi sebentar lagi.');
     // Export ulang periode/format yang sama menggantikan file lama (lama ke Trash, masih bisa dipulihkan).
@@ -66,7 +74,7 @@ function exportExcel(idKlien, periode, format) {
     while (lama.hasNext()) lama.next().setTrashed(true);
     const file = folder.createFile(res.getBlob().setName(nama));
     SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID')).getSheetByName('_LOG')
-      .appendRow([new Date(), email, 'exportExcel', String(r[1]), '', String(idKlien), nama]);
+      .appendRow([new Date(), email, 'export ' + jenisFile, String(r[1]), '', String(idKlien), nama]);
     return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
   } finally {
     temp.setTrashed(true);
@@ -143,11 +151,11 @@ function kolomTampil_(p) {
   };
 }
 
-/** {NamaKlien}_LapKeu_{Tahun}-{Bulan|Tahunan}_{BulanIni|DuaKolom}.xlsx; karakter selain huruf/angka jadi "-". */
-function namaFileExport_(namaKlien, tahun, p) {
+/** {NamaKlien}_LapKeu_{Tahun}-{Bulan|Tahunan}_{BulanIni|DuaKolom}.{xlsx|pdf}; karakter selain huruf/angka jadi "-". */
+function namaFileExport_(namaKlien, tahun, p, ext) {
   const klien = String(namaKlien).trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'Klien';
   const bulan = p.periode === 'Tahunan' ? 'Tahunan' : ('0' + p.periode).slice(-2);
-  return klien + '_LapKeu_' + tahun + '-' + bulan + '_' + p.format.replace(' ', '') + '.xlsx';
+  return klien + '_LapKeu_' + tahun + '-' + bulan + '_' + p.format.replace(' ', '') + '.' + (ext || 'xlsx');
 }
 
 function adaIsi_(r) {

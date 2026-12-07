@@ -16,6 +16,7 @@
     .tombol:disabled { opacity: .6; cursor: wait; }
   </style>
   <?!= include_('InputTransaksi') ?>
+  <?!= include_('BerandaHalaman') ?>
   <?!= include_('Klien') ?>
   <?!= include_('ProsesHalaman') ?>
   <?!= include_('LaporanHalaman') ?>
@@ -24,8 +25,7 @@
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
-    // shortcut: halaman Beranda & Export masih placeholder, diisi pada tahap berikutnya.
-    const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan', 'Export'];
+    const MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Upload Nota', 'Proses', 'Laporan'];
     const nav = document.getElementById('menu');
     const main = document.getElementById('konten');
     MENU.forEach(function (nama, i) {
@@ -34,9 +34,9 @@
       btn.onclick = function () { buka(i); };
       nav.appendChild(btn);
       const sec = document.createElement('section');
-      sec.innerHTML = '<h2>' + nama + '</h2><p>Halaman ' + nama + ' (belum diisi).</p>';
       main.appendChild(sec);
     });
+    initBeranda(main.children[0], bukaKlien);
     initKlien(main.children[1]);
     initInputTransaksi(main.children[2]);
     initProses(main.children[4]);
@@ -51,6 +51,14 @@
         if (i === idx) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
       main.querySelectorAll('section').forEach(function (s, i) { s.hidden = i !== idx; });
+    }
+    /** Pintasan dari Beranda: buka halaman lalu pilih klien di dropdown halaman itu (bila daftarnya sudah termuat). */
+    function bukaKlien(idx, idKlien) {
+      buka(idx);
+      const pilih = main.children[idx].querySelector('select[id$="Klien"]');
+      if (!pilih || !Array.prototype.some.call(pilih.options, function (o) { return o.value === idKlien; })) return;
+      pilih.value = idKlien;
+      pilih.dispatchEvent(new Event('change'));
     }
     buka(0);
   </script>

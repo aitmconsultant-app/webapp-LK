@@ -486,5 +486,5 @@ function hitungSaran_(sheet, isi) {
 if (typeof module !== 'undefined') {
   module.exports = { teksAman_: teksAman_, segmen_: segmen_, validasiTransaksi_: validasiTransaksi_, bangunBaris_: bangunBaris_,
     keForm_: keForm_, hitungSaran_: hitungSaran_, buktiAktif_: buktiAktif_, barisAktif_: barisAktif_,
-    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_ };
+    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_, LAYOUT: LAYOUT };
 }
