@@ -34,15 +34,7 @@ function initLaporan(el) {
     '<p id="lpExport" hidden>Unduh laporan yang sedang ditampilkan: ' +
     '<button type="button" class="tombol-2" data-jenis="xlsx">Excel (.xlsx)</button> ' +
     '<button type="button" class="tombol-2" data-jenis="pdf">PDF</button></p>' +
-    '<p id="lpUnduh" hidden></p>' +
-    '<section id="lpNarasi" hidden><h3>Narasi analisa &amp; PDF ber-kop surat</h3>' +
-    '<p><small>Narasi dibuat Claude dari angka periode Final/Locked. Wajib dibaca &amp; diedit dulu: PDF memakai teks di kotak ini apa adanya.</small></p>' +
-    '<button type="button" class="tombol-2" id="lpBuatNarasi">Buat narasi</button>' +
-    '<p><label for="lpTeksNarasi">Narasi (boleh diedit)</label><br>' +
-    '<textarea id="lpTeksNarasi" rows="14" style="width:100%;max-width:900px"></textarea></p>' +
-    '<p><label><input type="checkbox" id="lpSudahCek"> Narasi sudah saya periksa &amp; edit</label></p>' +
-    '<button type="button" class="tombol" id="lpBuatPdf" disabled>Buat PDF</button></section>' +
-    '<h3>Indikator kesehatan laporan</h3><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
+    '<p id="lpUnduh" hidden></p><h3>Indikator kesehatan laporan</h3><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
     '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table>' +
     '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div></div>';
 
@@ -98,8 +90,6 @@ function initLaporan(el) {
     tampil = d;
     $('lpExport').hidden = !d.adaInput; // laporan tanpa transaksi belum layak diunduh
     $('lpUnduh').hidden = true;
-    $('lpNarasi').hidden = d.draft || !d.adaInput; // narasi hanya dari angka Final/Locked
-    $('lpTeksNarasi').value = ''; $('lpSudahCek').checked = false; $('lpBuatPdf').disabled = true;
     $('lpHasil').hidden = false;
   }
 
@@ -128,33 +118,6 @@ function initLaporan(el) {
     }).withFailureHandler(function (e) { nyala(true); tampilPesan(e.message, false); })
       .exportLaporan(SESI, tampil.idKlien, tampil.periode, tampil.format, jenis);
   }; });
-  // Narasi AI tidak langsung dipakai: narasi baru selalu tanpa centang; PDF baru bisa dibuat setelah manusia mencentang.
-  function aturPdf() { $('lpBuatPdf').disabled = !$('lpSudahCek').checked || !$('lpTeksNarasi').value.trim(); }
-  $('lpSudahCek').onchange = aturPdf;
-  $('lpTeksNarasi').oninput = aturPdf;
-  $('lpBuatNarasi').onclick = function () {
-    const b = this;
-    if ($('lpTeksNarasi').value.trim() && !confirm('Narasi di kotak akan diganti narasi baru. Lanjutkan?')) return;
-    b.disabled = true; tampilPesan('Claude sedang menulis narasi... (bisa sampai 1 menit)', true);
-    google.script.run.withSuccessHandler(function (h) {
-      b.disabled = false; $('lpTeksNarasi').value = h.narasi; $('lpSudahCek').checked = false; aturPdf();
-      tampilPesan('Narasi siap. Baca & edit dulu, lalu centang "sudah saya periksa" untuk membuat PDF.', true);
-      $('lpTeksNarasi').focus();
-    }).withFailureHandler(function (e) { b.disabled = false; tampilPesan(e.message, false); })
-      .buatNarasi(SESI, tampil.idKlien, tampil.periode, tampil.format);
-  };
-  $('lpBuatPdf').onclick = function () {
-    const b = this, unduh = $('lpUnduh');
-    b.disabled = true; unduh.hidden = true; tampilPesan('Membuat PDF ber-kop surat... (bisa 30-60 detik)', true);
-    google.script.run.withSuccessHandler(function (h) {
-      aturPdf(); tampilPesan('PDF tersimpan di folder klien: ' + h.nama, true);
-      unduh.innerHTML = '';
-      const a = document.createElement('a'); a.href = h.unduh; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Unduh ' + h.nama;
-      const c = document.createElement('a'); c.href = h.url; c.target = '_blank'; c.rel = 'noopener'; c.textContent = 'buka di Drive';
-      unduh.append(a, ' · ', c); unduh.hidden = false;
-    }).withFailureHandler(function (e) { aturPdf(); tampilPesan(e.message, false); })
-      .buatPdfNarasi(SESI, tampil.idKlien, tampil.periode, tampil.format, $('lpTeksNarasi').value, $('lpSudahCek').checked);
-  };
   google.script.run.withSuccessHandler(function (list) {
     const pilih = $('lpKlien');
     pilih.innerHTML = '<option value="">-- pilih klien --</option>';
