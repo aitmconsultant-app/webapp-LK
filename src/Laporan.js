@@ -30,9 +30,11 @@ function muatLaporan(sesi, idKlien, periode, format) {
       const kolom = TAB_ARUS.indexOf(t[0]) !== -1 ? k.arus : t[0] === 'NERACA' ? k.neraca : {};
       laporan.push(Object.assign({ tab: t[0], nama: t[1] }, bacaLaporan_(sh, kolom)));
     });
+    const draft = laporanDraft_(bacaConfig_(ss), p.periode);
+    if (draft) laporan.forEach(function (l) { l.judul = judulDraft_(l.judul); });
     const cek = ss.getSheetByName('CEK_KESEHATAN');
     const adaInput = Object.keys(LAYOUT).some(function (n) { const sh = ss.getSheetByName(n); return sh && bacaIsi_(sh).length > 0; });
-    return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [], adaInput: adaInput };
+    return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [], adaInput: adaInput, draft: draft };
   } finally {
     lock.releaseLock();
   }
@@ -42,9 +44,11 @@ function muatLaporan(sesi, idKlien, periode, format) {
  * Tahap 1.9 - Export laporan. Semua perubahan dilakukan pada salinan sementara (file asli tidak disentuh):
  * isi PROFIL!B16:B17, atur kolom, buang tab sistem (+ CALK untuk bulanan), export, simpan di folder klien, salinan ke Trash.
  * xlsx: semua tab dengan rumus hidup. pdf: hanya tab laporan (tab lain disembunyikan; kolom tersembunyi tidak tercetak).
+ * Periode belum Final/Locked: judul tiap laporan diawali [DRAFT], nama file berakhiran _DRAFT, dan PDF mencetak
+ * nama salinan ("[DRAFT] ...") di kepala setiap halaman, supaya tidak terkirim ke klien sebagai angka final.
  */
 var TAB_SISTEM = ['_LOG', '_CONFIG'];
-var PDF_OPSI = '&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false&sheetnames=false&pagenum=CENTER';
+var PDF_OPSI = '&size=A4&portrait=true&fitw=true&gridlines=false&sheetnames=false&pagenum=CENTER';
 
 function exportLaporan(sesi, idKlien, periode, format, jenisFile) {
   const email = wajibAkses(sesi, idKlien);
@@ -53,13 +57,19 @@ function exportLaporan(sesi, idKlien, periode, format, jenisFile) {
   const r = klienRow_(idKlien);
   const ss = bukaKlien_(idKlien);
   const folder = DriveApp.getFolderById(String(r[6]));
-  const nama = namaFileExport_(r[1], tahunBuku_(ss), p, jenisFile);
-  const temp = DriveApp.getFileById(ss.getId()).makeCopy('_TEMP_' + nama, folder);
+  const draft = laporanDraft_(bacaConfig_(ss), p.periode);
+  const nama = namaFileExport_(r[1], tahunBuku_(ss), p, jenisFile, draft);
+  const temp = DriveApp.getFileById(ss.getId()).makeCopy((draft ? TANDA_DRAFT : '_TEMP_') + nama, folder);
   try {
     const salinan = SpreadsheetApp.openById(temp.getId());
     salinan.getSheetByName('PROFIL').getRange('B16:B17').setValues([[p.periode], [p.format]]);
     aturTampilan_(salinan, p);
     SpreadsheetApp.flush();
+    // Baris 2 = nama laporan (baris 1-3 judul); ASET_TETAP tidak punya baris judul, cukup kepala halaman PDF.
+    if (draft) URUTAN_LAPORAN.forEach(function (t) {
+      const sh = t[0] !== 'ASET_TETAP' && salinan.getSheetByName(t[0]);
+      if (sh) { const c = sh.getRange('A2'); c.setValue(TANDA_DRAFT + c.getDisplayValue()); }
+    });
     const buang = TAB_SISTEM.concat(p.periode === 'Tahunan' ? [] : ['CALK'])
       .map(function (n) { return salinan.getSheetByName(n); }).filter(Boolean);
     bekukanRujukan_(salinan, buang.map(function (sh) { return sh.getName(); }));
@@ -69,12 +79,14 @@ function exportLaporan(sesi, idKlien, periode, format, jenisFile) {
       salinan.getSheets().forEach(function (sh) { if (lap.indexOf(sh.getName()) === -1) sh.hideSheet(); });
     }
     SpreadsheetApp.flush();
-    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=' + jenisFile + (jenisFile === 'pdf' ? PDF_OPSI : ''),
+    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=' + jenisFile + (jenisFile === 'pdf' ? PDF_OPSI + '&printtitle=' + draft : ''),
       { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) throw new Error('Export gagal (kode ' + res.getResponseCode() + '). Coba lagi sebentar lagi.');
-    // Export ulang periode/format yang sama menggantikan file lama (lama ke Trash, masih bisa dipulihkan).
-    const lama = folder.getFilesByName(nama);
-    while (lama.hasNext()) lama.next().setTrashed(true);
+    // Export ulang periode/format yang sama menggantikan file lama, versi DRAFT maupun final (ke Trash, masih bisa dipulihkan).
+    [true, false].forEach(function (x) {
+      const lama = folder.getFilesByName(namaFileExport_(r[1], tahunBuku_(ss), p, jenisFile, x));
+      while (lama.hasNext()) lama.next().setTrashed(true);
+    });
     const file = folder.createFile(res.getBlob().setName(nama));
     catatLog_(ss, email, 'export ' + jenisFile, '', '', '', nama, '');
     return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
@@ -153,11 +165,17 @@ function kolomTampil_(p) {
   };
 }
 
-/** {NamaKlien}_LapKeu_{Tahun}-{Bulan|Tahunan}_{BulanIni|DuaKolom}.{xlsx|pdf}; karakter selain huruf/angka jadi "-". */
-function namaFileExport_(namaKlien, tahun, p, ext) {
+/** {NamaKlien}_LapKeu_{Tahun}-{Bulan|Tahunan}_{BulanIni|DuaKolom}[_DRAFT].{xlsx|pdf}; karakter selain huruf/angka jadi "-". */
+function namaFileExport_(namaKlien, tahun, p, ext, draft) {
   const klien = String(namaKlien).trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'Klien';
   const bulan = p.periode === 'Tahunan' ? 'Tahunan' : ('0' + p.periode).slice(-2);
-  return klien + '_LapKeu_' + tahun + '-' + bulan + '_' + p.format.replace(' ', '') + '.' + (ext || 'xlsx');
+  return klien + '_LapKeu_' + tahun + '-' + bulan + '_' + p.format.replace(' ', '') + (draft ? '_DRAFT' : '') + '.' + (ext || 'xlsx');
+}
+
+/** Tanda DRAFT pada nama laporan (judul[1]; judul satu baris: judul[0]). */
+function judulDraft_(judul) {
+  const i = judul.length > 1 ? 1 : 0;
+  return judul.map(function (t, j) { return j === i ? TANDA_DRAFT + t : t; });
 }
 
 function adaIsi_(r) {
@@ -165,5 +183,5 @@ function adaIsi_(r) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_ };
+  module.exports = { validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_, judulDraft_: judulDraft_ };
 }

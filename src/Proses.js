@@ -20,6 +20,7 @@ var HEADER_PENYESUAIAN = ['Jenis', 'Uraian', 'Akun_Debet', 'Akun_Kredit', 'Bulan
 // ---------------------------------------------------------------- fungsi publik (dipanggil dari WebApp)
 
 function statusBulan(sesi, idKlien) {
+  const u = wajibAktif_(sesi);
   wajibAkses(sesi, idKlien);
   const ss = bukaKlien_(idKlien);
   const d = bacaDataProses_(ss);
@@ -27,12 +28,12 @@ function statusBulan(sesi, idKlien) {
   const bulan = [];
   for (let m = 1; m <= 12; m++) {
     bulan.push({
-      bulan: m, nama: NAMA_BULAN[m - 1],
+      bulan: m, nama: NAMA_BULAN[m - 1], periode: statusPeriode_(cfg, m),
       proses: statusSatu_(cfg, 'PROSES', m, function () { return hasilProses_(d, m); }),
       penyesuaian: statusSatu_(cfg, 'PENYESUAIAN', m, function () { return hasilPenyesuaian_(d, m); })
     });
   }
-  return { jenis: d.jenis, metode: d.metode, tahun: d.tahun, bulan: bulan };
+  return { jenis: d.jenis, metode: d.metode, tahun: d.tahun, bulan: bulan, superAdmin: u.role === 'Super Admin' };
 }
 
 function prosesBulan(sesi, idKlien, bulan) {
@@ -55,6 +56,7 @@ function jalankan_(sesi, idKlien, bulan, jenis) {
   try {
     const d = bacaDataProses_(ss);
     const cfg = bacaConfig_(ss);
+    wajibTerbuka_(cfg, [m]);
     if (jenis === 'PROSES' && m > 1 && !cfg[JENIS_AUTO.PROSES.kunci + (m - 1)]) {
       throw new Error('Proses bulan ' + NAMA_BULAN[m - 2] + ' dulu: saldo awal stok ' + NAMA_BULAN[m - 1] + ' diambil dari saldo akhir bulan sebelumnya.');
     }
@@ -195,11 +197,11 @@ function bacaConfig_(ss) {
   return o;
 }
 
-function simpanConfig_(ss, kunci, nilai) {
+function simpanConfig_(ss, kunci, nilai, keterangan) {
   const sh = ss.getSheetByName('_CONFIG');
   const ada = bacaConfig_(ss)[kunci];
   if (ada) sh.getRange(ada.baris, 2).setValue(nilai);
-  else sh.appendRow([kunci, nilai, 'Sidik hasil & waktu posting otomatis (jangan diubah manual)']);
+  else sh.appendRow([kunci, nilai, keterangan || 'Sidik hasil & waktu posting otomatis (jangan diubah manual)']);
 }
 
 /** Tab jadwal amortisasi & akrual; dibuat otomatis untuk klien lama yang belum punya. */

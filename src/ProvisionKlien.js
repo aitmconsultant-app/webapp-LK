@@ -202,6 +202,7 @@ function perbaruiProfilSemua() {
  */
 var TAB_DILINDUNGI = ['KK_NRC', 'HPP', 'HPP_PRODUKSI', 'BEBAN', 'LABA_RUGI', 'EKUITAS', 'NERACA', 'MUTASI_KAS', 'REKON_FISKAL', 'CALK', 'CEK_KESEHATAN',
   '_LOG', '_CONFIG'];
+var DESK_LOG = 'WebApp LK: _LOG hanya boleh ditambah oleh sistem, jangan diubah.';
 
 /** Jalankan dari editor (sekali, dan setelah template diganti): pasang perlindungan di semua template & file klien. */
 function pasangProteksiSemua() {
@@ -231,6 +232,11 @@ function pasangProteksi_(ss, pemilik) {
     if (p.canDomainEdit()) p.setDomainEdit(false);
     n++;
   });
+  // _LOG hanya ditambah lewat script: proteksi di atas tidak berlaku bagi pemilik, jadi pemilik pun diberi peringatan bila mengedit.
+  const log = ss.getSheetByName('_LOG');
+  if (log && !ss.getProtections(SpreadsheetApp.ProtectionType.RANGE).some(function (p) { return p.getDescription() === DESK_LOG; })) {
+    log.getRange('A:H').protect().setDescription(DESK_LOG).setWarningOnly(true);
+  }
   return n;
 }
 

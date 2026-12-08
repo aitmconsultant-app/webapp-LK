@@ -78,7 +78,8 @@ function initLaporan(el) {
       td.appendChild(s); tr.appendChild(td); cek.appendChild(tr);
     });
     const merah = d.cek.filter(function (c) { return !c.ok; }).length;
-    tampilPesan(merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai.' : 'Semua pemeriksaan HIJAU.', !merah);
+    tampilPesan((d.draft ? 'DRAFT: periode belum Final, laporan & file export bertanda DRAFT (jangan dikirim ke klien sebagai angka final). ' : '') +
+      (merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai.' : 'Semua pemeriksaan HIJAU.'), !merah && !d.draft);
     const tab = $('lpTab'); tab.innerHTML = '';
     const btns = d.laporan.map(function (l, i) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = l.nama;

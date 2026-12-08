@@ -89,11 +89,15 @@ function simpanTransaksi(sesi, idKlien, data) {
       barangAktif: aktifB,
       buktiAktif: buktiAktif_(isi, sheet, edit)
     });
+    const tz = ss.getSpreadsheetTimeZone();
+    const ymd = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v); };
+    const tahun = tahunBuku_(ss);
+    wajibTerbuka_(bacaConfig_(ss), [norm.tanggal].concat(lama.map(function (x) { return x.nilai[1]; }))
+      .map(function (v) { return bulanDari_(ymd(v), tahun); }));
     // Sumber OCR/BULK hanya bila ada file nota; edit tanpa nota baru mempertahankan sumber & link versi lama.
     if (siap.baru.length || siap.alias.length) tulisBarang_(shB, isiB, siap);
     norm.sumber = link ? (SUMBER_NOTA.indexOf(data.sumber) !== -1 ? data.sumber : 'WEBAPP') : lama.length ? String(lama[0].nilai[L.sumber] || 'WEBAPP') : 'WEBAPP';
     norm.linkBukti = link || (lama.length ? String(lama[0].nilai[L.link] || '') : '');
-    const tz = ss.getSpreadsheetTimeZone();
     const tgl = function (s) { return s ? Utilities.parseDate(s, tz, 'yyyy-MM-dd') : ''; }; // tanggal murni di zona sheet (tanpa jam)
     const rows = bangunBaris_(norm, 'TX-' + new Date().getTime(), tgl);
 
@@ -128,6 +132,10 @@ function batalTransaksi(sesi, idKlien, sheet, noBukti, alasan) {
   try {
     const lama = barisAktif_(bacaIsi_(sh), sheet, String(noBukti || '').trim());
     if (!lama.length) throw new Error('Bukti "' + noBukti + '" tidak ditemukan atau sudah dibatalkan.');
+    const tz = ss.getSpreadsheetTimeZone(), tahun = tahunBuku_(ss);
+    wajibTerbuka_(bacaConfig_(ss), lama.map(function (x) {
+      return bulanDari_(x.nilai[1] instanceof Date ? Utilities.formatDate(x.nilai[1], tz, 'yyyy-MM-dd') : String(x.nilai[1]), tahun);
+    }));
     lama.forEach(function (x) { sh.getRange(x.baris, LAYOUT[sheet].status + 1).setValue('Batal'); });
     catatLog_(ss, email, 'batal', sheet, lama.map(function (x) { return x.baris; }).join(','),
       JSON.stringify(lama.map(function (x) { return x.nilai; })), 'Batal', alasan);

@@ -19,4 +19,8 @@ assert.strictEqual(L.namaFileExport_('PT Dummy Dagang', 2026, { periode: 3, form
 assert.strictEqual(L.namaFileExport_(' CV. Maju/Jaya ', 2026, { periode: 12, format: 'Bulan Ini' }), 'CV-Maju-Jaya_LapKeu_2026-12_BulanIni.xlsx');
 assert.strictEqual(L.namaFileExport_('PT A', 2026, { periode: 'Tahunan', format: 'Dua Kolom' }), 'PT-A_LapKeu_2026-Tahunan_DuaKolom.xlsx');
 assert.strictEqual(L.namaFileExport_('PT A', 2026, { periode: 3, format: 'Bulan Ini' }, 'pdf'), 'PT-A_LapKeu_2026-03_BulanIni.pdf');
+assert.strictEqual(L.namaFileExport_('PT A', 2026, { periode: 3, format: 'Bulan Ini' }, 'pdf', true), 'PT-A_LapKeu_2026-03_BulanIni_DRAFT.pdf');
+global.TANDA_DRAFT = '[DRAFT] ';
+assert.deepStrictEqual(L.judulDraft_(['PT A', 'LAPORAN LABA RUGI', 'Bulan Maret 2026']), ['PT A', '[DRAFT] LAPORAN LABA RUGI', 'Bulan Maret 2026']);
+assert.deepStrictEqual(L.judulDraft_(['Daftar Aset Tetap']), ['[DRAFT] Daftar Aset Tetap']);
 console.log('laporan.test.js OK');
