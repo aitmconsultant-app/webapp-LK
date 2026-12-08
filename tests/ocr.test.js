@@ -128,4 +128,54 @@ assert.strictEqual(T.bangunBaris_(T.validasiTransaksi_(dj, ctxSimpan), 'TX-3', s
   assert.strictEqual(O.cocokBarang_('Minyak Goreng Kemasan 2L', brg), 'BRG-002');
   assert.strictEqual(O.cocokBarang_('Tepung Terigu', brg), '');
 }
+// --- urutan penyedia OCR dari Script Properties
+{
+  const P = O.penyediaOcr_;
+  // hanya Gemini, model dari CONFIG lama dipakai bila property kosong
+  let r = P({ GEMINI_API_KEY: 'g' }, 'gemini-lama');
+  assert.deepStrictEqual(r.daftar.map(p => p.model), ['gemini-lama']);
+  assert.deepStrictEqual(r.daftar[0].jeda, [3000, 8000]); // satu penyedia: sabar menunggu
+  assert.strictEqual(P({ GEMINI_API_KEY: 'g' }, '').daftar[0].model, 'gemini-3.8-flash');
+  // beberapa model Gemini + cadangan; vendor tanpa token dilewati diam-diam (kosong), bukan error
+  r = P({ GEMINI_API_KEY: 'g', GEMINI_MODEL: 'a, b', OCR_CADANGAN: 'Claude, mistral, gemini, sumopod',
+    CLAUDE_API_KEY: 'c', SUMOPOD_API_KEY: 's' }, 'diabaikan');
+  assert.deepStrictEqual(r.daftar.map(p => p.nama + ':' + p.model), ['gemini:a', 'gemini:b', 'claude:claude-haiku-5-5']);
+  assert.deepStrictEqual(r.daftar[2].jeda, [2000]); // ada cadangan: cepat pindah
+  assert.match(r.kosong.join(), /mistral: MISTRAL_API_KEY belum diisi/);
+  assert.match(r.lewati.join(), /sumopod: vendor tidak dikenal, isi SUMOPOD_URL/);
+  // vendor baru berformat OpenAI cukup dengan URL + model
+  r = P({ OCR_CADANGAN: 'sumopod', SUMOPOD_API_KEY: 's', SUMOPOD_URL: 'https://x/v1/chat/completions', SUMOPOD_MODEL: 'm' }, '');
+  assert.deepStrictEqual(r.daftar.map(p => p.jenis + ':' + p.model), ['openai:m']);
+  assert.match(r.kosong.join(), /GEMINI_API_KEY belum diisi/);
+  assert.match(P({ OCR_CADANGAN: 'mistral', MISTRAL_API_KEY: 'k' }, '').lewati.join(), /isi MISTRAL_MODEL/);
+  assert.strictEqual(P({}, '').daftar.length, 0);
+
+  // jalankan: gagal -> penyedia berikutnya; PDF dilewati untuk vendor berformat OpenAI
+  const daftar = [{ nama: 'gemini', jenis: 'gemini', model: 'a' }, { nama: 'mistral', jenis: 'openai', model: 'm' }, { nama: 'claude', jenis: 'claude', model: 'h' }];
+  const dipanggil = [];
+  const panggil = (p) => { dipanggil.push(p.nama); if (p.nama === 'gemini') throw new Error('Layanan Gemini sedang gangguan (kode 503).'); return { ok: p.nama }; };
+  let ai = O.jalankanOcr_(daftar, 'application/pdf', 'x', panggil);
+  assert.deepStrictEqual(ai.mentah, { ok: 'claude' });
+  assert.deepStrictEqual(dipanggil, ['gemini', 'claude']);
+  assert.match(O.ringkasOcr_(ai, ['x: isi X_URL']), /^dibaca oleh claude \(h\) \| gagal gemini \(a\): .*503.* \| gagal mistral \(m\): tidak bisa membaca PDF \| dilewati x/);
+  ai = O.jalankanOcr_(daftar, 'image/png', 'x', panggil);
+  assert.strictEqual(ai.dari.nama, 'mistral');
+  // semua gagal: pesan utama Gemini + daftar cadangan
+  ai = O.jalankanOcr_(daftar, 'image/png', 'x', () => { throw new Error('sibuk.'); });
+  assert.strictEqual(ai.dari, null);
+  assert.strictEqual(O.pesanOcrGagal_(ai.gagal), 'sibuk. Cadangan juga gagal: mistral (m), claude (h).');
+  assert.match(O.pesanOcrGagal_([]), /input manual/);
+
+  // pesan error vendor & pembacaan jawaban
+  const pm = { nama: 'mistral', model: 'm' };
+  assert.match(O.pesanGagalVendor_(pm, 401, ''), /MISTRAL_API_KEY ditolak/);
+  assert.match(O.pesanGagalVendor_(pm, 404, ''), /"m" tidak tersedia di mistral/);
+  assert.match(O.pesanGagalVendor_(pm, 400, '{"error":{"message":"bad"}}'), /kode 400\): bad/);
+  assert.deepStrictEqual(O.ambilJson_('Berikut hasilnya:\n```json\n{"a":1}\n```'), { a: 1 });
+  assert.throws(() => O.ambilJson_('tidak ada'), /tidak berbentuk data/);
+  assert.deepStrictEqual(O.bacaJawabanClaude_(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"a":2}' }] })), { a: 2 });
+  assert.throws(() => O.bacaJawabanClaude_(JSON.stringify({ stop_reason: 'refusal', content: [] })), /menolak/);
+  assert.deepStrictEqual(O.bacaJawabanOpenAi_(JSON.stringify({ choices: [{ message: { content: '{"a":3}' } }] })), { a: 3 });
+  assert.deepStrictEqual(O.bacaJawabanOpenAi_(JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: '{"a":4}' }] } }] })), { a: 4 });
+}
 console.log('OK: semua uji OCR lulus');

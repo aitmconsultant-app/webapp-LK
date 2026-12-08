@@ -76,6 +76,7 @@ function buatKlienBaru(sesi, form) {
     // 6) Catat di KLIEN dan _LOG.
     klienSheet.appendRow([idKlien, teksAman_(data.nama), "'" + data.npwp, data.jenis, data.tahun,
       salinan.getId(), folderTahun.getId(), 'Aktif', email, new Date()]);
+    hapusCacheKlien_();
     masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'buatKlienBaru', data.nama, '', idKlien,
       'Klien baru dari template ' + namaTemplate + ' (' + jumlahCoa + ' akun dari MASTER_COA)']);
     SpreadsheetApp.flush();
@@ -134,6 +135,7 @@ function simpanProfilKlien(sesi, idKlien, form) {
     const ss = bukaKlien_(idKlien);
     tulisProfil_(ss, String(idKlien), data);
     klienSheet.getRange(i + 1, 2, 1, 2).setValues([[teksAman_(data.nama), "'" + data.npwp]]);
+    hapusCacheKlien_();
     if (String(r[1]) !== data.nama) DriveApp.getFileById(String(r[5])).setName(data.nama + ' - ' + data.jenis + ' - ' + data.tahun);
     masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'simpanProfilKlien', data.nama, '', String(idKlien), 'Profil klien diperbarui dari WebApp']);
     SpreadsheetApp.flush();
@@ -174,6 +176,7 @@ function hapusKlien(sesi, idKlien, konfirmasiNama) {
       }
     } catch (e) { catatan.push('folder tidak ditemukan'); }
     klienSheet.deleteRow(i + 1);
+    hapusCacheKlien_();
     masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'hapusKlien', nama, '', String(idKlien),
       'Klien dihapus; spreadsheet ' + r[5] + ' & folder ' + r[6] + ' ke Trash' + (catatan.length ? ' (' + catatan.join(', ') + ')' : '')]);
     SpreadsheetApp.flush();

@@ -3,10 +3,21 @@
  * Alur: cek file -> cek kuota harian -> simpan file asli ke folder Nota klien -> Gemini (JSON terstruktur)
  * -> validasi -> draft form + saran akun. TIDAK ADA yang ditulis ke sheet transaksi: penyimpanan tetap lewat
  * simpanTransaksi() setelah admin klik "Simpan".
- * Butuh: Script Property GEMINI_API_KEY, dan baris MAKS_OCR_PER_HARI di sheet CONFIG MASTER_ADMIN.
- * Opsional: baris GEMINI_MODEL di CONFIG untuk mengganti model.
+ * Butuh: baris MAKS_OCR_PER_HARI di sheet CONFIG MASTER_ADMIN, dan minimal satu kunci API di Script Properties.
+ * Urutan percobaan (semua diatur di Script Properties, tanpa ubah kode):
+ *   1. GEMINI_API_KEY + GEMINI_MODEL (boleh beberapa model dipisah koma; kosong = baris GEMINI_MODEL di CONFIG, lalu default)
+ *   2. OCR_CADANGAN = nama vendor dipisah koma, mis. "claude,mistral". Tiap vendor: <NAMA>_API_KEY, <NAMA>_MODEL,
+ *      <NAMA>_URL (hanya untuk vendor di luar OCR_VENDOR). Token kosong = vendor dilewati, bukan error.
+ * Bila satu penyedia gagal (sibuk, kuota, token salah), langsung dicoba penyedia berikutnya.
  */
 var GEMINI_MODEL_DEFAULT = 'gemini-3.8-flash'; // Flash stabil terbaru per Desember 2026
+var OCR_VENDOR = { // jenis: format API. Vendor lain berformat OpenAI cukup diberi <NAMA>_URL.
+  claude: { jenis: 'claude', url: 'https://api.anthropic.com/v1/messages', model: 'claude-haiku-5-5' },
+  openai: { jenis: 'openai', url: 'https://api.openai.com/v1/chat/completions' },
+  mistral: { jenis: 'openai', url: 'https://api.mistral.ai/v1/chat/completions' },
+  openrouter: { jenis: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions' },
+  groq: { jenis: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions' }
+};
 var OCR_MIME = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
 var OCR_MAKS_BYTE = 5 * 1024 * 1024;
 var OCR_ZONA = 'Asia/Jakarta';
@@ -43,6 +54,8 @@ var OCR_PROMPT = [
   '- diskon: total potongan harga di dokumen (null jika tidak ada).',
   '- cara_bayar: "tunai" jika ada tanda tunai/cash, "transfer" jika transfer/bank/giro/QRIS, selain itu "tidak_diketahui".'
 ].join('\n');
+// Vendor selain Gemini tidak semua mendukung skema JSON terstruktur, jadi skemanya ditulis di prompt.
+var OCR_PROMPT_JSON = OCR_PROMPT + '\nJawab HANYA dengan satu objek JSON, tanpa teks lain, sesuai skema ini:\n' + JSON.stringify(OCR_SKEMA);
 
 // ---------------------------------------------------------------- fungsi publik
 
@@ -57,11 +70,10 @@ function ocrNota(sesi, idKlien, file) {
   cekFileNota_(String(file.mime || ''), bytes);
   const mime = String(file.mime);
 
-  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!key) throw new Error('Kunci Gemini belum diisi. Tambahkan GEMINI_API_KEY di Project Settings > Script Properties.');
+  const pilihan = pilihanOcr_();
+  if (!pilihan.daftar.length) throw new Error('Kunci API OCR belum diisi. Tambahkan GEMINI_API_KEY di Project Settings > Script Properties.');
   const maks = Number(configMaster_('MAKS_OCR_PER_HARI'));
   if (!(maks > 0)) throw new Error('Isi baris MAKS_OCR_PER_HARI (angka, misal 50) di sheet CONFIG MASTER_ADMIN terlebih dahulu.');
-  const model = String(configMaster_('GEMINI_MODEL') || GEMINI_MODEL_DEFAULT).trim();
   const hariIni = Utilities.formatDate(new Date(), OCR_ZONA, 'yyyy-MM-dd');
   if (pakaiOcr_(hariIni, 0) >= maks) {
     throw new Error('Batas OCR hari ini sudah tercapai (' + maks + ' nota). Silakan input manual, atau coba lagi besok.');
@@ -89,30 +101,36 @@ function ocrNota(sesi, idKlien, file) {
   const infoFile = { id: berkas.getId(), nama: berkas.getName(), url: berkas.getUrl() };
   catatLog_(ss, email, 'upload_nota', 'Nota', '', '', berkas.getName() + ' ' + berkas.getUrl(), '');
 
-  let mentah;
-  try {
-    mentah = panggilGemini_(key, model, mime, Utilities.base64Encode(bytes));
-  } catch (e) {
-    return { file: infoFile, error: e.message, sisaKuota: maks - pakaiOcr_(hariIni, 0) };
-  }
+  const ai = jalankanOcr_(pilihan.daftar, mime, Utilities.base64Encode(bytes), panggilPenyedia_);
+  catatLog_(ss, email, 'ocr_nota', 'Nota', '', '', berkas.getName() + ': ' + ringkasOcr_(ai, pilihan.lewati), '');
+  if (!ai.dari) return { file: infoFile, error: pesanOcrGagal_(ai.gagal), sisaKuota: maks - pakaiOcr_(hariIni, 0) };
   const sisa = maks - pakaiOcr_(hariIni, 1);
-  const hasil = normOcr_(mentah);
+  const hasil = normOcr_(ai.mentah);
   const ragu = validasiOcr_(hasil, ctx);
   return { file: infoFile, hasil: hasil, ragu: ragu, draft: susunDraft_(hasil, ctx), sisaKuota: sisa };
 }
 
-/** Jalankan sekali dari editor untuk memastikan kunci & model Gemini bisa dipakai (tanpa mengirim dokumen). */
+/**
+ * Jalankan dari editor setiap habis mengganti token/model: mengecek semua penyedia OCR (tanpa mengirim dokumen).
+ * Hasil per penyedia: OK / GAGAL / DILEWATI / KOSONG (token belum diisi, tidak dipakai).
+ */
 function cekGemini() {
   wajibPemilik();
-  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  const model = String(configMaster_('GEMINI_MODEL') || GEMINI_MODEL_DEFAULT).trim();
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model),
-    { headers: { 'x-goog-api-key': key || '' }, muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) throw new Error(pesanGagalGemini_(res.getResponseCode(), res.getContentText(), model));
-  Logger.log('Gemini OK: ' + model);
+  const pilihan = pilihanOcr_();
+  const baris = pilihan.kosong.map(function (x) { return 'KOSONG   ' + x; })
+    .concat(pilihan.lewati.map(function (x) { return 'DILEWATI ' + x; }));
+  pilihan.daftar.forEach(function (p) {
+    try { cekPenyedia_(p); baris.push('OK       ' + labelPenyedia_(p)); } catch (e) { baris.push('GAGAL    ' + labelPenyedia_(p) + ': ' + e.message); }
+  });
+  Logger.log('Penyedia OCR (urutan dicoba dari atas):\n' + baris.join('\n'));
 }
 
 // ---------------------------------------------------------------- akses layanan
+
+function pilihanOcr_() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  return penyediaOcr_(props, String(props.GEMINI_MODEL || '').trim() ? '' : configMaster_('GEMINI_MODEL'));
+}
 
 function configMaster_(kunci) {
   const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
@@ -153,22 +171,66 @@ function linkNota_(idKlien, fileId) {
   throw new Error('File nota bukan milik folder Nota klien ini.');
 }
 
-function panggilGemini_(key, model, mime, base64) {
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
-  const opsi = {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-goog-api-key': key },
+function panggilPenyedia_(p, mime, base64) {
+  if (p.jenis === 'gemini') return panggilGemini_(p, mime, base64);
+  if (p.jenis === 'claude') return panggilClaude_(p, mime, base64);
+  return panggilOpenAi_(p, mime, base64);
+}
+
+/** 5xx (mis. 503 model sibuk) biasanya sementara: coba ulang sesuai p.jeda sebelum pindah ke penyedia berikutnya. */
+function kirimAi_(url, opsi, jeda) {
+  opsi = Object.assign({ method: 'post', contentType: 'application/json', muteHttpExceptions: true }, opsi);
+  let res = UrlFetchApp.fetch(url, opsi);
+  (jeda || []).forEach(function (j) { if (res.getResponseCode() >= 500) { Utilities.sleep(j); res = UrlFetchApp.fetch(url, opsi); } });
+  return res;
+}
+
+function panggilGemini_(p, mime, base64) {
+  const res = kirimAi_('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(p.model) + ':generateContent', {
+    headers: { 'x-goog-api-key': p.key },
     payload: JSON.stringify({
       contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data: base64 } }, { text: OCR_PROMPT }] }],
       generationConfig: { responseMimeType: 'application/json', responseJsonSchema: OCR_SKEMA }
     })
-  };
-  let res = UrlFetchApp.fetch(url, opsi);
-  [3000, 8000].forEach(function (jeda) { // 5xx (mis. 503 model sibuk) biasanya sementara: coba ulang 2x dengan jeda bertambah
-    if (res.getResponseCode() >= 500) { Utilities.sleep(jeda); res = UrlFetchApp.fetch(url, opsi); }
-  });
-  if (res.getResponseCode() !== 200) throw new Error(pesanGagalGemini_(res.getResponseCode(), res.getContentText(), model));
+  }, p.jeda);
+  if (res.getResponseCode() !== 200) throw new Error(pesanGagalGemini_(res.getResponseCode(), res.getContentText(), p.model));
   return bacaJawabanGemini_(res.getContentText());
+}
+
+function panggilClaude_(p, mime, base64) {
+  const sumber = { type: 'base64', media_type: mime, data: base64 };
+  const res = kirimAi_(p.url, {
+    headers: { 'x-api-key': p.key, 'anthropic-version': '2026-10-21' },
+    payload: JSON.stringify({ model: p.model, max_tokens: 8000, messages: [{ role: 'user', content: [
+      { type: mime === 'application/pdf' ? 'document' : 'image', source: sumber }, { type: 'text', text: OCR_PROMPT_JSON }] }] })
+  }, p.jeda);
+  if (res.getResponseCode() !== 200) throw new Error(pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
+  return bacaJawabanClaude_(res.getContentText());
+}
+
+/** Vendor berformat OpenAI (OpenAI, Mistral, OpenRouter, Groq, dst.): hanya foto, PDF dilewati di jalankanOcr_. */
+function panggilOpenAi_(p, mime, base64) {
+  const res = kirimAi_(p.url, {
+    headers: { Authorization: 'Bearer ' + p.key },
+    payload: JSON.stringify({ model: p.model, messages: [{ role: 'user', content: [
+      { type: 'text', text: OCR_PROMPT_JSON }, { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + base64 } }] }] })
+  }, p.jeda);
+  if (res.getResponseCode() !== 200) throw new Error(pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
+  return bacaJawabanOpenAi_(res.getContentText());
+}
+
+/** Cek token & model tanpa mengirim dokumen (endpoint daftar model, gratis). */
+function cekPenyedia_(p) {
+  const opsi = { muteHttpExceptions: true };
+  let url;
+  if (p.jenis === 'gemini') { url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(p.model); opsi.headers = { 'x-goog-api-key': p.key }; }
+  else if (p.jenis === 'claude') { url = p.url.replace(/\/messages\/?$/, '/models/') + encodeURIComponent(p.model); opsi.headers = { 'x-api-key': p.key, 'anthropic-version': '2026-10-21' }; }
+  else { url = p.url.replace(/\/chat\/completions\/?$/, '/models'); opsi.headers = { Authorization: 'Bearer ' + p.key }; } // shortcut: hanya token yang dicek, nama model baru ketahuan saat OCR
+  const res = UrlFetchApp.fetch(url, opsi);
+  if (res.getResponseCode() !== 200) {
+    throw new Error(p.jenis === 'gemini' ? pesanGagalGemini_(res.getResponseCode(), res.getContentText(), p.model)
+      : pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
+  }
 }
 
 // ---------------------------------------------------------------- logika murni
@@ -195,12 +257,81 @@ function namaFileNota_(hariIni, namaAda, ext) {
   return hariIni + '_' + ('00' + (maks + 1)).slice(-3) + '.' + ext;
 }
 
+/**
+ * Daftar penyedia OCR berurutan dari Script Properties (props = objek biasa).
+ * Kembalian: { daftar:[{nama,jenis,key,model,url,jeda}], lewati:[teks], kosong:[teks] }.
+ * kosong = token belum diisi (sengaja tidak dipakai); lewati = token ada tapi pengaturan kurang lengkap.
+ */
+function penyediaOcr_(props, modelConfig) {
+  const v = function (k) { return String(props[k] || '').trim(); };
+  const koma = function (s) { return s.split(',').map(function (x) { return x.trim(); }).filter(String); };
+  const daftar = [], lewati = [], kosong = [];
+  const kunciGemini = v('GEMINI_API_KEY');
+  if (kunciGemini) {
+    koma(v('GEMINI_MODEL') || String(modelConfig || '').trim() || GEMINI_MODEL_DEFAULT).forEach(function (m) {
+      daftar.push({ nama: 'gemini', jenis: 'gemini', key: kunciGemini, model: m });
+    });
+  } else kosong.push('gemini: GEMINI_API_KEY belum diisi');
+  koma(v('OCR_CADANGAN').toLowerCase()).forEach(function (nama) {
+    if (nama === 'gemini') return; // sudah di urutan pertama
+    const N = nama.toUpperCase().replace(/[^A-Z0-9]/g, '_'), vendor = OCR_VENDOR[nama] || {};
+    const key = v(N + '_API_KEY'), url = v(N + '_URL') || vendor.url, model = v(N + '_MODEL') || vendor.model;
+    if (!key) { kosong.push(nama + ': ' + N + '_API_KEY belum diisi'); return; }
+    if (!url) { lewati.push(nama + ': vendor tidak dikenal, isi ' + N + '_URL (alamat chat/completions vendor)'); return; }
+    if (!model) { lewati.push(nama + ': isi ' + N + '_MODEL'); return; }
+    daftar.push({ nama: nama, jenis: vendor.jenis || 'openai', key: key, model: model, url: url });
+  });
+  // Satu penyedia saja: tunggu lebih lama sebelum menyerah. Ada cadangan: cepat pindah.
+  const jeda = daftar.length > 1 ? [2000] : [3000, 8000];
+  daftar.forEach(function (p) { p.jeda = jeda; });
+  return { daftar: daftar, lewati: lewati, kosong: kosong };
+}
+
+/** Coba penyedia satu per satu. panggil(p, mime, base64) -> objek JSON atau throw. */
+function jalankanOcr_(daftar, mime, base64, panggil) {
+  const gagal = [];
+  for (let i = 0; i < daftar.length; i++) {
+    const p = daftar[i];
+    if (mime === 'application/pdf' && p.jenis === 'openai') { gagal.push({ p: p, pesan: 'tidak bisa membaca PDF' }); continue; }
+    try { return { mentah: panggil(p, mime, base64), dari: p, gagal: gagal }; } catch (e) { gagal.push({ p: p, pesan: e.message }); }
+  }
+  return { mentah: null, dari: null, gagal: gagal };
+}
+
+function labelPenyedia_(p) { return p.nama + ' (' + p.model + ')'; }
+
+/** Pesan untuk admin bila semua penyedia gagal: pesan penyedia utama + daftar cadangan yang juga gagal. */
+function pesanOcrGagal_(gagal) {
+  if (!gagal.length) return 'Tidak ada penyedia OCR yang bisa dipakai untuk file ini. Silakan input manual.';
+  const lain = gagal.slice(1).map(function (g) { return labelPenyedia_(g.p); });
+  return gagal[0].pesan + (lain.length ? ' Cadangan juga gagal: ' + lain.join(', ') + '.' : '');
+}
+
+/** Satu baris untuk _LOG: siapa yang membaca, siapa yang gagal, pengaturan yang dilewati. */
+function ringkasOcr_(ai, lewati) {
+  const bagian = [ai.dari ? 'dibaca oleh ' + labelPenyedia_(ai.dari) : 'semua penyedia gagal'];
+  ai.gagal.forEach(function (g) { bagian.push('gagal ' + labelPenyedia_(g.p) + ': ' + g.pesan); });
+  (lewati || []).forEach(function (x) { bagian.push('dilewati ' + x); });
+  return bagian.join(' | ');
+}
+
+function pesanGagalVendor_(p, kode, isi) {
+  let msg = '';
+  try { const e = JSON.parse(isi).error; msg = typeof e === 'string' ? e : (e && e.message) || ''; } catch (x) {}
+  const N = p.nama.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+  if (kode === 401 || kode === 403) return 'Token ' + N + '_API_KEY ditolak (tidak valid, kedaluwarsa, atau saldo habis).';
+  if (kode === 404) return 'Model "' + p.model + '" tidak tersedia di ' + p.nama + '. Periksa ' + N + '_MODEL.';
+  if (kode === 429) return 'Batas pemakaian ' + p.nama + ' tercapai.';
+  if (kode >= 500) return p.nama + ' sedang gangguan (kode ' + kode + ').';
+  return p.nama + ' menolak permintaan (kode ' + kode + ')' + (msg ? ': ' + msg.slice(0, 200) : '') + '.';
+}
+
 function pesanGagalGemini_(kode, isi, model) {
   let msg = '';
   try { msg = JSON.parse(isi).error.message || ''; } catch (e) {}
   if (kode === 429) return 'Batas pemakaian Gemini sedang tercapai (terlalu banyak permintaan atau kuota habis). Tunggu beberapa menit lalu coba lagi. Kuota harian Gemini direset sekitar pukul 15.00 WIB. Sementara itu, transaksi bisa diinput manual.';
   if (kode === 401 || kode === 403) return 'Kunci Gemini (GEMINI_API_KEY) ditolak: tidak valid, kedaluwarsa, atau diblokir. Periksa kunci di Script Properties.';
-  if (kode === 404) return 'Model Gemini "' + model + '" tidak tersedia. Isi baris GEMINI_MODEL di CONFIG MASTER_ADMIN dengan model Flash yang tersedia.';
+  if (kode === 404) return 'Model Gemini "' + model + '" tidak tersedia. Ganti GEMINI_MODEL di Script Properties dengan model Flash yang tersedia.';
   if (kode >= 500) return 'Layanan Gemini sedang gangguan (kode ' + kode + (msg ? ': ' + msg.slice(0, 150) : '') + '). Coba lagi beberapa saat lagi, atau input manual.';
   return 'Gemini menolak permintaan (kode ' + kode + ')' + (msg ? ': ' + msg.slice(0, 200) : '') + '.';
 }
@@ -216,6 +347,26 @@ function bacaJawabanGemini_(teksRespons) {
   const teks = (kand.content.parts || []).filter(function (p) { return p.text && !p.thought; })
     .map(function (p) { return p.text; }).join('');
   try { return JSON.parse(teks); } catch (e) { throw new Error('Hasil OCR tidak berbentuk data yang valid. Coba lagi, atau input manual.'); }
+}
+
+/** Ambil objek JSON dari teks jawaban AI (boleh dibungkus ```json ... ``` atau diberi kalimat pengantar). */
+function ambilJson_(teks) {
+  const t = String(teks || ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { throw new Error('Hasil OCR tidak berbentuk data yang valid. Coba lagi, atau input manual.'); }
+}
+
+function bacaJawabanClaude_(teksRespons) {
+  let j;
+  try { j = JSON.parse(teksRespons); } catch (e) { throw new Error('Jawaban Claude tidak bisa dibaca.'); }
+  if (j.stop_reason === 'refusal') throw new Error('Claude menolak membaca dokumen ini.');
+  return ambilJson_((j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(''));
+}
+
+function bacaJawabanOpenAi_(teksRespons) {
+  let j;
+  try { j = JSON.parse(teksRespons); } catch (e) { throw new Error('Jawaban vendor tidak bisa dibaca.'); }
+  const isi = ((j.choices || [])[0] || {}).message ? j.choices[0].message.content : '';
+  return ambilJson_(Array.isArray(isi) ? isi.map(function (x) { return x.text || ''; }).join('') : isi);
 }
 
 /** Rapikan hasil Gemini: angka -> number/null, teks -> string, struktur lengkap. */
@@ -435,6 +586,8 @@ function susunDraft_(h, ctx) {
 
 if (typeof module !== 'undefined') {
   module.exports = { cekFileNota_: cekFileNota_, namaFileNota_: namaFileNota_, pesanGagalGemini_: pesanGagalGemini_,
+    penyediaOcr_: penyediaOcr_, jalankanOcr_: jalankanOcr_, pesanOcrGagal_: pesanOcrGagal_, ringkasOcr_: ringkasOcr_,
+    pesanGagalVendor_: pesanGagalVendor_, ambilJson_: ambilJson_, bacaJawabanClaude_: bacaJawabanClaude_, bacaJawabanOpenAi_: bacaJawabanOpenAi_,
     bacaJawabanGemini_: bacaJawabanGemini_, normOcr_: normOcr_, validasiOcr_: validasiOcr_, arahTransaksi_: arahTransaksi_,
     cocokBarang_: cocokBarang_, saranAkunUtama_: saranAkunUtama_, bagiPpn_: bagiPpn_, susunDraft_: susunDraft_, OCR_SKEMA: OCR_SKEMA };
 }

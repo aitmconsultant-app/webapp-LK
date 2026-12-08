@@ -166,10 +166,21 @@ function cekDobel(sesi, idKlien, drafts) {
 
 // ---------------------------------------------------------------- akses spreadsheet
 
+/** Baris KLIEN disimpan sementara di cache (CACHE_DETIK) supaya tiap klik tidak membuka MASTER_ADMIN. */
 function klienRows_() {
+  const cache = CacheService.getScriptCache();
+  const isi = cache.get('klienRows');
+  if (isi) return JSON.parse(isi);
   const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
   if (!id) throw new Error('Sistem belum disiapkan. Jalankan setupAwal() terlebih dahulu.');
-  return SpreadsheetApp.openById(id).getSheetByName('KLIEN').getDataRange().getValues().slice(1);
+  const rows = SpreadsheetApp.openById(id).getSheetByName('KLIEN').getDataRange().getValues().slice(1);
+  try { cache.put('klienRows', JSON.stringify(rows), CACHE_DETIK); } catch (e) {} // > 100 KB: jalan tanpa cache
+  return rows;
+}
+
+/** Panggil setiap kali sheet KLIEN diubah dari kode. Edit manual di sheet terbaca paling lambat CACHE_DETIK kemudian. */
+function hapusCacheKlien_() {
+  CacheService.getScriptCache().remove('klienRows');
 }
 
 function klienRow_(idKlien) {

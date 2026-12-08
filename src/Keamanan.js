@@ -14,6 +14,7 @@ var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_H
 // RIWAYAT_PIC: satu baris per masa tugas (klien x PIC). Selesai kosong = masih memegang.
 var HEADER_RIWAYAT = ['ID_Klien', 'Email_PIC', 'Mulai', 'Selesai', 'Oleh'];
 var SESI_DETIK = 21600;       // 6 jam (batas maksimum CacheService)
+var CACHE_DETIK = 300;        // 5 menit: email pemilik & daftar KLIEN di cache (perubahan manual di sheet terbaca paling lambat 5 menit)
 var MAKS_GAGAL = 5;           // salah PIN berturut-turut sebelum dikunci
 var KUNCI_MENIT = 15;
 var PESAN_SALAH = 'Email atau PIN salah.';
@@ -51,15 +52,15 @@ function wajibAkses(sesi, idKlien) {
 
 /** Status dibaca ulang dari USERS di setiap pemanggilan, jadi user yang dinonaktifkan langsung tertolak. */
 function wajibAktif_(sesi) {
-  const ma = masterAdmin_();
-  const pemilik = emailPemilik_(ma);
+  const cache = CacheService.getScriptCache();
+  let ma = null, pemilik = cache.get('pemilik');
+  if (!pemilik) { ma = masterAdmin_(); pemilik = emailPemilik_(ma); cache.put('pemilik', pemilik, CACHE_DETIK); }
   if (String(Session.getActiveUser().getEmail() || '').trim().toLowerCase() === pemilik) {
     return { email: pemilik, nama: 'Pemilik', role: 'Super Admin', status: 'Aktif', klien: [], pemilik: true };
   }
-  const cache = CacheService.getScriptCache();
   const email = sesi ? cache.get('sesi:' + sesi) : null;
   if (!email) throw new Error('Sesi berakhir. Silakan masuk lagi dengan email dan PIN.');
-  const u = cariUser_(ma.getSheetByName('USERS').getDataRange().getValues(), email);
+  const u = cariUser_((ma || masterAdmin_()).getSheetByName('USERS').getDataRange().getValues(), email);
   if (!u || u.status !== 'Aktif') { cache.remove('sesi:' + sesi); throw new Error('Akses ditolak: akun Anda tidak aktif.'); }
   cache.put('sesi:' + sesi, email, SESI_DETIK); // sesi diperpanjang selama dipakai
   return u;
