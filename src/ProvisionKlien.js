@@ -68,6 +68,7 @@ function buatKlienBaru(sesi, form) {
     // 5) Isi PROFIL + COA relevan dari MASTER_COA.
     const idKlien = 'KLN-' + new Date().getTime();
     const ss = SpreadsheetApp.openById(salinan.getId());
+    ss.setSpreadsheetTimeZone('Asia/Jakarta'); // salinan mewarisi zona template; tanggal & jam dibaca di zona sheet
     tulisProfil_(ss, idKlien, data);
     const jumlahCoa = isiCoaDariMaster_(ss, masterAdmin, data.jenis);
     pasangProteksi_(ss, emailPemilik_(masterAdmin));
