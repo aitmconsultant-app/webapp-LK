@@ -22,12 +22,7 @@ function ubahStatusPeriode(sesi, idKlien, bulan, statusBaru, alasan) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
   try {
-    const lama = statusPeriode_(bacaConfig_(ss), m);
-    const mundur = cekUbahStatus_(lama, statusBaru, alasan, u.role === 'Super Admin');
-    simpanConfig_(ss, KUNCI_STATUS + m, statusBaru, 'Status periode bulan ' + m + ': Draft/Preview/Final/Locked');
-    bukaBaris_(ss, m);
-    if (statusBaru === 'Locked') kunciBaris_(ss, m);
-    catatLog_(ss, email, mundur ? 'buka kembali' : 'status periode', '_CONFIG', KUNCI_STATUS + m, lama, statusBaru, alasan);
+    gantiStatus_(ss, email, m, statusBaru, alasan, u.role === 'Super Admin');
     SpreadsheetApp.flush();
     return { bulan: m, status: statusBaru };
   } finally {
@@ -36,6 +31,16 @@ function ubahStatusPeriode(sesi, idKlien, bulan, statusBaru, alasan) {
 }
 
 // ---------------------------------------------------------------- akses spreadsheet
+
+/** Inti perubahan status; pemanggil wajib memegang script lock (dipakai juga oleh KoreksiFiskal.js). */
+function gantiStatus_(ss, email, m, statusBaru, alasan, superAdmin) {
+  const lama = statusPeriode_(bacaConfig_(ss), m);
+  const mundur = cekUbahStatus_(lama, statusBaru, alasan, superAdmin);
+  simpanConfig_(ss, KUNCI_STATUS + m, statusBaru, 'Status periode bulan ' + m + ': Draft/Preview/Final/Locked');
+  bukaBaris_(ss, m);
+  if (statusBaru === 'Locked') kunciBaris_(ss, m);
+  catatLog_(ss, email, mundur ? 'buka kembali' : 'status periode', '_CONFIG', KUNCI_STATUS + m, lama, statusBaru, alasan);
+}
 
 /** Proteksi peringatan: pemilik (satu-satunya yang punya akses file) diperingatkan bila mengedit baris bulan terkunci. */
 function kunciBaris_(ss, m) {

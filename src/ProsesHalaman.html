@@ -52,7 +52,7 @@ function initProses(el) {
       google.script.run.withSuccessHandler(function (r) {
         tampilPesan(label + ' selesai: ' + r.jumlahJurnal + ' baris jurnal ' + r.noBukti + (r.jumlahBarang ? ', ' + r.jumlahBarang + ' barang di Mutasi Stok' : '') + '.', true);
         muat(true);
-      }).withFailureHandler(function (e) { tampilPesan(e.message, false); muat(true); })[fn](pilih.value, b.bulan);
+      }).withFailureHandler(function (e) { tampilPesan(e.message, false); muat(true); })[fn](SESI, pilih.value, b.bulan);
     };
     td.appendChild(btn);
     return td;
