@@ -5,6 +5,8 @@
   .lp-lampu { display: inline-block; padding: 2px 10px; border-radius: 10px; font-weight: bold; color: #fff; }
   .lp-lampu.hijau { background: #2e7d32; }
   .lp-lampu.merah { background: #c62828; }
+  .lp-detail { margin: 24px 0 8px; max-width: 900px; }
+  .lp-detail summary { cursor: pointer; display: inline-block; padding: 6px 12px; border: 1px solid #1f3a5f; border-radius: 4px; color: #1f3a5f; background: #fff; }
   .lp-tab { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
   .lp-tab button[aria-pressed="true"] { background: #1f3a5f; color: #fff; }
   .lp-lap { background: #fff; padding: 12px; max-width: 1100px; border: 1px solid #ccc; }
@@ -34,9 +36,12 @@ function initLaporan(el) {
     '<p id="lpExport" hidden>Unduh laporan yang sedang ditampilkan: ' +
     '<button type="button" class="tombol-2" data-jenis="xlsx">Excel (.xlsx)</button> ' +
     '<button type="button" class="tombol-2" data-jenis="pdf">PDF</button></p>' +
-    '<p id="lpUnduh" hidden></p><h3>Indikator kesehatan laporan</h3><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
-    '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table>' +
-    '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div></div>';
+    '<p id="lpUnduh" hidden></p>' +
+    '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div>' +
+    // Untuk operator: memastikan rumus antar-laporan cocok. Disembunyikan supaya tidak membingungkan pembaca laporan.
+    '<details class="lp-detail" id="lpDetailCek"><summary>Indikator kesehatan laporan (untuk operator)</summary>' +
+    '<table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
+    '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table></details></div>';
 
   const $ = function (id) { return el.querySelector('#' + id); };
   const pesan = $('lpPesan'), tombol = $('lpTampil');
@@ -79,7 +84,7 @@ function initLaporan(el) {
     });
     const merah = d.cek.filter(function (c) { return !c.ok; }).length;
     tampilPesan((d.draft ? 'DRAFT: periode belum Final, laporan & file export bertanda DRAFT (jangan dikirim ke klien sebagai angka final). ' : '') +
-      (merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai.' : 'Semua pemeriksaan HIJAU.'), !merah && !d.draft);
+      (merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai (lihat Indikator kesehatan laporan di bagian bawah).' : ''), !merah && !d.draft);
     const tab = $('lpTab'); tab.innerHTML = '';
     const btns = d.laporan.map(function (l, i) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = l.nama;
