@@ -146,13 +146,20 @@ function pakaiOcr_(hariIni, tambah) {
   const lock = LockService.getScriptLock();
   if (tambah && !lock.tryLock(30000)) return 0; // shortcut: gagal kunci = hitungan tidak naik (sangat jarang), cukup untuk 1 admin
   try {
-    const h = JSON.parse(props.getProperty('OCR_HARIAN') || '{}');
-    let n = h.tgl === hariIni ? Number(h.n) || 0 : 0;
+    let n = hitunganOcr_(props.getProperty('OCR_HARIAN'), hariIni);
     if (tambah) { n += tambah; props.setProperty('OCR_HARIAN', JSON.stringify({ tgl: hariIni, n: n })); }
     return n;
   } finally {
     if (tambah) lock.releaseLock();
   }
+}
+
+/** Isi OCR_HARIAN -> hitungan hari ini. Isi rusak (mis. tertimpa token) dianggap 0 dan ditimpa saat OCR berikutnya,
+ * supaya upload nota tidak macet dan isinya tidak pernah tampil di pesan error. */
+function hitunganOcr_(teks, hariIni) {
+  let h;
+  try { h = JSON.parse(teks || '{}'); } catch (e) { return 0; }
+  return h && h.tgl === hariIni ? Number(h.n) || 0 : 0;
 }
 
 function folderNota_(row) {
@@ -586,7 +593,7 @@ function susunDraft_(h, ctx) {
 
 if (typeof module !== 'undefined') {
   module.exports = { cekFileNota_: cekFileNota_, namaFileNota_: namaFileNota_, pesanGagalGemini_: pesanGagalGemini_,
-    penyediaOcr_: penyediaOcr_, jalankanOcr_: jalankanOcr_, pesanOcrGagal_: pesanOcrGagal_, ringkasOcr_: ringkasOcr_,
+    hitunganOcr_: hitunganOcr_, penyediaOcr_: penyediaOcr_, jalankanOcr_: jalankanOcr_, pesanOcrGagal_: pesanOcrGagal_, ringkasOcr_: ringkasOcr_,
     pesanGagalVendor_: pesanGagalVendor_, ambilJson_: ambilJson_, bacaJawabanClaude_: bacaJawabanClaude_, bacaJawabanOpenAi_: bacaJawabanOpenAi_,
     bacaJawabanGemini_: bacaJawabanGemini_, normOcr_: normOcr_, validasiOcr_: validasiOcr_, arahTransaksi_: arahTransaksi_,
     cocokBarang_: cocokBarang_, saranAkunUtama_: saranAkunUtama_, bagiPpn_: bagiPpn_, susunDraft_: susunDraft_, OCR_SKEMA: OCR_SKEMA };

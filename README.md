@@ -19,3 +19,5 @@ Setelah mengubah, jalankan `cekGemini()` dari editor untuk melihat status semua 
 Urutan: semua model Gemini, lalu vendor di `OCR_CADANGAN`. Penyedia yang gagal (sibuk, kuota, token salah) langsung
 diganti penyedia berikutnya; token kosong = vendor tidak dipakai. Vendor berformat OpenAI hanya untuk foto (PDF dilewati).
 Setiap nota mencatat penyedia yang dipakai/gagal di tab `_LOG` klien (aksi `ocr_nota`).
+
+`OCR_HARIAN` adalah catatan internal hitungan OCR harian: jangan diisi atau diubah. Bila terhapus atau rusak, app membuatnya ulang.

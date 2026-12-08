@@ -178,4 +178,10 @@ assert.strictEqual(T.bangunBaris_(T.validasiTransaksi_(dj, ctxSimpan), 'TX-3', s
   assert.deepStrictEqual(O.bacaJawabanOpenAi_(JSON.stringify({ choices: [{ message: { content: '{"a":3}' } }] })), { a: 3 });
   assert.deepStrictEqual(O.bacaJawabanOpenAi_(JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: '{"a":4}' }] } }] })), { a: 4 });
 }
+// --- hitungan OCR harian: isi rusak tidak boleh membuat upload macet
+assert.strictEqual(O.hitunganOcr_('{"tgl":"2026-12-08","n":3}', '2026-12-08'), 3);
+assert.strictEqual(O.hitunganOcr_('{"tgl":"2026-12-07","n":3}', '2026-12-08'), 0);
+assert.strictEqual(O.hitunganOcr_(null, '2026-12-08'), 0);
+assert.strictEqual(O.hitunganOcr_('mstrl_tertimpa_token', '2026-12-08'), 0);
+assert.strictEqual(O.hitunganOcr_('null', '2026-12-08'), 0);
 console.log('OK: semua uji OCR lulus');
