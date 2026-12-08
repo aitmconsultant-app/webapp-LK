@@ -13,6 +13,9 @@
  */
 function buatDataDummy() {
   wajibPemilik();
+  const mulai = Date.now();
+  // Berhenti rapi sebelum batas 6 menit Apps Script, supaya tidak terputus di tengah simpanTransaksi.
+  const habis = function () { return Date.now() - mulai > 4.5 * 60 * 1000; };
   let r = klienRows_().filter(function (x) { return String(x[1]).trim() === 'dummy' && String(x[7]).toLowerCase() === 'aktif'; })[0];
   const id = r ? String(r[0]) : buatKlienBaru('', { nama: 'dummy', npwp: '000000000000001', jenisUsaha: 'Dagang', tahun: '2026',
     kota: 'Jakarta', penandatangan: 'Direktur Dummy', periode: '1', format: 'Bulan Ini' }).idKlien;
@@ -23,18 +26,21 @@ function buatDataDummy() {
   const ada = {};
   Object.keys(LAYOUT).forEach(function (n) {
     ada[n] = {};
-    bacaIsi_(ss.getSheetByName(n)).forEach(function (x) { ada[n][String(x[LAYOUT[n].no - 1]).trim()] = true; });
+    bacaIsi_(ss.getSheetByName(n)).forEach(function (x) { ada[n][String(x[LAYOUT[n].no]).trim()] = true; });
   });
-  transaksiDummy_(BARANG_BARU, BERAS, GULA).forEach(function (t) {
-    if (ada[t.sheet][t.noBukti]) return;
-    const h = simpanTransaksi('', id, t);
+  const semua = transaksiDummy_(BARANG_BARU, BERAS, GULA).filter(function (t) { return !ada[t.sheet][t.noBukti]; });
+  for (let i = 0; i < semua.length; i++) {
+    if (habis()) { Logger.log('BELUM SELESAI: ' + (semua.length - i) + ' bukti lagi. Jalankan buatDataDummy lagi.'); return id; }
+    const h = simpanTransaksi('', id, semua[i]);
     if (h.barangBaru.length) Logger.log('Barang baru: ' + h.barangBaru.join(', '));
-  });
+  }
+  Logger.log('Semua 171 bukti tersimpan.');
   const kodeBaru = bacaBarang_(ss).map(function (b) { return b.kode; }).join(',');
   if (kodeBaru !== BERAS + ',' + GULA) throw new Error('Kode barang tidak sesuai harapan: ' + kodeBaru);
 
   for (let m = 1; m <= 12; m++) {
     const cfg = bacaConfig_(ss);
+    if (habis()) { Logger.log('BELUM SELESAI: proses mulai bulan ' + m + '. Jalankan buatDataDummy lagi.'); return id; }
     if (!cfg[JENIS_AUTO.PROSES.kunci + m]) Logger.log('Proses ' + m + ': ' + JSON.stringify(prosesBulan('', id, m)));
     if (!cfg[JENIS_AUTO.PENYESUAIAN.kunci + m]) Logger.log('Penyesuaian ' + m + ': ' + JSON.stringify(buatPenyesuaian('', id, m)));
   }
