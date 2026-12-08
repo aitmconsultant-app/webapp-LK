@@ -3,91 +3,140 @@
   .ku-tabel th, .ku-tabel td { border: 1px solid #ccc; padding: 8px; text-align: left; vertical-align: top; }
   .ku-tabel th { background: #1f3a5f; color: #fff; }
   .ku-tabel small { display: block; color: #555; }
-  .ku-tabel .tombol-2 { margin-top: 6px; }
-  .ku-klien { display: grid; gap: 2px; max-height: 180px; overflow-y: auto; }
-  .ku-klien label { display: flex; gap: 6px; font-weight: normal; }
   .ku-baru { display: grid; gap: 12px; max-width: 1100px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin-bottom: 20px; }
   .ku-baru .penuh { grid-column: 1 / -1; }
+  .ku-pilih { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .ku-pilih input { flex: 1 1 280px; }
   .ku-pesan { margin: 12px 0; padding: 12px; border-radius: 4px; max-width: 1100px; }
   .ku-pesan.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
   .ku-pesan.gagal { background: #fbe4e4; border: 1px solid #b33; }
   .ku-pin { font-size: 24px; letter-spacing: 4px; font-family: monospace; }
   .ku-kunci { color: #b33; font-weight: bold; }
+  .ku-kosong { color: #8a5a00; font-style: italic; }
+  .ku-bagian { max-width: 1100px; margin-top: 28px; }
+  .ku-ubahpic { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ku-riwayat td { background: #f7f9fc; }
+  .ku-riwayat table { border-collapse: collapse; width: 100%; }
+  .ku-riwayat th, .ku-riwayat td td { border: 1px solid #ddd; padding: 4px 8px; background: #fff; color: #222; }
 </style>
 <script>
 /**
  * Kelola User (Super Admin): daftarkan email + buat PIN, ubah role/status/klien, reset PIN.
- * Menonaktifkan user atau mencabut klien tidak menyentuh data klien.
+ * Satu klien hanya dipegang satu PIC (dicek ulang di server). Menonaktifkan user atau melepas klien tidak menyentuh data klien.
  */
 function initKelolaUser(el) {
   el.innerHTML = '<h2>Kelola User</h2>' +
-    '<form id="kuForm" class="ku-baru"><h3 class="penuh" style="margin:0">Daftarkan user baru</h3>' +
+    '<form id="kuForm" class="ku-baru"><h3 class="penuh" style="margin:0" id="kuJudul">Daftarkan user baru</h3>' +
     '<label>Email <input id="kuEmail" type="email" required maxlength="254"></label>' +
     '<label>Nama <input id="kuNama" required maxlength="100"></label>' +
     '<label>Role <select id="kuRole"><option>Staff</option><option>Super Admin</option></select></label>' +
-    '<div class="penuh"><b>Klien yang diizinkan (Staff)</b><div id="kuKlienBaru" class="ku-klien"></div></div>' +
-    '<p class="penuh" style="margin:0"><button class="tombol" id="kuTambah">Daftarkan & buat PIN</button></p></form>' +
+    '<label id="kuStatusL" hidden>Status <select id="kuStatus"><option>Aktif</option><option>Nonaktif</option></select></label>' +
+    '<div class="penuh" id="kuKlienBlok"><b>Klien yang dipegang PIC ini</b>' +
+    '<div class="ku-pilih"><input id="kuCari" list="kuDaftar" placeholder="Ketik nama klien lalu pilih dari daftar" aria-label="Cari klien">' +
+    '<datalist id="kuDaftar"></datalist><button type="button" class="tombol-2" id="kuTambahKlien">Tambah klien</button></div>' +
+    '<small>Klien yang sudah dipegang PIC lain tidak muncul di daftar.</small>' +
+    '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>Klien</th><th>Tahun</th><th>Sejak</th><th></th></tr></thead>' +
+    '<tbody id="kuPilihan"></tbody></table></div></div>' +
+    '<p class="penuh" style="margin:0"><button class="tombol" id="kuTambah">Daftarkan & buat PIN</button> ' +
+    '<button type="button" class="tombol-2" id="kuBatal" hidden>Batal</button></p></form>' +
     '<div id="kuPesan" class="ku-pesan" role="status" aria-live="polite" hidden></div>' +
     '<p><button type="button" class="tombol-2" id="kuMuat">Muat ulang</button></p>' +
-    '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Klien diizinkan (Staff)</th><th></th></tr></thead>' +
-    '<tbody id="kuIsi"><tr><td colspan="5">Memuat...</td></tr></tbody></table></div>';
+    '<h3>Daftar user</h3><div class="it-wrap"><table class="ku-tabel"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Klien</th><th></th></tr></thead>' +
+    '<tbody id="kuIsi"><tr><td colspan="5">Memuat...</td></tr></tbody></table></div>' +
+    '<div class="ku-bagian"><h3>Penugasan klien</h3>' +
+    '<p><input id="kuSaring" placeholder="Cari klien atau PIC" aria-label="Saring penugasan klien" style="width:100%;max-width:400px"></p>' +
+    '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>Klien</th><th>Tahun</th><th>PIC</th><th>Sejak</th><th>Ubah PIC / riwayat</th></tr></thead>' +
+    '<tbody id="kuTugas"></tbody></table></div></div>';
   const $ = function (id) { return el.querySelector('#' + id); };
-  let KLIEN = [];
+  const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  let KLIEN = [], USERS = [], PEGANG = {}, RIWAYAT = []; // PEGANG[idKlien] = { user, sejak }
+  let edit = null, pilihan = []; // user yang sedang diubah (null = user baru); ID klien yang dipilih di form
 
+  const bulan = function (ym) { const p = String(ym || '').split('-'); return p.length === 2 ? BULAN[+p[1] - 1] + ' ' + p[0] : '—'; };
+  const labelKlien = function (k) { return k.nama + ' (' + k.tahun + ')'; };
   function pesan(teks, sukses, pin) {
     const p = $('kuPesan'); p.hidden = !teks; p.textContent = teks || '';
     p.className = 'ku-pesan ' + (sukses ? 'sukses' : 'gagal');
     if (pin) {
       const b = document.createElement('div'); b.className = 'ku-pin'; b.textContent = pin; p.appendChild(b);
-      const s = document.createElement('small'); s.textContent = 'PIN hanya ditampilkan sekali. Sampaikan langsung ke user (jangan lewat grup).'; p.appendChild(s);
+      const s = document.createElement('small'); s.textContent = 'PIN hanya ditampilkan sekali. Sampaikan langsung ke user (jangan lewat grup). User wajib menggantinya saat masuk pertama.'; p.appendChild(s);
     }
   }
-  function pilihan(nilai, opsi, label) {
-    const s = document.createElement('select'); s.setAttribute('aria-label', label);
-    opsi.forEach(function (o) { const op = document.createElement('option'); op.value = op.textContent = o; s.appendChild(op); });
-    s.value = nilai; return s;
+  function sel(tr, teks, kecil, kelas) {
+    const td = tr.insertCell(); td.textContent = teks;
+    (kecil || []).forEach(function (k) { const s = document.createElement('small'); s.textContent = k; if (kelas) s.className = kelas; td.appendChild(s); });
+    return td;
   }
-  /** Daftar centang klien; mengembalikan fungsi pembaca ID yang dicentang. */
-  function centangKlien(wadah, dipilih, labelUser) {
-    wadah.textContent = '';
-    if (!KLIEN.length) { wadah.textContent = 'Belum ada klien.'; return function () { return []; }; }
-    const cek = KLIEN.map(function (k) {
-      const l = document.createElement('label'), c = document.createElement('input');
-      c.type = 'checkbox'; c.value = k.id; c.checked = dipilih.indexOf(k.id) !== -1;
-      c.setAttribute('aria-label', k.nama + ' ' + k.tahun + (labelUser ? ' untuk ' + labelUser : ''));
-      l.appendChild(c); l.appendChild(document.createTextNode(k.nama + ' (' + k.tahun + ')')); wadah.appendChild(l);
-      return c;
-    });
-    return function () { return cek.filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); };
-  }
-  function tombol(teks, label) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = teks;
+  function tombol(teks, label, utama) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = utama ? 'tombol' : 'tombol-2'; b.textContent = teks;
     b.setAttribute('aria-label', label); return b;
   }
+  const milikLain = function (id) { const p = PEGANG[id]; return p && (!edit || p.user.email !== edit.email) ? p : null; };
+
+  // ---- form: pilih klien
+  function gambarPilihan() {
+    const dl = $('kuDaftar'); dl.textContent = '';
+    KLIEN.forEach(function (k) {
+      if (milikLain(k.id) || pilihan.indexOf(k.id) !== -1) return;
+      const o = document.createElement('option'); o.value = k.label; dl.appendChild(o);
+    });
+    const tb = $('kuPilihan'); tb.textContent = '';
+    if (!pilihan.length) { const tr = tb.insertRow(); sel(tr, 'Belum ada klien dipilih.').colSpan = 4; return; }
+    pilihan.forEach(function (id) {
+      const k = KLIEN.filter(function (x) { return x.id === id; })[0] || { nama: id, tahun: '' };
+      const tr = tb.insertRow();
+      sel(tr, k.nama); sel(tr, k.tahun);
+      sel(tr, edit && edit.sejak[id] ? bulan(edit.sejak[id]) : (edit && edit.klien.indexOf(id) !== -1 ? '—' : 'Bulan ini (baru)'));
+      const lepas = tombol('Lepas', 'Lepas ' + k.nama);
+      lepas.onclick = function () { pilihan = pilihan.filter(function (x) { return x !== id; }); gambarPilihan(); };
+      tr.insertCell().appendChild(lepas);
+    });
+  }
+  function tambahKlien() {
+    const teks = $('kuCari').value.trim();
+    if (!teks) return;
+    const k = KLIEN.filter(function (x) { return x.label === teks; })[0];
+    if (!k) { pesan('Klien "' + teks + '" tidak ada. Pilih dari daftar yang muncul saat mengetik.', false); return; }
+    const lain = milikLain(k.id);
+    if (lain) { pesan(k.label + ' sudah dipegang ' + lain.user.nama + ' sejak ' + bulan(lain.sejak) + '. Lepaskan dulu dari PIC tersebut.', false); return; }
+    if (pilihan.indexOf(k.id) === -1) pilihan.push(k.id);
+    $('kuCari').value = ''; pesan(''); gambarPilihan(); $('kuCari').focus();
+  }
+  $('kuTambahKlien').onclick = tambahKlien;
+  $('kuCari').onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); tambahKlien(); } };
+  $('kuCari').onchange = function () { if (KLIEN.some(function (x) { return x.label === $('kuCari').value; })) tambahKlien(); };
+  const aturKlien = function () { $('kuKlienBlok').hidden = $('kuRole').value === 'Super Admin'; };
+  $('kuRole').onchange = aturKlien;
+
+  function modeForm(u) {
+    edit = u || null; pilihan = u ? u.klien.slice() : [];
+    $('kuForm').reset();
+    $('kuJudul').textContent = u ? 'Ubah user: ' + u.nama : 'Daftarkan user baru';
+    $('kuEmail').value = u ? u.email : ''; $('kuNama').value = u ? u.nama : '';
+    $('kuEmail').readOnly = $('kuNama').readOnly = !!u;
+    $('kuRole').value = u ? u.role : 'Staff';
+    $('kuStatus').value = u && u.status !== 'Aktif' ? 'Nonaktif' : 'Aktif';
+    $('kuStatusL').hidden = $('kuBatal').hidden = !u;
+    $('kuTambah').textContent = u ? 'Simpan perubahan' : 'Daftarkan & buat PIN';
+    aturKlien(); gambarPilihan();
+    if (u) $('kuForm').scrollIntoView({ behavior: 'smooth' });
+  }
+  $('kuBatal').onclick = function () { modeForm(null); };
+
+  // ---- daftar user
   function baris(u) {
     const tr = document.createElement('tr');
-    const tdU = document.createElement('td'); tdU.textContent = u.nama;
-    const sm = document.createElement('small'); sm.textContent = u.email; tdU.appendChild(sm);
-    if (u.terkunci) { const k = document.createElement('small'); k.className = 'ku-kunci'; k.textContent = 'Terkunci (PIN salah berulang)'; tdU.appendChild(k); }
-    tr.appendChild(tdU);
-    const role = pilihan(u.role, ['Staff', 'Super Admin'], 'Role ' + u.email);
-    const status = pilihan(u.status === 'Aktif' ? 'Aktif' : 'Nonaktif', ['Aktif', 'Nonaktif'], 'Status ' + u.email);
-    [role, status].forEach(function (s) { const td = document.createElement('td'); td.appendChild(s); tr.appendChild(td); });
-    const tdK = document.createElement('td'), daftar = document.createElement('div'); daftar.className = 'ku-klien';
-    const dicentang = centangKlien(daftar, u.klien, u.email);
-    tdK.appendChild(daftar); tr.appendChild(tdK);
-    const aturKlien = function () { daftar.hidden = role.value === 'Super Admin'; };
-    role.onchange = aturKlien; aturKlien();
-
-    const tdS = document.createElement('td');
-    const simpan = tombol('Simpan', 'Simpan ' + u.email); simpan.className = 'tombol';
-    simpan.onclick = function () {
-      simpan.disabled = true;
-      google.script.run.withSuccessHandler(function (r) { simpan.disabled = false; pesan('Tersimpan: ' + r.email + '.', true); })
-        .withFailureHandler(function (e) { simpan.disabled = false; pesan(e.message, false); })
-        .simpanUser(SESI, u.email, { role: role.value, status: status.value, klien: dicentang() });
-    };
+    const tdU = sel(tr, u.nama, [u.email]);
+    [u.terkunci && 'Terkunci (PIN salah berulang)', u.gantiPin && 'Belum mengganti PIN'].filter(Boolean).forEach(function (t) {
+      const k = document.createElement('small'); k.className = 'ku-kunci'; k.textContent = t; tdU.appendChild(k);
+    });
+    sel(tr, u.role); sel(tr, u.status === 'Aktif' ? 'Aktif' : 'Nonaktif');
+    const nama = u.klien.map(function (id) { const k = KLIEN.filter(function (x) { return x.id === id; })[0]; return k ? k.label : id; });
+    sel(tr, u.role === 'Super Admin' ? 'Semua klien' : nama.length + ' klien', u.role === 'Super Admin' ? [] : [nama.join(', ')]);
+    const tdS = tr.insertCell();
+    const ubah = tombol('Ubah', 'Ubah ' + u.email, true);
+    ubah.onclick = function () { pesan(''); modeForm(u); };
     const reset = tombol('Reset PIN', 'Reset PIN ' + u.email);
     reset.onclick = function () {
       if (!confirm('Buat PIN baru untuk ' + u.email + '? PIN lama tidak berlaku lagi.')) return;
@@ -96,31 +145,100 @@ function initKelolaUser(el) {
         .withFailureHandler(function (e) { reset.disabled = false; pesan(e.message, false); })
         .resetPin(SESI, u.email);
     };
-    tdS.appendChild(simpan); tdS.appendChild(document.createElement('br')); tdS.appendChild(reset);
-    tr.appendChild(tdS);
+    tdS.appendChild(ubah); tdS.appendChild(document.createTextNode(' ')); tdS.appendChild(reset);
     return tr;
   }
-  let klienBaru = function () { return []; };
+
+  // ---- penugasan klien
+  function gambarTugas() {
+    const q = $('kuSaring').value.trim().toLowerCase(), tb = $('kuTugas');
+    tb.textContent = '';
+    const tampil = KLIEN.filter(function (k) {
+      const p = PEGANG[k.id];
+      return !q || (k.label + ' ' + (p ? p.user.nama + ' ' + p.user.email : 'belum ada pic')).toLowerCase().indexOf(q) !== -1;
+    });
+    if (!tampil.length) { sel(tb.insertRow(), KLIEN.length ? 'Tidak ada yang cocok.' : 'Belum ada klien.').colSpan = 5; return; }
+    tampil.forEach(function (k) {
+      const p = PEGANG[k.id], tr = tb.insertRow();
+      sel(tr, k.nama); sel(tr, k.tahun);
+      if (p) { sel(tr, p.user.nama, [p.user.email + (p.user.status === 'Aktif' ? '' : ' · Nonaktif')]); sel(tr, bulan(p.sejak)); }
+      else { sel(tr, 'Belum ada PIC').className = 'ku-kosong'; sel(tr, '—'); }
+      tr.insertCell().appendChild(ubahPic(k, p, tr));
+    });
+  }
+  const namaUser = function (email) { const u = USERS.filter(function (x) { return x.email === email; })[0]; return u ? u.nama + ' (' + email + ')' : email; };
+  /** Pilih PIC baru + tombol Pindahkan + tombol Riwayat (baris riwayat disisipkan di bawah baris klien). */
+  function ubahPic(k, p, tr) {
+    const w = document.createElement('div'); w.className = 'ku-ubahpic';
+    const s = document.createElement('select'); s.setAttribute('aria-label', 'PIC baru untuk ' + k.label);
+    const kosong = document.createElement('option'); kosong.value = ''; kosong.textContent = '— tanpa PIC —'; s.appendChild(kosong);
+    USERS.filter(function (u) { return u.role === 'Staff' && u.status === 'Aktif'; }).forEach(function (u) {
+      const o = document.createElement('option'); o.value = u.email; o.textContent = u.nama; s.appendChild(o);
+    });
+    s.value = p ? p.user.email : '';
+    const pindah = tombol('Pindahkan', 'Pindahkan PIC ' + k.label);
+    pindah.onclick = function () {
+      const dari = p ? p.user.nama : 'tanpa PIC', ke = s.value ? s.options[s.selectedIndex].textContent : 'tanpa PIC';
+      if ((p ? p.user.email : '') === s.value) { pesan('PIC ' + k.label + ' tidak berubah.', false); return; }
+      if (!confirm('Pindahkan ' + k.label + ' dari ' + dari + ' ke ' + ke + '?' + (p ? ' ' + dari + ' langsung tidak bisa membuka klien ini.' : ''))) return;
+      pindah.disabled = true;
+      google.script.run.withSuccessHandler(function () { pesan(k.label + ': PIC sekarang ' + ke + '.', true); muat(); })
+        .withFailureHandler(function (e) { pindah.disabled = false; pesan(e.message, false); })
+        .pindahPic(SESI, k.id, s.value);
+    };
+    const r = RIWAYAT.filter(function (x) { return x.id === k.id; });
+    const lihat = tombol('Riwayat (' + (r.length || (p ? 1 : 0)) + ')', 'Riwayat PIC ' + k.label);
+    let buka = null;
+    lihat.onclick = function () {
+      if (buka) { buka.remove(); buka = null; return; }
+      buka = document.createElement('tr'); buka.className = 'ku-riwayat';
+      const td = buka.insertCell(); td.colSpan = 5;
+      const t = document.createElement('table'), h = t.createTHead().insertRow();
+      ['PIC', 'Mulai', 'Selesai', 'Diubah oleh'].forEach(function (x) { const th = document.createElement('th'); th.textContent = x; h.appendChild(th); });
+      const b = t.createTBody();
+      r.forEach(function (x) { const rr = b.insertRow(); [namaUser(x.email), x.mulai || '?', x.selesai || 'sekarang', x.oleh].forEach(function (v) { rr.insertCell().textContent = v; }); });
+      // penugasan sebelum ada riwayat: tampilkan dari bulan "sejak"
+      if (p && !r.some(function (x) { return x.email === p.user.email && !x.selesai; })) {
+        const rr = b.insertRow(); [namaUser(p.user.email), bulan(p.sejak), 'sekarang', '(sebelum riwayat dicatat)'].forEach(function (v) { rr.insertCell().textContent = v; });
+      }
+      if (!b.rows.length) { const rr = b.insertRow(); const c = rr.insertCell(); c.colSpan = 4; c.textContent = 'Belum pernah ada PIC.'; }
+      td.appendChild(t); tr.after(buka);
+    };
+    w.appendChild(s); w.appendChild(pindah); w.appendChild(lihat);
+    return w;
+  }
+  $('kuSaring').oninput = gambarTugas;
+
   function muat() {
     google.script.run.withSuccessHandler(function (d) {
-      KLIEN = d.klien;
-      klienBaru = centangKlien($('kuKlienBaru'), [], '');
+      const jumlah = {};
+      d.klien.forEach(function (k) { const l = k.nama + ' (' + k.tahun + ')'; jumlah[l] = (jumlah[l] || 0) + 1; });
+      KLIEN = d.klien.map(function (k) { const l = labelKlien(k); return Object.assign({}, k, { label: jumlah[l] > 1 ? l + ' · ' + k.id : l }); })
+        .sort(function (a, b) { return a.label.localeCompare(b.label); });
+      USERS = d.users; PEGANG = {}; RIWAYAT = d.riwayat || [];
+      USERS.forEach(function (u) { u.klien.forEach(function (id) { PEGANG[id] = { user: u, sejak: u.sejak[id] }; }); });
       const isi = $('kuIsi'); isi.textContent = '';
-      if (!d.users.length) { const tr = isi.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.textContent = 'Belum ada user terdaftar.'; }
-      d.users.forEach(function (u) { isi.appendChild(baris(u)); });
+      if (!USERS.length) sel(isi.insertRow(), 'Belum ada user terdaftar.').colSpan = 5;
+      USERS.forEach(function (u) { isi.appendChild(baris(u)); });
+      modeForm(edit ? USERS.filter(function (u) { return u.email === edit.email; })[0] : null);
+      gambarTugas();
     }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarUser(SESI);
   }
-  $('kuRole').onchange = function () { $('kuKlienBaru').hidden = $('kuRole').value === 'Super Admin'; };
   $('kuForm').onsubmit = function (ev) {
     ev.preventDefault();
     const b = $('kuTambah'); b.disabled = true;
-    google.script.run.withSuccessHandler(function (r) {
-      b.disabled = false; $('kuForm').reset(); $('kuKlienBaru').hidden = false;
-      pesan('Terdaftar: ' + r.email + '. PIN masuk:', true, r.pin); muat();
-    }).withFailureHandler(function (e) { b.disabled = false; pesan(e.message, false); })
-      .tambahUser(SESI, { email: $('kuEmail').value, nama: $('kuNama').value, role: $('kuRole').value, klien: klienBaru() });
+    const klien = $('kuRole').value === 'Super Admin' ? [] : pilihan;
+    const gagal = function (e) { b.disabled = false; pesan(e.message, false); };
+    if (edit) {
+      google.script.run.withSuccessHandler(function (r) { b.disabled = false; edit = null; pesan('Tersimpan: ' + r.email + '.', true); muat(); })
+        .withFailureHandler(gagal).simpanUser(SESI, edit.email, { role: $('kuRole').value, status: $('kuStatus').value, klien: klien });
+    } else {
+      google.script.run.withSuccessHandler(function (r) { b.disabled = false; pesan('Terdaftar: ' + r.email + '. PIN masuk:', true, r.pin); muat(); })
+        .withFailureHandler(gagal).tambahUser(SESI, { email: $('kuEmail').value, nama: $('kuNama').value, role: $('kuRole').value, klien: klien });
+    }
   };
   $('kuMuat').onclick = function () { pesan(''); muat(); };
+  modeForm(null);
   muat();
 }
 </script>

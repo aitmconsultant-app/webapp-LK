@@ -2,13 +2,14 @@
 const assert = require('assert');
 const A = require('../src/Keamanan.js');
 const KUNCI = new Date(2026, 11, 7, 17, 0);
-const USERS = [['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai'],
-  ['Staf@Gmail.com', 'Staf A', 'Staff', 'Aktif', 'KLN-1, KLN-2', 'garam:hash', 2, ''],
+const USERS = [['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai', 'Wajib_Ganti_PIN'],
+  ['Staf@Gmail.com', 'Staf A', 'Staff', 'Aktif', 'KLN-1@2026-11, KLN-2', 'garam:hash', 2, '', true],
   ['sa@gmail.com', 'Bos', 'Super Admin', 'Aktif', '', '', '', ''],
   ['lama@gmail.com', 'Lama', 'Staff', 'Nonaktif', 'KLN-1', '', 0, KUNCI]];
 const staf = A.cariUser_(USERS, ' staf@gmail.com ');
 assert.deepStrictEqual(staf, { email: 'staf@gmail.com', nama: 'Staf A', role: 'Staff', status: 'Aktif', klien: ['KLN-1', 'KLN-2'],
-  pinHash: 'garam:hash', gagal: 2, kunciSampai: 0, baris: 2 });
+  sejak: { 'KLN-1': '2026-11' }, pinHash: 'garam:hash', gagal: 2, kunciSampai: 0, gantiPin: true, baris: 2 });
+assert.strictEqual(A.cariUser_(USERS, 'sa@gmail.com').gantiPin, false);
 assert.strictEqual(A.cariUser_(USERS, 'lama@gmail.com').kunciSampai, KUNCI.getTime());
 assert.strictEqual(A.cariUser_(USERS, 'asing@gmail.com'), null);
 
@@ -45,4 +46,19 @@ assert.deepStrictEqual(A.validasiUser_({ role: 'Super Admin', status: 'Aktif', k
 assert.throws(() => A.validasiUser_({ role: 'Admin', status: 'Aktif' }, valid), /Role harus/);
 assert.throws(() => A.validasiUser_({ role: 'Staff', status: 'Pending' }, valid), /Status harus/);
 assert.throws(() => A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: ['KLN-9'] }, valid), /tidak dikenal: KLN-9/);
+
+// satu klien satu PIC; bulan mulai dipertahankan untuk klien lama, klien baru = bulan ini
+assert.deepStrictEqual(A.bentrokKlien_(USERS, 'baru@gmail.com', ['KLN-1', 'KLN-3']),
+  [{ id: 'KLN-1', email: 'staf@gmail.com' }, { id: 'KLN-1', email: 'lama@gmail.com' }]);
+assert.deepStrictEqual(A.bentrokKlien_(USERS, 'STAF@gmail.com', ['KLN-2']), []); // milik sendiri bukan bentrok
+assert.strictEqual(A.teksKlien_(['KLN-1', 'KLN-3'], { 'KLN-1': '2026-11' }, '2026-12'), 'KLN-1@2026-11,KLN-3@2026-12');
+assert.strictEqual(A.teksKlien_([], {}, '2026-12'), '');
+assert.deepStrictEqual(A.perubahanPic_(['K1', 'K2'], ['K2', 'K3']), { lepas: ['K1'], tambah: ['K3'] });
+assert.deepStrictEqual(A.perubahanPic_(['K1'], ['K1']), { lepas: [], tambah: [] });
+
+// PIN baru buatan user
+assert.strictEqual(A.validasiPinBaru_('111222', '583920'), null);
+assert.match(A.validasiPinBaru_('111222', '12345'), /6 digit/);
+assert.match(A.validasiPinBaru_('583920', '583920'), /tidak boleh sama/);
+['000000', '123456', '987654', '345678'].forEach((p) => assert.match(A.validasiPinBaru_('111222', p), /mudah ditebak/));
 console.log('akses.test.js: semua lulus');

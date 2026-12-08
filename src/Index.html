@@ -37,6 +37,17 @@
     </form>
     <div id="masukPesan" class="masuk-pesan" role="alert" hidden></div>
   </div>
+  <div id="ganti" class="masuk" hidden>
+    <h2>Ganti PIN</h2>
+    <p>PIN dari Super Admin hanya untuk masuk pertama. Buat PIN 6 digit Anda sendiri; selanjutnya masuk dengan PIN ini.
+      Jika lupa, minta Super Admin reset PIN.</p>
+    <form id="formGanti">
+      <label>PIN baru <input id="gantiPin1" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="new-password"></label>
+      <label>Ulangi PIN baru <input id="gantiPin2" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="new-password"></label>
+      <button class="tombol" id="gantiKirim">Simpan PIN & masuk</button>
+    </form>
+    <div id="gantiPesan" class="masuk-pesan" role="alert" hidden></div>
+  </div>
   <nav id="menu"></nav>
   <main id="konten"></main>
   <script>
@@ -47,8 +58,10 @@
     const simpanSesi = function (v) { try { if (v) sessionStorage.setItem('sesiLK', v); else sessionStorage.removeItem('sesiLK'); } catch (e) {} };
     const ambilSesi = function () { try { return sessionStorage.getItem('sesiLK') || ''; } catch (e) { return ''; } };
 
+    let PIN_AWAL = null; // { email, pin } selama form ganti PIN tampil
     function tampilMasuk(pesan) {
       nav.textContent = ''; main.textContent = '';
+      PIN_AWAL = null; document.getElementById('ganti').hidden = true;
       document.getElementById('masuk').hidden = false;
       document.getElementById('masukKirim').disabled = false;
       const p = document.getElementById('masukPesan');
@@ -57,8 +70,25 @@
     document.getElementById('formMasuk').onsubmit = function (ev) {
       ev.preventDefault();
       document.getElementById('masukKirim').disabled = true;
-      google.script.run.withSuccessHandler(mulai).withFailureHandler(function (e) { tampilMasuk(e.message); })
-        .login(document.getElementById('masukEmail').value, document.getElementById('masukPin').value);
+      const email = document.getElementById('masukEmail').value, pin = document.getElementById('masukPin').value;
+      google.script.run.withSuccessHandler(function (info) {
+        if (!info.gantiPin) return mulai(info);
+        PIN_AWAL = { email: email, pin: pin };
+        document.getElementById('masuk').hidden = true; document.getElementById('masukPin').value = '';
+        document.getElementById('ganti').hidden = false; document.getElementById('gantiPin1').focus();
+      }).withFailureHandler(function (e) { tampilMasuk(e.message); }).login(email, pin);
+    };
+    document.getElementById('formGanti').onsubmit = function (ev) {
+      ev.preventDefault();
+      const p1 = document.getElementById('gantiPin1'), p2 = document.getElementById('gantiPin2'), pesan = document.getElementById('gantiPesan');
+      const gagal = function (t) { pesan.hidden = false; pesan.textContent = t; document.getElementById('gantiKirim').disabled = false; };
+      if (p1.value !== p2.value) return gagal('PIN baru dan ulangannya tidak sama.');
+      document.getElementById('gantiKirim').disabled = true;
+      google.script.run.withSuccessHandler(function (info) {
+        p1.value = p2.value = ''; pesan.hidden = true; PIN_AWAL = null;
+        document.getElementById('ganti').hidden = true; document.getElementById('gantiKirim').disabled = false;
+        mulai(info);
+      }).withFailureHandler(function (e) { gagal(e.message); }).gantiPin(PIN_AWAL.email, PIN_AWAL.pin, p1.value);
     };
 
     function mulai(info) {

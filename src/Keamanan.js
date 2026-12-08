@@ -8,7 +8,11 @@
  */
 var ROLE_VALID = ['Super Admin', 'Staff'];
 var STATUS_USER_VALID = ['Aktif', 'Nonaktif'];
-var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai'];
+// Klien_Diizinkan: "ID@yyyy-MM" dipisah koma (bulan mulai ditugaskan; ID tanpa @ = data lama). Wajib_Ganti_PIN: TRUE setelah
+//   PIN dibuat/direset Super Admin, sampai user menggantinya sendiri.
+var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai', 'Wajib_Ganti_PIN'];
+// RIWAYAT_PIC: satu baris per masa tugas (klien x PIC). Selesai kosong = masih memegang.
+var HEADER_RIWAYAT = ['ID_Klien', 'Email_PIC', 'Mulai', 'Selesai', 'Oleh'];
 var SESI_DETIK = 21600;       // 6 jam (batas maksimum CacheService)
 var MAKS_GAGAL = 5;           // salah PIN berturut-turut sebelum dikunci
 var KUNCI_MENIT = 15;
@@ -77,7 +81,27 @@ function emailPemilik_(ma) {
 
 // ---------------------------------------------------------------- login / sesi (dipanggil dari WebApp tanpa sesi)
 
+/** PIN dari Super Admin harus diganti dulu: belum ada sesi, browser menampilkan form ganti PIN. */
 function login(email, pin) {
+  const u = periksaPin_(email, pin);
+  if (u.gantiPin) return { gantiPin: true, email: u.email };
+  return sesiBaru_(u);
+}
+
+/** User mengganti PIN sendiri (wajib setelah PIN dibuat/direset). PIN lama diperiksa dengan aturan kunci yang sama. */
+function gantiPin(email, pinLama, pinBaru) {
+  pinBaru = String(pinBaru || '').trim();
+  const salah = validasiPinBaru_(String(pinLama || '').trim(), pinBaru);
+  if (salah) throw new Error(salah);
+  const u = periksaPin_(email, pinLama, function (sh, ma, u) {
+    sh.getRange(u.baris, 6, 1, 4).setValues([[hashPin_(pinBaru), 0, '', '']]);
+    ma.getSheetByName('_LOG').appendRow([new Date(), u.email, 'gantiPin', u.email, '', '', 'PIN diganti oleh user']);
+  });
+  return sesiBaru_(u);
+}
+
+/** Cek email + PIN (hitungan salah & kunci ditulis ke USERS). Berhasil: jalankan sesudah() di dalam kunci, kembalikan user. */
+function periksaPin_(email, pin, sesudah) {
   email = String(email || '').trim().toLowerCase();
   pin = String(pin || '').trim();
   if (!email || !/^\d{6}$/.test(pin)) throw new Error(PESAN_SALAH);
@@ -94,13 +118,18 @@ function login(email, pin) {
       sh.getRange(u.baris, 7, 1, 2).setValues([[hasil.gagal, hasil.kunciSampai ? new Date(hasil.kunciSampai) : '']]);
       if (hasil.kunciSampai) ma.getSheetByName('_LOG').appendRow([new Date(), email, 'login dikunci', email, '', '', MAKS_GAGAL + 'x PIN salah']);
     }
+    if (hasil.ok && sesudah) { sesudah(sh, ma, u); SpreadsheetApp.flush(); }
   } finally {
     lock.releaseLock();
   }
   if (!hasil.ok) throw new Error(hasil.pesan);
+  return u;
+}
+
+function sesiBaru_(u) {
   const sesi = Utilities.getUuid() + Utilities.getUuid();
-  CacheService.getScriptCache().put('sesi:' + sesi, email, SESI_DETIK);
-  return { sesi: sesi, email: email, nama: u.nama, role: u.role, pemilik: false };
+  CacheService.getScriptCache().put('sesi:' + sesi, u.email, SESI_DETIK);
+  return { sesi: sesi, email: u.email, nama: u.nama, role: u.role, pemilik: false };
 }
 
 /** Saat halaman dibuka: pulihkan sesi (atau kenali pemilik). Gagal = tampilkan form masuk. */
@@ -123,10 +152,12 @@ function daftarUser(sesi) {
     users: usersSheet_(ma).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
       .map(function (r) { return cariUser_([[], r], String(r[0])); })
       .filter(function (u) { return u.email !== pemilik; })
-      .map(function (u) { return { email: u.email, nama: u.nama, role: u.role, status: u.status, klien: u.klien,
-        terkunci: !!u.kunciSampai && u.kunciSampai > Date.now() }; }),
+      .map(function (u) { return { email: u.email, nama: u.nama, role: u.role, status: u.status, klien: u.klien, sejak: u.sejak,
+        terkunci: !!u.kunciSampai && u.kunciSampai > Date.now(), gantiPin: u.gantiPin }; }),
     klien: klienRows_().filter(function (r) { return String(r[0]).trim(); })
-      .map(function (r) { return { id: String(r[0]), nama: String(r[1]).replace(/^'/, ''), tahun: String(r[4]) }; })
+      .map(function (r) { return { id: String(r[0]), nama: String(r[1]).replace(/^'/, ''), tahun: String(r[4]) }; }),
+    riwayat: riwayatSheet_(ma).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
+      .map(function (r) { return { id: String(r[0]), email: String(r[1]).trim().toLowerCase(), mulai: tgl_(r[2]), selesai: tgl_(r[3]), oleh: String(r[4]) }; })
   };
 }
 
@@ -145,9 +176,12 @@ function tambahUser(sesi, data) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
   try {
-    if (cariUser_(sh.getDataRange().getValues(), email)) throw new Error('Email ' + email + ' sudah terdaftar.');
+    const rows = sh.getDataRange().getValues();
+    if (cariUser_(rows, email)) throw new Error('Email ' + email + ' sudah terdaftar.');
+    cekBentrok_(rows, email, baru.klien);
     const pin = buatPin_();
-    sh.appendRow([email, teksAman_(nama), baru.role, 'Aktif', baru.klien.join(','), hashPin_(pin), 0, '']);
+    sh.appendRow([email, teksAman_(nama), baru.role, 'Aktif', teksKlien_(baru.klien, {}, bulanIni_()), hashPin_(pin), 0, '', true]);
+    catatRiwayat_(ma, email, [], {}, baru.klien, oleh);
     ma.getSheetByName('_LOG').appendRow([new Date(), oleh, 'tambahUser', email, '',
       JSON.stringify({ role: baru.role, klien: baru.klien }), 'User baru didaftarkan, PIN dibuat']);
     SpreadsheetApp.flush();
@@ -161,8 +195,10 @@ function tambahUser(sesi, data) {
 function simpanUser(sesi, emailUser, data) {
   const oleh = wajibRole(sesi, 'Super Admin');
   const baru = validasiUser_(data, idKlienSemua_());
-  return ubahUser_(oleh, emailUser, 'simpanUser', function (sh, u) {
-    sh.getRange(u.baris, 3, 1, 3).setValues([[baru.role, baru.status, baru.klien.join(',')]]);
+  return ubahUser_(oleh, emailUser, 'simpanUser', function (sh, u, rows, ma) {
+    cekBentrok_(rows, u.email, baru.klien);
+    sh.getRange(u.baris, 3, 1, 3).setValues([[baru.role, baru.status, teksKlien_(baru.klien, u.sejak, bulanIni_())]]);
+    catatRiwayat_(ma, u.email, u.klien, u.sejak, baru.klien, oleh);
     return { lama: { role: u.role, status: u.status, klien: u.klien }, baru: baru, alasan: 'Role/status/klien diubah' };
   });
 }
@@ -172,11 +208,74 @@ function resetPin(sesi, emailUser) {
   const oleh = wajibRole(sesi, 'Super Admin');
   const pin = buatPin_();
   const r = ubahUser_(oleh, emailUser, 'resetPin', function (sh, u) {
-    sh.getRange(u.baris, 6, 1, 3).setValues([[hashPin_(pin), 0, '']]);
+    sh.getRange(u.baris, 6, 1, 4).setValues([[hashPin_(pin), 0, '', true]]);
     return { lama: '', baru: '', alasan: 'PIN direset' };
   });
   r.pin = pin;
   return r;
+}
+
+/** Pindahkan satu klien ke PIC (Staff aktif) lain, atau lepaskan (emailBaru kosong). PIC lama langsung kehilangan akses. */
+function pindahPic(sesi, idKlien, emailBaru) {
+  const oleh = wajibRole(sesi, 'Super Admin');
+  idKlien = String(idKlien || '');
+  if (idKlienSemua_().indexOf(idKlien) === -1) throw new Error('Klien tidak dikenal. Muat ulang halaman.');
+  emailBaru = String(emailBaru || '').trim().toLowerCase();
+  const ma = masterAdmin_();
+  const sh = usersSheet_(ma);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  try {
+    const rows = sh.getDataRange().getValues();
+    const baru = emailBaru ? cariUser_(rows, emailBaru) : null;
+    if (emailBaru && (!baru || baru.role !== 'Staff' || baru.status !== 'Aktif')) throw new Error('PIC baru harus user Staff yang aktif.');
+    const lama = [];
+    for (let i = 1; i < rows.length; i++) {
+      const e = String(rows[i][0]).trim();
+      const u = e ? cariUser_([[], rows[i]], e) : null;
+      if (!u || u.klien.indexOf(idKlien) === -1 || u.email === emailBaru) continue;
+      lama.push(u.email);
+      const sisa = u.klien.filter(function (x) { return x !== idKlien; });
+      sh.getRange(i + 1, 5).setValue(teksKlien_(sisa, u.sejak, bulanIni_()));
+      catatRiwayat_(ma, u.email, u.klien, u.sejak, sisa, oleh);
+    }
+    if (baru && baru.klien.indexOf(idKlien) === -1) {
+      sh.getRange(baru.baris, 5).setValue(teksKlien_(baru.klien.concat(idKlien), baru.sejak, bulanIni_()));
+      catatRiwayat_(ma, baru.email, baru.klien, baru.sejak, baru.klien.concat(idKlien), oleh);
+    }
+    ma.getSheetByName('_LOG').appendRow([new Date(), oleh, 'pindahPic', idKlien, lama.join(',') || '-', emailBaru || '-', 'PIC klien dipindah']);
+    SpreadsheetApp.flush();
+    return { idKlien: idKlien, lama: lama, baru: emailBaru };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Tutup masa tugas klien yang dilepas, buka masa tugas klien yang ditambah. Dipanggil di dalam kunci script. */
+function catatRiwayat_(ma, email, lama, sejakLama, baru, oleh) {
+  const ub = perubahanPic_(lama, baru);
+  if (!ub.lepas.length && !ub.tambah.length) return;
+  const sh = riwayatSheet_(ma), rows = sh.getDataRange().getValues(), kini = new Date();
+  ub.lepas.forEach(function (id) {
+    let i = rows.length - 1;
+    while (i >= 1 && !(String(rows[i][0]) === id && String(rows[i][1]).trim().toLowerCase() === email && !rows[i][3])) i--;
+    if (i >= 1) { sh.getRange(i + 1, 4).setValue(kini); return; }
+    // penugasan lama (sebelum ada riwayat): mulai = tanggal 1 bulan "sejak", bila diketahui
+    const p = String((sejakLama || {})[id] || '').split('-');
+    sh.appendRow([id, email, p.length === 2 ? new Date(+p[0], +p[1] - 1, 1) : '', kini, oleh + ' (data lama)']);
+  });
+  ub.tambah.forEach(function (id) { sh.appendRow([id, email, kini, '', oleh]); });
+}
+
+function riwayatSheet_(ma) {
+  let sh = ma.getSheetByName('RIWAYAT_PIC');
+  if (!sh) { sh = ma.insertSheet('RIWAYAT_PIC'); sh.getRange(1, 1, 1, HEADER_RIWAYAT.length).setValues([HEADER_RIWAYAT]).setFontWeight('bold'); }
+  return sh;
+}
+
+/** google.script.run tidak bisa mengirim Date: kirim teks dd/MM/yyyy. */
+function tgl_(v) {
+  return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'dd/MM/yyyy') : String(v || '');
 }
 
 function ubahUser_(oleh, emailUser, aksi, ubah) {
@@ -187,9 +286,10 @@ function ubahUser_(oleh, emailUser, aksi, ubah) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
   try {
-    const u = cariUser_(sh.getDataRange().getValues(), emailUser);
+    const rows = sh.getDataRange().getValues();
+    const u = cariUser_(rows, emailUser);
     if (!u) throw new Error('User tidak ditemukan. Muat ulang daftar user.');
-    const c = ubah(sh, u);
+    const c = ubah(sh, u, rows, ma);
     ma.getSheetByName('_LOG').appendRow([new Date(), oleh, aksi, emailUser,
       c.lama ? JSON.stringify(c.lama) : '', c.baru ? JSON.stringify(c.baru) : '', c.alasan]);
     SpreadsheetApp.flush();
@@ -205,6 +305,20 @@ function usersSheet_(ma) {
   const h = sh.getRange(1, 1, 1, HEADER_USERS.length);
   if (h.getValues()[0].join('|') !== HEADER_USERS.join('|')) h.setValues([HEADER_USERS]).setFontWeight('bold');
   return sh;
+}
+
+/** Satu klien hanya dipegang satu PIC: tolak klien yang sudah ada di user lain. */
+function cekBentrok_(rows, emailSendiri, klien) {
+  const b = bentrokKlien_(rows, emailSendiri, klien);
+  if (!b.length) return;
+  const nama = {};
+  klienRows_().forEach(function (r) { nama[String(r[0])] = String(r[1]).replace(/^'/, '') + ' (' + r[4] + ')'; });
+  throw new Error('Klien sudah dipegang PIC lain: ' + b.map(function (x) { return (nama[x.id] || x.id) + ' oleh ' + x.email; }).join('; ') +
+    '. Lepaskan dulu dari PIC tersebut.');
+}
+
+function bulanIni_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM');
 }
 
 function idKlienSemua_() {
@@ -241,9 +355,16 @@ function cariUser_(rows, email) {
     const r = rows[i];
     if (String(r[0]).trim().toLowerCase() !== email) continue;
     const kunci = r[7] instanceof Date ? r[7].getTime() : Number(r[7]) || 0;
+    const klien = [], sejak = {};
+    String(r[4] || '').split(',').forEach(function (x) {
+      const p = x.trim().split('@');
+      if (!p[0]) return;
+      klien.push(p[0]);
+      if (p[1]) sejak[p[0]] = p[1];
+    });
     return { email: email, nama: String(r[1]).replace(/^'/, ''), role: String(r[2]).trim(), status: String(r[3]).trim(),
-      klien: String(r[4] || '').split(',').map(function (x) { return x.trim(); }).filter(String),
-      pinHash: String(r[5] || ''), gagal: Number(r[6]) || 0, kunciSampai: kunci, baris: i + 1 };
+      klien: klien, sejak: sejak, pinHash: String(r[5] || ''), gagal: Number(r[6]) || 0, kunciSampai: kunci,
+      gantiPin: r[8] === true || String(r[8]).trim().toUpperCase() === 'TRUE', baris: i + 1 };
   }
   return null;
 }
@@ -268,6 +389,37 @@ function nilaiLogin_(u, cocok, sekarang) {
   return { ok: false, ubah: true, gagal: g, kunciSampai: 0, pesan: PESAN_SALAH };
 }
 
+/** Klien user lain (Staff) yang ikut diminta. */
+function bentrokKlien_(rows, emailSendiri, klien) {
+  emailSendiri = String(emailSendiri).trim().toLowerCase();
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const e = String(rows[i][0]).trim().toLowerCase();
+    if (!e || e === emailSendiri) continue;
+    cariUser_([[], rows[i]], e).klien.forEach(function (id) { if (klien.indexOf(id) !== -1) out.push({ id: id, email: e }); });
+  }
+  return out;
+}
+
+function perubahanPic_(lama, baru) {
+  return { lepas: lama.filter(function (x) { return baru.indexOf(x) === -1; }), tambah: baru.filter(function (x) { return lama.indexOf(x) === -1; }) };
+}
+
+/** Klien yang sudah dipegang mempertahankan bulan mulainya; klien baru diberi bulan ini. */
+function teksKlien_(klien, sejakLama, bulanIni) {
+  return klien.map(function (id) { return id + '@' + ((sejakLama || {})[id] || bulanIni); }).join(',');
+}
+
+/** null bila PIN baru boleh dipakai; selain itu pesan kesalahannya. */
+function validasiPinBaru_(pinLama, pinBaru) {
+  if (!/^\d{6}$/.test(pinBaru)) return 'PIN baru harus 6 digit angka.';
+  if (pinBaru === pinLama) return 'PIN baru tidak boleh sama dengan PIN dari Super Admin.';
+  if (/^(\d)\1{5}$/.test(pinBaru) || '0123456789'.indexOf(pinBaru) !== -1 || '9876543210'.indexOf(pinBaru) !== -1) {
+    return 'PIN terlalu mudah ditebak (angka sama atau berurutan). Pilih PIN lain.';
+  }
+  return null;
+}
+
 function validasiEmail_(email) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/.test(email) || email.length > 254) throw new Error('Format email tidak valid.');
@@ -287,4 +439,5 @@ function validasiUser_(data, idKlienValid) {
 }
 
 if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
-  nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_ };
+  nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_, bentrokKlien_: bentrokKlien_, teksKlien_: teksKlien_,
+  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_ };
