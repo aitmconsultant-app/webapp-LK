@@ -552,5 +552,5 @@ function hitungSaran_(sheet, isi) {
 if (typeof module !== 'undefined') {
   module.exports = { teksAman_: teksAman_, segmen_: segmen_, validasiTransaksi_: validasiTransaksi_, bangunBaris_: bangunBaris_,
     keForm_: keForm_, hitungSaran_: hitungSaran_, buktiAktif_: buktiAktif_, barisAktif_: barisAktif_,
-    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_, buktiMirip_: buktiMirip_, totalBukti_: totalBukti_, LAYOUT: LAYOUT };
+    siapkanBarang_: siapkanBarang_, barangDariIsi_: barangDariIsi_, buktiMirip_: buktiMirip_, totalBukti_: totalBukti_, normBukti_: normBukti_, LAYOUT: LAYOUT, CARA_BAYAR: CARA_BAYAR };
 }

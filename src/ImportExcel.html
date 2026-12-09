@@ -1,0 +1,283 @@
+<style>
+  .im-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; max-width: 1100px; }
+  .im-bar input, .im-bar select { padding: 4px; }
+  .im-tabel { border-collapse: collapse; width: 100%; max-width: 1100px; font-size: 14px; }
+  .im-tabel td { border-top: 1px solid #ddd; padding: 3px 4px; vertical-align: top; }
+  .im-tabel tbody { border-top: 2px solid #999; }
+  .im-tabel tbody.ok { background: #eef7ef; }
+  .im-tabel input { box-sizing: border-box; width: 100%; padding: 3px; }
+  .im-tabel input[type=checkbox] { width: auto; }
+  .im-kepala { display: grid; gap: 4px 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .im-kepala label { font-size: 12px; color: #444; }
+  .im-garis { border-collapse: collapse; width: 100%; }
+  .im-garis td { border: 0; padding: 1px 4px 1px 0; }
+  .im-err { color: #b33; font-size: 13px; margin-top: 4px; }
+  .im-asal { font-size: 12px; color: #666; }
+  .im-ok { font-weight: bold; white-space: nowrap; }
+  .im-saran { background: #fff7d6; border: 1px solid #c9a227; border-radius: 4px; padding: 4px 8px; margin-top: 4px; font-size: 13px; }
+</style>
+<script>
+/** Tahap A - Import Excel: unggah .xlsx -> tabel review -> admin edit -> Simpan bergelombang. Server: ImportExcel.js. */
+function initImportExcel(el) {
+  const PER_HAL = 50, GELOMBANG = 100; // GELOMBANG = IMPORT_MAKS_SIMPAN di server
+  const LABEL = { KAS: 'KAS', BANK: 'BANK', JM: 'JM', REGISTER_BELI: 'Register Beli', REGISTER_JUAL: 'Register Jual' };
+  const KEPALA = {
+    jurnal: [['tanggal', 'Tanggal', 'date'], ['noBukti', 'No. bukti'], ['uraian', 'Uraian'], ['pihak', 'Pihak'], ['catatan', 'Catatan']],
+    REGISTER_BELI: [['tanggal', 'Tanggal', 'date'], ['noBukti', 'No. bukti'], ['pihak', 'Supplier'], ['caraBayar', 'Cara bayar', 'bayar']],
+    REGISTER_JUAL: [['tanggal', 'Tanggal', 'date'], ['noBukti', 'No. invoice'], ['noFaktur', 'No. faktur'], ['pihak', 'Customer'],
+      ['caraBayar', 'Cara bayar', 'bayar'], ['noBukpot', 'No. bukpot'], ['tglBukpot', 'Tgl. bukpot', 'date']]
+  };
+  const GARIS = {
+    jurnal: [['akun', 'Akun COA', 'imCoa'], ['debet', 'Debet', 'num'], ['kredit', 'Kredit', 'num']],
+    register: [['kodeBarang', 'Kode barang', 'imBarang'], ['qty', 'Qty', 'num'], ['harga', 'Harga', 'num'], ['ppn', 'PPN', 'num'], ['pph22', 'PPh 22', 'num']]
+  };
+  const jurnal = function (d) { return ['KAS', 'BANK', 'JM'].indexOf(d.sheet) !== -1; };
+  let DRAFTS = [], NAMA_FILE = '', hal = 0, sibuk = false;
+  let NAMA_AKUN = {}, KODE_BARANG = {}, TAHUN = 0; // dari bacaImport: untuk cek cepat di browser setelah admin mengedit
+
+  el.innerHTML =
+    '<h2>Import Excel</h2>' +
+    '<p style="max-width:900px">Unggah file Excel (.xlsx) berisi banyak transaksi sekaligus. Semua bukti tampil di tabel di bawah untuk dicek dan diedit. ' +
+    'Klik centang (√) pada bukti yang sudah Anda pastikan benar; hanya bukti yang dicentang OK yang tersimpan saat Anda klik Simpan.</p>' +
+    '<div class="im-bar"><label>Klien <select id="imKlien"><option value="">Memuat daftar klien...</option></select></label>' +
+    '<button type="button" class="tombol-2" id="imFormat" disabled>Unduh format contoh</button></div>' +
+    '<div class="im-bar"><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="File Excel" disabled> ' +
+    '<button type="button" class="tombol" id="imBaca" disabled>Baca file</button></div>' +
+    '<div id="imPesan" class="it-pesan" role="status" hidden></div>' +
+    '<div id="imReview" hidden>' +
+    '<div class="im-bar" id="imRingkas"></div>' +
+    '<div class="im-bar"><label>Tampilkan <select id="imFilter"><option value="semua">Semua</option><option value="belum">Belum OK</option>' +
+    '<option value="ok">Sudah OK</option></select></label>' +
+    '<span>Ganti akun massal: <input id="imDari" list="imCoa" placeholder="dari kode" size="9" aria-label="Ganti dari akun"> → ' +
+    '<input id="imKe" list="imCoa" placeholder="ke kode" size="9" aria-label="Ganti ke akun"> <button type="button" class="tombol-2" id="imGanti">Terapkan</button></span></div>' +
+    '<div class="im-bar"><label class="im-ok"><input type="checkbox" id="imSemua"> Tandai semua</label></div>' +
+    '<div class="it-wrap"><table class="im-tabel" id="imTabel"></table></div>' +
+    '<div class="im-bar" id="imHal"></div>' +
+    '<div class="im-bar"><button type="button" class="tombol" id="imSimpan">Simpan</button></div></div>' +
+    '<datalist id="imCoa"></datalist><datalist id="imBarang"></datalist>';
+  const $ = function (id) { return document.getElementById(id); };
+
+  function h(tag, attr, anak) {
+    const x = document.createElement(tag);
+    Object.keys(attr || {}).forEach(function (k) { if (k in x) x[k] = attr[k]; else x.setAttribute(k, attr[k]); });
+    (anak || []).forEach(function (c) { if (c != null) x.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return x;
+  }
+  function pesan(tipe, teks) { const p = $('imPesan'); p.hidden = !teks; p.className = 'it-pesan ' + (tipe || ''); p.textContent = teks || ''; }
+  function gagal(e) { sibuk = false; tombol(); pesan('gagal', (e && e.message) || 'Terjadi kesalahan. Coba lagi.'); }
+  function siap() { return DRAFTS.filter(function (d) { return d.pilih && !d.error; }); }
+  const kode = function (v) { return String(v == null ? '' : v).trim().split(/\s/)[0]; };
+  /** Cek ulang di browser setelah edit (server tetap memeriksa semuanya saat Simpan). '' = tidak ada masalah yang terlihat. */
+  function cekLokal(d) {
+    if (!d.noBukti) return 'No. bukti wajib diisi.';
+    if (String(d.tanggal || '').slice(0, 4) !== String(TAHUN)) return 'Tanggal harus di dalam tahun buku ' + TAHUN + '.';
+    for (let i = 0; i < d.baris.length; i++) {
+      const b = d.baris[i], ke = 'Baris ' + (i + 1) + ': ';
+      if (jurnal(d) && kode(b.akun) && !NAMA_AKUN[kode(b.akun)])
+        return ke + 'akun ' + kode(b.akun) + ' tidak ada di COA klien. Akun baru hanya bisa ditambahkan Super Admin di tab COA klien.';
+      if (!jurnal(d) && kode(b.kodeBarang) && !KODE_BARANG[kode(b.kodeBarang)]) return ke + 'barang ' + kode(b.kodeBarang) + ' tidak ada di master barang.';
+    }
+    if (jurnal(d)) {
+      const t = d.baris.reduce(function (s, b) { return s + (Number(b.debet) || 0) * 100 - (Number(b.kredit) || 0) * 100; }, 0);
+      if (Math.round(t)) return 'Jurnal tidak seimbang: total Debet ≠ total Kredit.';
+    }
+    return '';
+  }
+  /** Saran tampil selama akun di bukti belum sama dengan riwayat; admin bebas tidak mengikutinya. */
+  function teksSaran(d) {
+    if (!d.saran) return '';
+    const lama = d.saran.akun.map(function (a) { return a.kode; }).sort().join(), kini = d.baris.map(function (b) { return kode(b.akun); }).filter(String).sort().join();
+    if (lama === kini) return '';
+    return 'Saran: transaksi dengan ' + d.saran.pihak + ' sebelumnya (' + d.saran.noBukti + ') memakai akun ' +
+      d.saran.akun.map(function (a) { return a.kode + ' ' + (NAMA_AKUN[a.kode] || '') + ' (' + (a.sisi === 'D' ? 'Debet' : 'Kredit') + ')'; }).join(', ') +
+      '. Boleh diikuti atau tidak, sesuai kebutuhan transaksi ini.';
+  }
+  function tombol() {
+    const ada = !!$('imKlien').value;
+    ['imFormat', 'imFile', 'imBaca'].forEach(function (id) { $(id).disabled = sibuk || !ada; });
+    ['imSemua', 'imGanti'].forEach(function (id) { $(id).disabled = sibuk; });
+    const ok = siap().length, masalah = DRAFTS.filter(function (d) { return d.error; }).length;
+    const lihat = terlihat().filter(function (d) { return !d.error; }), dicentang = lihat.filter(function (d) { return d.pilih; }).length;
+    $('imSemua').checked = !!lihat.length && dicentang === lihat.length;
+    $('imSemua').indeterminate = dicentang > 0 && dicentang < lihat.length;
+    $('imSimpan').disabled = sibuk || !ok;
+    $('imRingkas').textContent = NAMA_FILE + ': ' + DRAFTS.length + ' bukti — ' + ok + ' sudah OK, ' + (DRAFTS.length - ok) + ' belum' +
+      (masalah ? '. ' + masalah + ' bukti ditolak (catatan merah) dan baru bisa dicentang setelah diperbaiki' : '') + '.';
+  }
+
+  google.script.run.withSuccessHandler(function (list) {
+    const s = $('imKlien'); s.innerHTML = '';
+    s.appendChild(new Option(list.length ? '-- Pilih klien --' : 'Belum ada klien aktif', ''));
+    list.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
+  }).withFailureHandler(gagal).daftarKlienAktif(SESI);
+  let klienAktif = '';
+  $('imKlien').onchange = function () {
+    if (DRAFTS.length && !confirm('Draft import yang belum disimpan akan dibuang. Lanjutkan?')) { this.value = klienAktif; return; }
+    klienAktif = this.value; buang(); tombol();
+  };
+
+  $('imFormat').onclick = function () {
+    sibuk = true; tombol(); pesan('', 'Menyiapkan format contoh...');
+    google.script.run.withSuccessHandler(function (r) {
+      sibuk = false; tombol();
+      pesan('sukses', 'Format contoh siap (juga tersimpan di folder klien): ');
+      $('imPesan').appendChild(h('a', { href: r.unduh, target: '_blank', rel: 'noopener' }, [r.nama]));
+    }).withFailureHandler(gagal).formatImport(SESI, $('imKlien').value);
+  };
+
+  $('imBaca').onclick = function () {
+    const file = $('imFile').files[0];
+    if (!file) return pesan('gagal', 'Pilih file Excel (.xlsx) terlebih dahulu.');
+    if (!/\.xlsx$/i.test(file.name)) return pesan('gagal', 'Hanya file .xlsx yang diterima. File .xls lama: buka di Excel lalu Save As .xlsx.');
+    if (file.size > 10 * 1024 * 1024) return pesan('gagal', 'Ukuran file melebihi 10 MB. Pecah menjadi beberapa file.');
+    if (DRAFTS.length && !confirm('Draft import sebelumnya yang belum disimpan akan diganti. Lanjutkan?')) return;
+    sibuk = true; tombol(); pesan('', 'Membaca dan memeriksa file. File besar bisa 1-2 menit...');
+    const rd = new FileReader();
+    rd.onerror = function () { gagal({ message: 'File gagal dibaca di browser. Pilih ulang file.' }); };
+    rd.onload = function () {
+      google.script.run.withSuccessHandler(function (r) {
+        sibuk = false; $('imFile').value = '';
+        isiDaftar($('imCoa'), r.coa); isiDaftar($('imBarang'), r.barang);
+        NAMA_AKUN = {}; r.coa.forEach(function (a) { NAMA_AKUN[a.kode] = a.nama; });
+        KODE_BARANG = {}; r.barang.forEach(function (b) { KODE_BARANG[b.kode] = true; });
+        TAHUN = r.tahun;
+        NAMA_FILE = file.name;
+        DRAFTS = r.drafts.map(function (d) { d.pilih = false; return d; });
+        hal = 0;
+        if (!DRAFTS.length) { pesan('gagal', 'Tidak ada transaksi yang terbaca. Pastikan nama tab (KAS, BANK, JM, REGISTER_BELI, REGISTER_JUAL) dan baris judul kolom sesuai format contoh.' +
+          (r.diabaikan.length ? ' Tab diabaikan: ' + r.diabaikan.join('; ') : '')); tombol(); return; }
+        pesan(r.diabaikan.length ? 'gagal' : '', r.diabaikan.length ? 'Tab diabaikan: ' + r.diabaikan.join('; ') : '');
+        $('imReview').hidden = false; tampil();
+      }).withFailureHandler(gagal).bacaImport(SESI, $('imKlien').value, { nama: file.name, base64: String(rd.result).split(',')[1] || '' });
+    };
+    rd.readAsDataURL(file);
+  };
+  function isiDaftar(dl, list) {
+    dl.innerHTML = '';
+    list.forEach(function (x) { dl.appendChild(h('option', { value: x.kode, label: x.kode + ' - ' + x.nama })); });
+  }
+
+  // ---- tabel review
+  $('imFilter').onchange = function () { hal = 0; tampil(); };
+  function terlihat() {
+    const f = $('imFilter').value;
+    return DRAFTS.filter(function (d) { return f === 'semua' || (f === 'ok') === d.pilih; });
+  }
+  function tampil() {
+    const list = terlihat(), maksHal = Math.max(0, Math.ceil(list.length / PER_HAL) - 1);
+    hal = Math.min(hal, maksHal);
+    const t = $('imTabel'); t.innerHTML = '';
+    list.slice(hal * PER_HAL, (hal + 1) * PER_HAL).forEach(function (d) { t.appendChild(blok(d)); });
+    const nav = $('imHal'); nav.innerHTML = '';
+    if (maksHal > 0) {
+      nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === 0, onclick: function () { hal--; tampil(); } }, ['‹ Sebelumnya']));
+      nav.appendChild(h('span', {}, ['Halaman ' + (hal + 1) + ' dari ' + (maksHal + 1)]));
+      nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === maksHal, onclick: function () { hal++; tampil(); } }, ['Berikutnya ›']));
+    }
+    tombol();
+  }
+  function ubah(d) { d.error = cekLokal(d); if (d.error) d.pilih = false; }
+  function input(d, obj, f, jenis, label) {
+    const x = h('input', { type: jenis === 'date' ? 'date' : jenis === 'num' ? 'number' : 'text', value: obj[f] == null ? '' : obj[f], 'aria-label': label });
+    if (jenis === 'num') x.step = 'any';
+    if (jenis === 'imCoa' || jenis === 'imBarang') x.setAttribute('list', jenis);
+    if (jenis === 'bayar') x.setAttribute('list', 'imBayar');
+    x.onchange = function () { obj[f] = jenis === 'num' && x.value !== '' ? Number(x.value) : x.value.trim(); ubah(d); segarkan(d, tb); };
+    let tb; x.ikat = function (b) { tb = b; };
+    return x;
+  }
+  function segarkan(d, tb) {
+    tb.className = d.pilih ? 'ok' : '';
+    tb.querySelector('.im-err').textContent = d.error || '';
+    const cb = tb.querySelector('input[type=checkbox]'); cb.checked = d.pilih; cb.disabled = !!d.error;
+    const sr = tb.querySelector('.im-saran'), t = teksSaran(d); sr.hidden = !t; sr.textContent = t;
+    tombol();
+  }
+  function blok(d) {
+    const tb = h('tbody', { className: d.pilih ? 'ok' : '' }), ikat = [];
+    const kepala = h('div', { className: 'im-kepala' });
+    KEPALA[jurnal(d) ? 'jurnal' : d.sheet].forEach(function (k) {
+      const x = input(d, d, k[0], k[2], k[1]); ikat.push(x);
+      kepala.appendChild(h('label', {}, [k[1], x]));
+    });
+    const kol = GARIS[jurnal(d) ? 'jurnal' : 'register'];
+    const garis = h('table', { className: 'im-garis' });
+    function gambarGaris() {
+      garis.innerHTML = '';
+      garis.appendChild(h('tr', {}, kol.map(function (k) { return h('td', { className: 'im-asal' }, [k[1]]); }).concat([h('td')])));
+      d.baris.forEach(function (b, i) {
+        const tr = h('tr');
+        kol.forEach(function (k) { const x = input(d, b, k[0], k[2], k[1] + ' baris ' + (i + 1)); x.ikat(tb); tr.appendChild(h('td', {}, [x])); });
+        tr.appendChild(h('td', {}, [h('button', { type: 'button', className: 'tombol-hapus', title: 'Hapus baris', 'aria-label': 'Hapus baris ' + (i + 1),
+          onclick: function () { d.baris.splice(i, 1); ubah(d); gambarGaris(); segarkan(d, tb); } }, ['×'])]));
+        garis.appendChild(tr);
+      });
+    }
+    gambarGaris();
+    const pilih = h('input', { type: 'checkbox', checked: d.pilih, disabled: !!d.error, 'aria-label': 'OK, simpan bukti ' + (d.noBukti || d.asal),
+      onchange: function () { d.pilih = this.checked; segarkan(d, tb); } });
+    tb.appendChild(h('tr', {}, [
+      h('td', { style: 'width:130px' }, [h('label', { className: 'im-ok' }, [pilih, ' OK']),
+        h('div', {}, [h('b', {}, [LABEL[d.sheet] || d.sheet])]), h('div', { className: 'im-asal' }, [d.asal || '']),
+        h('div', { className: 'im-err' }, [d.error || ''])]),
+      h('td', {}, [kepala, garis,
+        h('button', { type: 'button', className: 'tombol-2', style: 'font-size:12px;padding:2px 8px',
+          onclick: function () { d.baris.push({}); ubah(d); gambarGaris(); segarkan(d, tb); } }, ['+ baris']),
+        h('div', { className: 'im-saran', hidden: !teksSaran(d) }, [teksSaran(d)])])
+    ]));
+    ikat.forEach(function (x) { x.ikat(tb); });
+    return tb;
+  }
+  el.appendChild(h('datalist', { id: 'imBayar' }, ['Kas', 'Bank', 'Kredit'].map(function (c) { return h('option', { value: c }); })));
+
+  $('imGanti').onclick = function () {
+    const dari = $('imDari').value.trim().split(/\s/)[0], ke = $('imKe').value.trim().split(/\s/)[0];
+    if (!dari || !ke) return pesan('gagal', 'Isi kode akun asal dan kode akun pengganti.');
+    let n = 0;
+    DRAFTS.forEach(function (d) {
+      if (!jurnal(d)) return;
+      d.baris.forEach(function (b) { if (String(b.akun || '').split(/\s/)[0] === dari) { b.akun = ke; n++; ubah(d); } });
+    });
+    pesan(n ? 'sukses' : 'gagal', n ? n + ' baris diganti dari akun ' + dari + ' ke ' + ke + '.' : 'Tidak ada baris dengan akun ' + dari + '.');
+    tampil();
+  };
+
+  const bersih = function (d) { const x = Object.assign({}, d); delete x.error; delete x.pilih; delete x.asal; delete x.saran; return x; };
+  // Tandai semua = semua bukti yang sesuai filter "Tampilkan", di semua halaman.
+  $('imSemua').onchange = function () {
+    const c = this.checked;
+    terlihat().forEach(function (d) { d.pilih = c && !d.error; });
+    tampil();
+  };
+
+  $('imSimpan').onclick = function () {
+    const antre = siap();
+    if (!antre.length) return;
+    sibuk = true; tombol();
+    let berhasil = 0, gagalN = 0;
+    (function kirim(mulai) {
+      if (mulai >= antre.length) {
+        sibuk = false;
+        DRAFTS = DRAFTS.filter(function (d) { return !d.tersimpan; });
+        pesan(gagalN ? 'gagal' : 'sukses', berhasil + ' bukti tersimpan.' + (gagalN ? ' ' + gagalN + ' bukti ditolak (centang OK dilepas); perbaiki sesuai catatan merah lalu centang OK lagi.' : ''));
+        if (!DRAFTS.length) { $('imReview').hidden = true; } else tampil();
+        tombol(); return;
+      }
+      const g = antre.slice(mulai, mulai + GELOMBANG);
+      pesan('', 'Menyimpan ' + Math.min(mulai + GELOMBANG, antre.length) + ' dari ' + antre.length + ' bukti...');
+      google.script.run.withSuccessHandler(function (hasil) {
+        hasil.forEach(function (r, i) { if (r && r.ok) { g[i].tersimpan = true; berhasil++; } else { g[i].error = (r && r.error) || 'Gagal disimpan.'; g[i].pilih = false; gagalN++; } });
+        kirim(mulai + GELOMBANG);
+      }).withFailureHandler(function (e) {
+        // gelombang ini gagal total (mis. koneksi): yang sudah tersimpan dibuang dari tabel, sisanya tetap untuk dicoba lagi
+        DRAFTS = DRAFTS.filter(function (d) { return !d.tersimpan; });
+        gagal({ message: berhasil + ' bukti sudah tersimpan, lalu terhenti: ' + ((e && e.message) || 'kesalahan tidak diketahui') + ' Klik Simpan lagi untuk melanjutkan sisanya.' });
+        tampil();
+      }).simpanImport(SESI, $('imKlien').value, g.map(bersih), NAMA_FILE);
+    })(0);
+  };
+
+  function buang() { DRAFTS = []; NAMA_FILE = ''; $('imReview').hidden = true; $('imTabel').innerHTML = ''; pesan(); }
+  tombol();
+}
+</script>
