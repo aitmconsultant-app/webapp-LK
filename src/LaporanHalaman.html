@@ -35,7 +35,10 @@ function initLaporan(el) {
     '<div id="lpHasil" hidden>' +
     '<p id="lpExport" hidden>Unduh laporan yang sedang ditampilkan: ' +
     '<button type="button" class="tombol-2" data-jenis="xlsx">Excel (.xlsx)</button> ' +
-    '<button type="button" class="tombol-2" data-jenis="pdf">PDF</button></p>' +
+    '<button type="button" class="tombol-2" data-jenis="pdf">PDF</button><br>' +
+    'Tampilan akhir (siap cetak/kirim ke klien, hanya angka tanpa rumus): ' +
+    '<button type="button" class="tombol" data-jenis="pdf" data-akhir="1">PDF tampilan akhir</button> ' +
+    '<button type="button" class="tombol-2" data-jenis="xlsx" data-akhir="1">Excel tampilan akhir</button></p>' +
     '<p id="lpUnduh" hidden></p>' +
     '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div>' +
     // Untuk operator: memastikan rumus antar-laporan cocok. Disembunyikan supaya tidak membingungkan pembaca laporan.
@@ -111,7 +114,7 @@ function initLaporan(el) {
   let tampil = null; // hasil Tampilkan terakhir: export memakai klien/periode/format yang sama dengan yang dilihat user
   $('lpKlien').onchange = function () { $('lpHasil').hidden = true; tampil = null; };
   $('lpExport').querySelectorAll('button').forEach(function (btn) { btn.onclick = function () {
-    const jenis = btn.dataset.jenis, unduh = $('lpUnduh'), semua = $('lpExport').querySelectorAll('button');
+    const jenis = btn.dataset.jenis, akhir = !!btn.dataset.akhir, unduh = $('lpUnduh'), semua = $('lpExport').querySelectorAll('button');
     const nyala = function (v) { semua.forEach(function (b) { b.disabled = !v; }); };
     nyala(false); unduh.hidden = true; tampilPesan('Membuat file ' + (jenis === 'pdf' ? 'PDF' : 'Excel') + '... (bisa 30-60 detik)', true);
     google.script.run.withSuccessHandler(function (h) {
@@ -121,7 +124,7 @@ function initLaporan(el) {
       const b = document.createElement('a'); b.href = h.url; b.target = '_blank'; b.rel = 'noopener'; b.textContent = 'buka di Drive';
       unduh.append(a, ' · ', b); unduh.hidden = false;
     }).withFailureHandler(function (e) { nyala(true); tampilPesan(e.message, false); })
-      .exportLaporan(SESI, tampil.idKlien, tampil.periode, tampil.format, jenis);
+      [akhir ? 'exportLaporanAkhir' : 'exportLaporan'](SESI, tampil.idKlien, tampil.periode, tampil.format, jenis);
   }; });
   google.script.run.withSuccessHandler(function (list) {
     const pilih = $('lpKlien');
