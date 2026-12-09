@@ -1,0 +1,127 @@
+<style>
+  .mc-cari { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; max-width: 1000px; margin: 8px 0 16px; }
+  .mc-cari label:first-child { flex: 1 1 360px; }
+  .mc-form { display: grid; gap: 12px; max-width: 1000px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin-bottom: 20px; }
+  .mc-form .penuh { grid-column: 1 / -1; }
+  .mc-form fieldset { border: 1px solid #ccc; border-radius: 4px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .mc-form fieldset label { display: flex; gap: 6px; font-weight: normal; align-items: center; }
+  .mc-tabel { border-collapse: collapse; width: 100%; max-width: 1000px; background: #fff; }
+  .mc-tabel th, .mc-tabel td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  .mc-tabel th { background: #1f3a5f; color: #fff; }
+  .mc-tabel tr.nonaktif td { color: #888; background: #f3f3f3; }
+  .mc-tabel small { display: block; color: #8a5a00; }
+  .mc-pesan { margin: 12px 0; padding: 12px; border-radius: 4px; max-width: 1000px; }
+  .mc-pesan.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
+  .mc-pesan.gagal { background: #fbe4e4; border: 1px solid #b33; }
+</style>
+<script>
+/**
+ * Master COA: Super Admin menambah / mengubah / menonaktifkan akun MASTER_COA; Staff hanya melihat akun aktif.
+ * Kotak cari = input + datalist: klik untuk daftar, atau ketik kode / nama untuk menyaring tabel.
+ */
+function initMasterCoa(el, superAdmin) {
+  const JENIS = ['DAGANG', 'JASA', 'MANUFAKTUR', 'SEMUA'];
+  el.innerHTML = '<h2>' + (superAdmin ? 'Master COA' : 'Daftar COA') + '</h2>' +
+    (superAdmin ? '<p>Perubahan berlaku untuk klien yang dibuat sesudahnya. COA klien yang sudah ada tidak ikut berubah.</p>' +
+      '<form id="mcForm" class="mc-form" hidden><h3 class="penuh" style="margin:0" id="mcJudul"></h3>' +
+      '<label>Kode <input id="mcKode" required maxlength="20" inputmode="numeric"></label>' +
+      '<label class="penuh">Deskripsi <input id="mcNama" required maxlength="100"></label>' +
+      '<label>Kategori <input id="mcKategori" list="mcDaftarKategori" required maxlength="60"></label>' +
+      '<datalist id="mcDaftarKategori"></datalist>' +
+      '<label>Saldo normal <select id="mcSaldo"><option value="D">D (Debit)</option><option value="K">K (Kredit)</option></select></label>' +
+      '<fieldset class="penuh"><legend>Jenis usaha</legend>' + JENIS.map(function (j) {
+        return '<label><input type="checkbox" name="mcJenis" value="' + j + '"> ' + j + '</label>';
+      }).join('') + '</fieldset>' +
+      '<p class="penuh" style="margin:0"><button class="tombol" id="mcSimpan">Simpan</button> ' +
+      '<button type="button" class="tombol-2" id="mcBatal">Batal</button></p></form>' : '') +
+    '<div id="mcPesan" class="mc-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<div class="mc-cari"><label>Cari COA <input id="mcCari" list="mcDaftar" placeholder="Klik untuk daftar, atau ketik kode / nama akun" autocomplete="off"></label>' +
+    '<datalist id="mcDaftar"></datalist>' +
+    '<label>Jenis usaha <select id="mcFilter"><option value="">Semua</option><option>DAGANG</option><option>JASA</option><option>MANUFAKTUR</option></select></label>' +
+    '<button type="button" class="tombol-2" id="mcMuat">Muat ulang</button>' +
+    (superAdmin ? ' <button type="button" class="tombol" id="mcTambah">Tambah COA</button>' : '') + '</div>' +
+    '<div class="it-wrap"><table class="mc-tabel"><thead><tr><th>Kode</th><th>Deskripsi</th><th>Jenis Usaha</th>' +
+    (superAdmin ? '<th></th>' : '') + '</tr></thead><tbody id="mcIsi"><tr><td colspan="4">Memuat...</td></tr></tbody></table></div>';
+  const $ = function (id) { return el.querySelector('#' + id); };
+  let COA = [], edit = null;
+  const label = function (c) { return c.kode + ' — ' + c.nama; };
+
+  function pesan(teks, sukses) {
+    const p = $('mcPesan'); p.hidden = !teks; p.textContent = teks || ''; p.className = 'mc-pesan ' + (sukses ? 'sukses' : 'gagal');
+  }
+  function tombol(teks, aria, aksi) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = teks;
+    b.setAttribute('aria-label', aria); b.onclick = aksi; return b;
+  }
+
+  function gambar() {
+    const q = $('mcCari').value.trim().toLowerCase(), f = $('mcFilter').value;
+    const tb = $('mcIsi'); tb.textContent = '';
+    const tampil = COA.filter(function (c) {
+      return (!q || label(c).toLowerCase().indexOf(q) !== -1) && (!f || c.jenis.indexOf(f) !== -1 || c.jenis.indexOf('SEMUA') !== -1);
+    });
+    if (!tampil.length) { tb.insertRow().insertCell().textContent = 'Tidak ada COA yang cocok.'; tb.rows[0].cells[0].colSpan = 4; return; }
+    tampil.forEach(function (c) {
+      const tr = tb.insertRow(); if (!c.aktif) tr.className = 'nonaktif';
+      tr.insertCell().textContent = c.kode;
+      const td = tr.insertCell(); td.textContent = c.nama;
+      if (!c.aktif) { const s = document.createElement('small'); s.textContent = 'Nonaktif'; td.appendChild(s); }
+      tr.insertCell().textContent = c.jenis.join(', ');
+      if (!superAdmin) return;
+      const aksi = tr.insertCell();
+      aksi.appendChild(tombol('Edit', 'Edit ' + c.kode, function () { bukaForm(c); }));
+      aksi.appendChild(document.createTextNode(' '));
+      aksi.appendChild(tombol(c.aktif ? 'Nonaktifkan' : 'Aktifkan', (c.aktif ? 'Nonaktifkan ' : 'Aktifkan ') + c.kode, function () {
+        if (c.aktif && !confirm('Nonaktifkan ' + label(c) + '? Akun ini tidak akan disalin ke klien baru.')) return;
+        simpan(Object.assign({}, c, { kodeLama: c.kode, status: c.aktif ? 'Nonaktif' : 'Aktif' }), this);
+      }));
+    });
+  }
+  function isiDaftar() {
+    const dl = $('mcDaftar'); dl.textContent = '';
+    COA.forEach(function (c) { const o = document.createElement('option'); o.value = label(c); dl.appendChild(o); });
+    if (!superAdmin) return;
+    const dk = $('mcDaftarKategori'); dk.textContent = '';
+    COA.map(function (c) { return c.kategori; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; }).sort()
+      .forEach(function (k) { const o = document.createElement('option'); o.value = k; dk.appendChild(o); });
+  }
+  function terima(d) { COA = d.coa; isiDaftar(); gambar(); }
+  function muat() {
+    google.script.run.withSuccessHandler(terima).withFailureHandler(function (e) { pesan(e.message, false); }).daftarCoa(SESI);
+  }
+
+  function bukaForm(c) {
+    edit = c || null; pesan('');
+    $('mcForm').reset(); $('mcForm').hidden = false;
+    $('mcJudul').textContent = c ? 'Edit COA ' + c.kode : 'Tambah COA';
+    $('mcKode').value = c ? c.kode : ''; $('mcNama').value = c ? c.nama : '';
+    $('mcKategori').value = c ? c.kategori : ''; $('mcSaldo').value = c && c.saldoNormal === 'K' ? 'K' : 'D';
+    el.querySelectorAll('[name=mcJenis]').forEach(function (x) { x.checked = !!c && c.jenis.indexOf(x.value) !== -1; });
+    $('mcKode').focus();
+  }
+  function simpan(data, btn) {
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(function (d) {
+      btn.disabled = false; $('mcForm').hidden = true; edit = null;
+      pesan('COA ' + data.kode + ' tersimpan.', true); terima(d);
+    }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).simpanCoa(SESI, data);
+  }
+
+  if (superAdmin) {
+    $('mcTambah').onclick = function () { bukaForm(null); };
+    $('mcBatal').onclick = function () { $('mcForm').hidden = true; edit = null; pesan(''); };
+    $('mcForm').onsubmit = function (ev) {
+      ev.preventDefault();
+      simpan({ baris: edit ? edit.baris : 0, kodeLama: edit ? edit.kode : '', kode: $('mcKode').value, nama: $('mcNama').value,
+        kategori: $('mcKategori').value, saldoNormal: $('mcSaldo').value, status: edit && !edit.aktif ? 'Nonaktif' : 'Aktif',
+        jenis: Array.prototype.filter.call(el.querySelectorAll('[name=mcJenis]'), function (x) { return x.checked; })
+          .map(function (x) { return x.value; }) }, $('mcSimpan'));
+    };
+  }
+  $('mcCari').oninput = gambar;
+  $('mcFilter').onchange = gambar;
+  $('mcMuat').onclick = function () { pesan(''); muat(); };
+  muat();
+}
+</script>

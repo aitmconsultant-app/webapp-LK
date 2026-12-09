@@ -43,6 +43,7 @@
   <?!= include_('KoreksiHalaman') ?>
   <?!= include_('LaporanHalaman') ?>
   <?!= include_('KelolaUser') ?>
+  <?!= include_('MasterCoaHalaman') ?>
 </head>
 <body>
   <div id="masuk" class="masuk" hidden>
@@ -123,7 +124,7 @@
       document.getElementById('masuk').hidden = true;
       document.getElementById('masukPin').value = '';
       nav.textContent = ''; main.textContent = '';
-      MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Import Excel', 'Proses', 'Koreksi Fiskal', 'Laporan'].concat(info.role === 'Super Admin' ? ['Kelola User'] : []);
+      MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Import Excel', 'Proses', 'Koreksi Fiskal', 'Laporan', info.role === 'Super Admin' ? 'Master COA' : 'Daftar COA'].concat(info.role === 'Super Admin' ? ['Kelola User'] : []);
       MENU.forEach(function (nama, i) {
         const btn = document.createElement('button');
         btn.textContent = nama;
@@ -147,7 +148,8 @@
       initProses(main.children[4]);
       initKoreksi(main.children[5]);
       initLaporan(main.children[6]);
-      if (info.role === 'Super Admin') initKelolaUser(main.children[7]);
+      initMasterCoa(main.children[7], info.role === 'Super Admin');
+      if (info.role === 'Super Admin') initKelolaUser(main.children[8]);
       buka(0);
     }
     function buka(idx) {
