@@ -45,7 +45,8 @@ const tabs = {
   Lain: [['x']]
 };
 const k = I.kelompokkanImport_(tabs);
-assert.deepStrictEqual(k.diabaikan, ['Lain (nama tab tidak dikenal)']);
+assert.deepStrictEqual(k.diabaikan, []);
+assert.deepStrictEqual(k.perluAi.map((t) => t.nama), ['Lain']); // tab tak dikenal -> dibaca AI (Tahap B)
 assert.deepStrictEqual(k.drafts.map((d) => [d.sheet, d.noBukti, d.asal]), [
   ['KAS', 'KK-01', 'KAS baris 2-3'], ['KAS', 'KK-02', 'KAS baris 4-5'], ['KAS', 'KK-03', 'KAS baris 7-8'], ['KAS', '', 'KAS baris 9'],
   ['REGISTER_BELI', 'PB-1', 'Register Beli baris 2']]);
@@ -82,5 +83,84 @@ assert.strictEqual(I.saranImport_(k.drafts[4], riwayat), null); // register: tid
 const dgnSaran = I.periksaImport_([Object.assign({}, kk1, { noBukti: 'KK-10' })], { KAS: Object.assign({}, ctx, { saran: riwayat }) })[0];
 assert.strictEqual(dgnSaran.error, '');
 assert.strictEqual(dgnSaran.saran.noBukti, 'KK-LAMA');
+
+// ================= Tahap B: format bebas dibaca lewat peta kolom dari AI
+assert.strictEqual(I.indeksKolom_('A'), 0);
+assert.strictEqual(I.indeksKolom_('n'), 13);
+assert.strictEqual(I.indeksKolom_('AB'), 27);
+assert.strictEqual(I.indeksKolom_('1'), -1);
+assert.strictEqual(I.hurufKolom_(27), 'AB');
+// judul jurnal tanpa kolom Akun (bentuk LKH) tidak dianggap format baku -> ke AI
+assert.deepStrictEqual(I.kelompokkanImport_({ KAS: [['TANGGAL', 'NO. BUKTI', 'URAIAN', 'DEBET', 'KREDIT'], ['2026-01-01', '', 'x', 5, '']] }).perluAi.map((t) => t.nama), ['KAS']);
+
+// contoh untuk AI: hanya baris berisi, sel kosong dibuang, nomor baris asli
+const lkh = [
+  [null, null, null, null, null, 'LAPORAN KAS HARIAN'],
+  [],
+  [null, 'KODE', null, null, null, 'TANGGAL', 'NO. BUKTI', 'URAIAN', 'NAMA PERKIRAAN', 'KODE', null, null, 'DEBET', 'KREDIT'],
+  ['BULAN', 'DEBET', 'KREDIT', null, null, null, null, null, null, 'PERK SEHARUSNYA', 'PERK LAMA', 'KAS'],
+  [1, '7701 1', '1101 1', 5400000, null, '2026-01-31', null, 'Gaji Karyawan', 'BEBAN GAJI STAFF', 7701, null, 1101, null, 5400000],
+  [1, '1101 1', '4101 1', 2000000, null, '', null, 'Penjualan tunai', 'PENJUALAN', 4101, null, 1101, 2000000, null],
+  [null, null, null, null, null, '2026-02-01', null, 'Saldo akhir Januari', null, null, null, null, 9999, null],
+  [null, null, null, null, null, '2026-02-02', null, 'kosong', null, 6611, null, 1101, null, null],
+  [2, '6620 2', '1101 2', 300000, null, '2026-02-03', 'BKK-7', 'Listrik', 'BEBAN LISTRIK', 6620, null, 1101, null, 300000],
+  [2, '6621 2', '1101 2', 100000, null, '2026-02-03', 'BKK-7', 'Air', 'BEBAN AIR', 6621, null, 1101, null, 100000]
+];
+const contoh = I.contohTabAi_([{ nama: 'KAS', rows: lkh }]);
+assert.match(contoh, /^=== TAB "KAS" \(10 baris\) ===\nbaris 1: F=LAPORAN KAS HARIAN\nbaris 3: B=KODE \| F=TANGGAL/);
+assert.doesNotMatch(contoh, /baris 2:/);
+
+// jawaban AI diperiksa: jenis/bentuk/kolom/peran wajib
+const jawab = { tab: [
+  { nama: 'KAS', jenis: 'KAS', bentuk: 'tunggal', barisJudul: 4, kolom: { tanggal: 'F', noBukti: 'G', uraian: 'H', namaAkun: 'I', akunLawan: 'J', akunKas: 'L', masuk: 'M', keluar: 'N', ngawur: 'Z' }, keterangan: 'Kas harian satu sisi' },
+  { nama: 'NRC', jenis: 'ABAIKAN' },
+  { nama: 'X', jenis: 'KAS', bentuk: 'jurnal', barisJudul: 1, kolom: { tanggal: 'A', akun: '??' } },
+  { nama: 'Y', jenis: 'KAS', bentuk: 'tunggal', barisJudul: 1, kolom: { tanggal: 'A', akunLawan: 'B', masuk: 'C' } },
+  { nama: 'Z', jenis: 'HUTANG', bentuk: 'jurnal' }] };
+const peta = I.bacaPetaAi_(jawab, ['KAS', 'NRC', 'X', 'Y', 'Z', 'Hilang']);
+assert.deepStrictEqual(peta.KAS, { jenis: 'KAS', bentuk: 'tunggal', baris: 3, akunKasTetap: '', keterangan: 'Kas harian satu sisi',
+  peta: { tanggal: 5, noBukti: 6, uraian: 7, namaAkun: 8, akunLawan: 9, akunKas: 11, masuk: 12, keluar: 13 } });
+assert.match(peta.NRC.abaikan, /bukan daftar transaksi/);
+assert.match(peta.X.abaikan, /tidak menemukan kolom akun, debet\/kredit/);
+assert.match(peta.Y.abaikan, /akun kas\/bank/);
+assert.match(peta.Z.abaikan, /tidak dikenal: HUTANG/);
+assert.match(peta.Hilang.abaikan, /tidak terbaca AI/);
+
+// bentuk tunggal -> jurnal dua sisi, nomor otomatis lanjut dari yang sudah ada, baris saldo & tanpa nilai dilewati
+const nomor = {};
+const u = I.ubahTabAi_('KAS', lkh, peta.KAS, { tahun: 2026, buktiAktif: { 'KAS-2026-0004': true, 'KK-1': true }, nomor: nomor });
+assert.strictEqual(u.dilewati, 2);
+assert.deepStrictEqual(u.drafts.map((d) => [d.noBukti, d.tanggal, d.asal]), [
+  ['KAS-2026-0005', '2026-01-31', 'KAS baris 5'], ['KAS-2026-0006', '2026-01-31', 'KAS baris 6'], ['BKK-7', '2026-02-03', 'KAS baris 9-10']]);
+assert.deepStrictEqual(u.drafts[0].baris, [{ akun: '7701', debet: 5400000, kredit: '' }, { akun: '1101', debet: '', kredit: 5400000 }]);
+assert.deepStrictEqual(u.drafts[1].baris, [{ akun: '1101', debet: 2000000, kredit: '' }, { akun: '4101', debet: '', kredit: 2000000 }]);
+assert.deepStrictEqual(u.drafts[2].baris, [{ akun: '6620', debet: 300000, kredit: '' }, { akun: '1101', debet: '', kredit: 400000 }, { akun: '6621', debet: 100000, kredit: '' }]);
+assert.strictEqual(u.drafts[0].contoh, 'Gaji Karyawan / BEBAN GAJI STAFF');
+assert.ok(u.drafts.every((d) => d.ai && d.error === ''));
+assert.strictEqual(nomor['KAS-2026-'], 6); // tab berikutnya ke KAS melanjutkan 0007
+
+// bentuk duaAkun: kolom akun debet & kredit per baris
+const p2 = I.bacaPetaAi_({ tab: [{ nama: 'KAS', jenis: 'KAS', bentuk: 'duaAkun', barisJudul: 4, kolom: { tanggal: 'F', uraian: 'H', akunDebet: 'B', akunKredit: 'C', nilai: 'D' } }] }, ['KAS']).KAS;
+const u2 = I.ubahTabAi_('KAS', lkh, p2, { tahun: 2026, buktiAktif: {}, nomor: {} });
+assert.deepStrictEqual(u2.drafts.slice(0, 2).map((d) => d.baris), [
+  [{ akun: '7701', debet: 5400000, kredit: '' }, { akun: '1101', debet: '', kredit: 5400000 }],
+  [{ akun: '1101', debet: 2000000, kredit: '' }, { akun: '4101', debet: '', kredit: 2000000 }]]);
+// draft AI lolos validasi yang sama dengan input manual
+const ctxAi = { KAS: { tahun: 2026, akunAktif: { 1101: 1, 6620: 1, 6621: 1, 4101: 1 }, barangAktif: {}, buktiAktif: {} } };
+const cekAi = I.periksaImport_(u.drafts, ctxAi);
+assert.deepStrictEqual(cekAi.map((d) => d.error === ''), [false, true, true]); // 7701 tidak ada di COA
+// bentuk jurnal dari AI memakai pengelompokan per No. Bukti, asal memakai nama tab di file
+const pj = { jenis: 'JM', bentuk: 'jurnal', baris: 0, peta: { tanggal: 0, noBukti: 1, akun: 2, debet: 3, kredit: 4 } };
+const uj = I.ubahTabAi_('Jurnal Umum', [['tgl', 'no', 'perk', 'D', 'K'], ['2026-03-01', 'JU-1', 6611, 5, ''], ['', '', 1101, '', 5]], pj, { tahun: 2026, nomor: {} });
+assert.deepStrictEqual(uj.drafts.map((d) => [d.sheet, d.noBukti, d.asal, d.ai]), [['JM', 'JU-1', 'Jurnal Umum baris 2-3', true]]);
+
+// kode akun asing -> saran AI hanya ke kode COA yang ada
+const asing = I.kodeAsingImport_(cekAi, ctxAi.KAS.akunAktif);
+assert.deepStrictEqual(asing, [{ kode: '7701', jumlah: 1, contoh: ['Gaji Karyawan / BEBAN GAJI STAFF'] }]);
+const coa = [{ kode: '6105', nama: 'Biaya Gaji' }, { kode: '1101', nama: 'Kas' }];
+assert.deepStrictEqual(I.bacaSaranAkunAi_({ saran: [{ dari: '7701', ke: '6105', alasan: 'gaji' }, { dari: '7701', ke: '1101' }, { dari: '8888', ke: '6105' }] }, asing, coa),
+  [{ dari: '7701', ke: '6105', nama: 'Biaya Gaji', jumlah: 1, contoh: 'Gaji Karyawan / BEBAN GAJI STAFF', alasan: 'gaji' }]);
+assert.deepStrictEqual(I.bacaSaranAkunAi_({ saran: [{ dari: '7701', ke: '9999' }] }, asing, coa), []); // kode karangan AI dibuang
+assert.deepStrictEqual(I.bacaSaranAkunAi_(null, asing, coa), []);
 
 console.log('importExcel.test.js OK');

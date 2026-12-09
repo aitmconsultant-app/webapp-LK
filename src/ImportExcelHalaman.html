@@ -1,6 +1,7 @@
 <style>
   .im-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; max-width: 1100px; }
   .im-bar input, .im-bar select { padding: 4px; }
+  .im-bar label, label.im-ok { display: inline-flex; align-items: center; gap: 6px; } /* label global display:grid menumpuk centang di atas teks */
   .im-tabel { border-collapse: collapse; width: 100%; max-width: 1100px; font-size: 14px; }
   .im-tabel td { border-top: 1px solid #ddd; padding: 3px 4px; vertical-align: top; }
   .im-tabel tbody { border-top: 2px solid #999; }
@@ -14,6 +15,11 @@
   .im-err { color: #b33; font-size: 13px; margin-top: 4px; }
   .im-asal { font-size: 12px; color: #666; }
   .im-ok { font-weight: bold; white-space: nowrap; }
+  .im-ai { background: #fff7d6; border: 1px solid #c9a227; border-radius: 4px; padding: 8px 12px; margin: 8px 0; max-width: 1100px; font-size: 14px; }
+  .im-ai ul { margin: 4px 0 8px 18px; padding: 0; }
+  .im-ai li { margin: 3px 0; }
+  .im-ai .tombol-2 { font-size: 13px; padding: 2px 8px; margin-left: 6px; }
+  .im-label-ai { display: inline-block; font-size: 11px; background: #fff3b0; border: 1px solid #c9a227; border-radius: 8px; padding: 0 6px; }
   .im-saran { background: #fff7d6; border: 1px solid #c9a227; border-radius: 4px; padding: 4px 8px; margin-top: 4px; font-size: 13px; }
 </style>
 <script>
@@ -46,7 +52,7 @@ function initImportExcel(el) {
     '<button type="button" class="tombol" id="imBaca" disabled>Impor</button></div>' +
     '<div id="imPesan" class="it-pesan" role="status" hidden></div>' +
     '<div id="imReview" hidden>' +
-    '<div class="im-bar" id="imRingkas"></div>' +
+    '<div class="im-bar" id="imRingkas"></div><div id="imAi" class="im-ai" hidden></div>' +
     '<div class="im-bar"><label>Tampilkan <select id="imFilter"><option value="semua">Semua</option><option value="belum">Belum OK</option>' +
     '<option value="ok">Sudah OK</option></select></label>' +
     '<span>Ganti akun massal: <input id="imDari" list="imCoa" placeholder="dari kode" size="9" aria-label="Ganti dari akun"> → ' +
@@ -146,7 +152,7 @@ function initImportExcel(el) {
     if (!/\.xlsx$/i.test(file.name)) return pesan('gagal', 'Hanya file .xlsx yang diterima. File .xls lama: buka di Excel lalu Save As .xlsx.');
     if (file.size > 10 * 1024 * 1024) return pesan('gagal', 'Ukuran file melebihi 10 MB. Pecah menjadi beberapa file.');
     if (DRAFTS.length && !confirm('Draft import sebelumnya yang belum disimpan akan diganti. Lanjutkan?')) return;
-    sibuk = true; tombol(); pesan('', 'Membaca dan memeriksa file. File besar bisa 1-2 menit...');
+    sibuk = true; tombol(); pesan('', 'Membaca dan memeriksa file. Format di luar format contoh dibaca AI dulu; file besar bisa 1-2 menit...');
     const rd = new FileReader();
     rd.onerror = function () { gagal({ message: 'File gagal dibaca di browser. Pilih ulang file.' }); };
     rd.onload = function () {
@@ -159,14 +165,38 @@ function initImportExcel(el) {
         NAMA_FILE = file.name;
         DRAFTS = r.drafts.map(function (d) { d.pilih = false; return d; });
         hal = 0;
-        if (!DRAFTS.length) { pesan('gagal', 'Tidak ada transaksi yang terbaca. Pastikan nama tab (KAS, BANK, JM, REGISTER_BELI, REGISTER_JUAL) dan baris judul kolom sesuai format contoh.' +
+        tampilAi(r.ai);
+        if (!DRAFTS.length) { pesan('gagal', 'Tidak ada transaksi yang terbaca, juga oleh AI. Coba pakai format contoh (Unduh Format).' +
           (r.diabaikan.length ? ' Tab diabaikan: ' + r.diabaikan.join('; ') : '')); tombol(); return; }
-        pesan(r.diabaikan.length ? 'gagal' : '', r.diabaikan.length ? 'Tab diabaikan: ' + r.diabaikan.join('; ') : '');
+        pesan('', r.diabaikan.length ? 'Tab tidak diimpor: ' + r.diabaikan.join('; ') : '');
         $('imReview').hidden = false; tampil();
       }).withFailureHandler(gagal).bacaImport(SESI, $('imKlien').value, { nama: file.name, base64: String(rd.result).split(',')[1] || '' });
     };
     rd.readAsDataURL(file);
   };
+  /** Ringkasan pembacaan AI (Tahap B) + saran akun pengganti. Saran tidak mengikat: baru berlaku bila admin klik Terapkan. */
+  function tampilAi(ai) {
+    const box = $('imAi'); box.innerHTML = '';
+    ai = ai || { tab: [], saranAkun: [], catatan: [] };
+    if (ai.tab.length) {
+      box.appendChild(h('div', {}, [h('b', {}, ['Dibaca AI. Periksa hasilnya sebelum mencentang OK:'])]));
+      box.appendChild(h('ul', {}, ai.tab.map(function (t) {
+        return h('li', {}, ['Tab "' + t.tab + '" → ' + t.jenis + ': ' + (t.keterangan || '') + ' (' + t.bukti + ' bukti' +
+          (t.dilewati ? ', ' + t.dilewati + ' baris saldo/jumlah/tanpa nilai dilewati' : '') + ').']);
+      })));
+    }
+    if (ai.saranAkun.length) {
+      box.appendChild(h('div', {}, [h('b', {}, ['Saran AI untuk kode akun yang tidak ada di COA']),
+        ' (tidak mengikat; boleh pilih akun lain lewat Ganti akun massal):']));
+      box.appendChild(h('ul', {}, ai.saranAkun.map(function (x) {
+        const b = h('button', { type: 'button', className: 'tombol-2', onclick: function () { gantiAkun(x.dari, x.ke); b.disabled = true; b.textContent = 'Diterapkan'; } }, ['Terapkan']);
+        return h('li', {}, [x.dari + ' (' + x.jumlah + ' bukti' + (x.contoh ? ', mis. "' + x.contoh + '"' : '') + ') → ' + x.ke + ' ' + x.nama +
+          (x.alasan ? '. ' + x.alasan : ''), b]);
+      })));
+    }
+    ai.catatan.forEach(function (c) { box.appendChild(h('div', {}, [c])); });
+    box.hidden = !box.childNodes.length;
+  }
   function isiDaftar(dl, list) {
     dl.innerHTML = '';
     list.forEach(function (x) { dl.appendChild(h('option', { value: x.kode, label: x.kode + ' - ' + x.nama })); });
@@ -233,7 +263,7 @@ function initImportExcel(el) {
       onchange: function () { d.pilih = this.checked; segarkan(d, tb); } });
     tb.appendChild(h('tr', {}, [
       h('td', { style: 'width:130px' }, [h('label', { className: 'im-ok' }, [pilih, ' OK']),
-        h('div', {}, [h('b', {}, [LABEL[d.sheet] || d.sheet])]), h('div', { className: 'im-asal' }, [d.asal || '']),
+        h('div', {}, [h('b', {}, [LABEL[d.sheet] || d.sheet])]), h('div', { className: 'im-asal' }, [d.asal || '']), d.ai ? h('span', { className: 'im-label-ai' }, ['dibaca AI']) : null,
         h('div', { className: 'im-err' }, [d.error || ''])]),
       h('td', {}, [kepala, garis,
         h('button', { type: 'button', className: 'tombol-2', style: 'font-size:12px;padding:2px 8px',
@@ -248,6 +278,9 @@ function initImportExcel(el) {
   $('imGanti').onclick = function () {
     const dari = $('imDari').value.trim().split(/\s/)[0], ke = $('imKe').value.trim().split(/\s/)[0];
     if (!dari || !ke) return pesan('gagal', 'Isi kode akun asal dan kode akun pengganti.');
+    gantiAkun(dari, ke);
+  };
+  function gantiAkun(dari, ke) {
     let n = 0;
     DRAFTS.forEach(function (d) {
       if (!jurnal(d)) return;
@@ -255,9 +288,9 @@ function initImportExcel(el) {
     });
     pesan(n ? 'sukses' : 'gagal', n ? n + ' baris diganti dari akun ' + dari + ' ke ' + ke + '.' : 'Tidak ada baris dengan akun ' + dari + '.');
     tampil();
-  };
+  }
 
-  const bersih = function (d) { const x = Object.assign({}, d); delete x.error; delete x.pilih; delete x.asal; delete x.saran; return x; };
+  const bersih = function (d) { const x = Object.assign({}, d); ['error', 'pilih', 'asal', 'saran', 'ai', 'contoh'].forEach(function (k) { delete x[k]; }); return x; };
   // Tandai semua = bukti di halaman yang sedang tampil saja (persetujuan per halaman, maks. PER_HAL bukti).
   $('imSemua').onchange = function () {
     const c = this.checked;
@@ -292,7 +325,7 @@ function initImportExcel(el) {
     })(0);
   };
 
-  function buang() { DRAFTS = []; NAMA_FILE = ''; $('imReview').hidden = true; $('imTabel').innerHTML = ''; pesan(); }
+  function buang() { DRAFTS = []; NAMA_FILE = ''; tampilAi(null); $('imReview').hidden = true; $('imTabel').innerHTML = ''; pesan(); }
   tombol();
 }
 </script>
