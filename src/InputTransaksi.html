@@ -36,18 +36,21 @@
   fieldset { max-width: 900px; margin-top: 20px; border: 1px solid #bbb; border-radius: 4px; }
 </style>
 <script>
-function initInputTransaksi(el) {
+function initInputTransaksi(el, bukaHalaman) {
   const MAKS_ANTRE = 20; // unggah banyak nota: satu file = satu nota (akurasi OCR terjaga)
   el.innerHTML =
     '<h2>Input Transaksi</h2>' +
     '<div class="it-grid">' +
     '<label>Klien <select id="itKlien"><option value="">Memuat daftar klien...</option></select></label>' +
     '<label>Jenis input <select id="itJenis" disabled></select></label></div>' +
-    '<fieldset id="itOcr" hidden><legend>Isi dari foto/PDF nota (OCR)</legend>' +
-    '<p style="margin:4px 0 8px">JPG, PNG, atau PDF, maksimal 5 MB per file. Hasil OCR hanya mengisi form sebagai draft; tidak ada yang tersimpan sebelum Anda klik Simpan. ' +
-    'Bisa memilih beberapa file sekaligus (maks. ' + MAKS_ANTRE + '): satu file = satu nota, dibaca satu per satu lalu masuk antrean.</p>' +
-    '<input type="file" id="itFile" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" aria-label="File nota"> ' +
-    '<button type="button" class="tombol" id="itBaca">Upload</button></fieldset>' +
+    '<div id="itOcr" class="kotak-file" hidden>' +
+    '<div class="judul-info"><h3>Input dari file</h3><button type="button" class="ikon-info" id="itInfo" aria-label="Keterangan input dari file" aria-expanded="false" aria-controls="itInfoTeks">i</button>' +
+    '<span id="itInfoTeks" class="teks-info" role="tooltip" hidden>JPG, PNG, atau PDF, maksimal 5 MB per file. Hasil OCR hanya mengisi form sebagai draft; tidak ada yang tersimpan sebelum Anda klik Simpan. ' +
+    'Bisa memilih beberapa file sekaligus (maks. ' + MAKS_ANTRE + '): satu file = satu nota, dibaca satu per satu lalu masuk antrean.</span></div>' +
+    '<div class="form-baris"><label for="itOpsi" class="lbl">Opsi input</label><select id="itOpsi"><option value="pdf">PDF</option>' +
+    '<option value="gambar">JPG / PNG</option><option value="excel">Excel</option></select><span></span>' +
+    '<span class="lbl">Impor data</span><input type="file" id="itFile" multiple accept=".pdf,application/pdf" aria-label="File nota">' +
+    '<button type="button" class="tombol" id="itBaca">Impor</button></div></div>' +
     '<div id="itAntre" class="it-antre" hidden></div>' +
     '<form id="itForm" hidden novalidate>' +
     '<div id="itEditInfo" class="it-info" hidden></div>' +
@@ -133,6 +136,13 @@ function initInputTransaksi(el) {
   }
 
   $('itJenis').onchange = gantiJenis;
+  pasangInfo($('itInfo'), $('itInfoTeks'));
+  // Opsi input: PDF / gambar lewat OCR di sini; Excel pindah ke halaman Import Excel (klien ikut terpilih).
+  $('itOpsi').onchange = function () {
+    if (this.value === 'excel') { this.value = 'pdf'; $('itFile').accept = '.pdf,application/pdf'; bukaHalaman('Import Excel', $('itKlien').value); return; }
+    $('itFile').value = '';
+    $('itFile').accept = this.value === 'pdf' ? '.pdf,application/pdf' : '.jpg,.jpeg,.png,image/jpeg,image/png';
+  };
   function gantiJenis() {
     keluarEdit();
     const j = jenis(), jual = j === 'REGISTER_JUAL';
@@ -370,10 +380,10 @@ function initInputTransaksi(el) {
     sedangProses = true; tombol(true); $('itBaca').textContent = 'Mengunggah...';
     pesan('', 'Mengunggah dan membaca nota. Biasanya 10–30 detik...');
     const rd = new FileReader();
-    rd.onerror = function () { gagal({ message: 'File gagal dibaca di browser. Coba pilih ulang file.' }); $('itBaca').textContent = 'Upload'; };
+    rd.onerror = function () { gagal({ message: 'File gagal dibaca di browser. Coba pilih ulang file.' }); $('itBaca').textContent = 'Impor'; };
     rd.onload = function () {
       google.script.run.withSuccessHandler(function (r) {
-        sedangProses = false; tombol(false); $('itBaca').textContent = 'Upload';
+        sedangProses = false; tombol(false); $('itBaca').textContent = 'Impor';
         $('itFile').value = '';
         NOTA = r.file;
         if (r.error) {
@@ -385,7 +395,7 @@ function initInputTransaksi(el) {
         const d = r.draft, target = d.jurnal.sheet;
         $('itJenis').value = target;
         gantiJenis(); // mengisi form dari draft lewat isiDraft()
-      }).withFailureHandler(function (e) { $('itBaca').textContent = 'Upload'; gagal(e); })
+      }).withFailureHandler(function (e) { $('itBaca').textContent = 'Impor'; gagal(e); })
         .ocrNota(SESI, $('itKlien').value, { nama: file.name, mime: mime, base64: String(rd.result).split(',')[1] || '' });
     };
     rd.readAsDataURL(file);

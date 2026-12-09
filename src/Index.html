@@ -17,6 +17,22 @@
     .masuk { max-width: 420px; margin: 40px auto; padding: 0 16px; }
     .masuk form { display: grid; gap: 12px; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 16px; }
     .masuk-pesan { margin-top: 12px; padding: 12px; border-radius: 4px; background: #fbe4e4; border: 1px solid #b33; }
+    /* Judul + ikon (i): keterangan muncul saat disorot/diklik (pasangInfo) */
+    .judul-info { display: flex; align-items: center; gap: 10px; position: relative; }
+    .judul-info h2, .judul-info h3 { margin: 12px 0; }
+    .ikon-info { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid #222; background: #fff; color: #222; padding: 0;
+      font: bold 14px/19px Georgia, serif; cursor: pointer; flex: none; }
+    .teks-info { position: absolute; top: 100%; left: 0; z-index: 20; max-width: 520px; padding: 10px 12px; background: #fff;
+      border: 1px solid #888; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.2); font: normal 14px/1.45 Arial, sans-serif; color: #222; }
+    /* Baris form: label kiri, isian, tombol kanan */
+    .form-baris { display: grid; grid-template-columns: 130px minmax(0, 460px) auto; gap: 12px 20px; align-items: center; max-width: 900px; margin: 8px 0; }
+    .form-baris .lbl { font-weight: bold; font-size: 17px; }
+    .form-baris input[type=file] { border: 0; padding: 0; background: none; font-size: 15px; color: #5b4fd6; }
+    .form-baris input[type=file]::file-selector-button { background: #d6e6fb; color: #1f3a5f; border: 1px solid #1f3a5f; border-radius: 5px;
+      padding: 8px 44px; margin-right: 16px; font-size: 14px; cursor: pointer; }
+    .form-baris .tombol, .form-baris .tombol-2 { min-width: 160px; }
+    .kotak-file { max-width: 900px; margin: 16px 0; padding: 4px 20px 14px; border: 1px solid #222; background: #fff; }
+    @media (max-width: 640px) { .form-baris { grid-template-columns: 1fr; gap: 6px; } }
     nav .siapa { margin-left: auto; color: #dbe6f3; padding: 14px 8px; font-size: 14px; align-self: center; }
   </style>
   <?!= include_('InputTransaksi') ?>
@@ -56,6 +72,15 @@
     let SESI = '';
     let MENU = []; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
     const nav = document.getElementById('menu');
+    /** Ikon (i): tampil saat disorot, klik menahan/menutup, Esc menutup. */
+    function pasangInfo(tombol, teks) {
+      let tahan = false;
+      function tampil(v) { teks.hidden = !v; tombol.setAttribute('aria-expanded', String(v)); }
+      tombol.onmouseenter = function () { tampil(true); };
+      tombol.onmouseleave = function () { if (!tahan) tampil(false); };
+      tombol.onclick = function () { tahan = !tahan; tampil(tahan); };
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tahan = false; tampil(false); } });
+    }
     const main = document.getElementById('konten');
     const simpanSesi = function (v) { try { if (v) sessionStorage.setItem('sesiLK', v); else sessionStorage.removeItem('sesiLK'); } catch (e) {} };
     const ambilSesi = function () { try { return sessionStorage.getItem('sesiLK') || ''; } catch (e) { return ''; } };
@@ -103,6 +128,7 @@
         const btn = document.createElement('button');
         btn.textContent = nama;
         btn.onclick = function () { buka(i); };
+        if (nama === 'Import Excel') btn.hidden = true; // dibuka dari Input Transaksi > Opsi input: Excel
         nav.appendChild(btn);
         main.appendChild(document.createElement('section'));
       });
@@ -116,7 +142,7 @@
       }
       initBeranda(main.children[0], bukaKlien);
       initKlien(main.children[1]);
-      initInputTransaksi(main.children[2]);
+      initInputTransaksi(main.children[2], bukaKlien);
       initImportExcel(main.children[3]);
       initProses(main.children[4]);
       initKoreksi(main.children[5]);
@@ -126,7 +152,7 @@
     }
     function buka(idx) {
       nav.querySelectorAll('button').forEach(function (b, i) {
-        if (i === idx) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+        if (i === (MENU[idx] === 'Import Excel' ? MENU.indexOf('Input Transaksi') : idx)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
       main.querySelectorAll('section').forEach(function (s, i) { s.hidden = i !== idx; });
     }

@@ -19,7 +19,7 @@
 <script>
 /** Tahap A - Import Excel: unggah .xlsx -> tabel review -> admin edit -> Simpan bergelombang. Server: ImportExcel.js. */
 function initImportExcel(el) {
-  const PER_HAL = 50, GELOMBANG = 100; // GELOMBANG = IMPORT_MAKS_SIMPAN di server
+  const PER_HAL = 20, GELOMBANG = 100; // GELOMBANG = IMPORT_MAKS_SIMPAN di server
   const LABEL = { KAS: 'KAS', BANK: 'BANK', JM: 'JM', REGISTER_BELI: 'Register Beli', REGISTER_JUAL: 'Register Jual' };
   const KEPALA = {
     jurnal: [['tanggal', 'Tanggal', 'date'], ['noBukti', 'No. bukti'], ['uraian', 'Uraian'], ['pihak', 'Pihak'], ['catatan', 'Catatan']],
@@ -36,13 +36,14 @@ function initImportExcel(el) {
   let NAMA_AKUN = {}, KODE_BARANG = {}, TAHUN = 0; // dari bacaImport: untuk cek cepat di browser setelah admin mengedit
 
   el.innerHTML =
-    '<h2>Import Excel</h2>' +
-    '<p style="max-width:900px">Unggah file Excel (.xlsx) berisi banyak transaksi sekaligus. Semua bukti tampil di tabel di bawah untuk dicek dan diedit. ' +
-    'Klik centang (√) pada bukti yang sudah Anda pastikan benar; hanya bukti yang dicentang OK yang tersimpan saat Anda klik Simpan.</p>' +
-    '<div class="im-bar"><label>Klien <select id="imKlien"><option value="">Memuat daftar klien...</option></select></label>' +
-    '<button type="button" class="tombol-2" id="imFormat" disabled>Unduh format contoh</button></div>' +
-    '<div class="im-bar"><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="File Excel" disabled> ' +
-    '<button type="button" class="tombol" id="imBaca" disabled>Baca file</button></div>' +
+    '<div class="judul-info"><h2>Import Excel</h2><button type="button" class="ikon-info" id="imInfo" aria-label="Keterangan Import Excel" aria-expanded="false" aria-controls="imInfoTeks">i</button>' +
+    '<span id="imInfoTeks" class="teks-info" role="tooltip" hidden>Unggah file Excel (.xlsx) berisi banyak transaksi sekaligus. Semua bukti tampil di tabel di bawah untuk dicek dan diedit. ' +
+    'Klik centang (√) pada bukti yang sudah Anda pastikan benar; hanya bukti yang dicentang OK yang tersimpan saat Anda klik Simpan.</span></div>' +
+    '<div class="form-baris"><label for="imKlien" class="lbl">Klien</label><select id="imKlien"><option value="">Memuat daftar klien...</option></select><span></span>' +
+    '<label for="imJenisFormat" class="lbl">Input data</label><select id="imJenisFormat" disabled></select>' +
+    '<button type="button" class="tombol-2" id="imFormat" disabled>Unduh Format</button>' +
+    '<span class="lbl">Impor data</span><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="File Excel" disabled>' +
+    '<button type="button" class="tombol" id="imBaca" disabled>Impor</button></div>' +
     '<div id="imPesan" class="it-pesan" role="status" hidden></div>' +
     '<div id="imReview" hidden>' +
     '<div class="im-bar" id="imRingkas"></div>' +
@@ -94,10 +95,10 @@ function initImportExcel(el) {
   }
   function tombol() {
     const ada = !!$('imKlien').value;
-    ['imFormat', 'imFile', 'imBaca'].forEach(function (id) { $(id).disabled = sibuk || !ada; });
+    ['imJenisFormat', 'imFormat', 'imFile', 'imBaca'].forEach(function (id) { $(id).disabled = sibuk || !ada; });
     ['imSemua', 'imGanti'].forEach(function (id) { $(id).disabled = sibuk; });
     const ok = siap().length, masalah = DRAFTS.filter(function (d) { return d.error; }).length;
-    const lihat = terlihat().filter(function (d) { return !d.error; }), dicentang = lihat.filter(function (d) { return d.pilih; }).length;
+    const lihat = halIni().filter(function (d) { return !d.error; }), dicentang = lihat.filter(function (d) { return d.pilih; }).length;
     $('imSemua').checked = !!lihat.length && dicentang === lihat.length;
     $('imSemua').indeterminate = dicentang > 0 && dicentang < lihat.length;
     $('imSimpan').disabled = sibuk || !ok;
@@ -105,7 +106,12 @@ function initImportExcel(el) {
       (masalah ? '. ' + masalah + ' bukti ditolak (catatan merah) dan baru bisa dicentang setelah diperbaiki' : '') + '.';
   }
 
+  // Keterangan: muncul saat ikon (i) disorot; klik untuk menahan/menutup, Esc menutup.
+  pasangInfo($('imInfo'), $('imInfoTeks'));
+
+  let KLIEN = [];
   google.script.run.withSuccessHandler(function (list) {
+    KLIEN = list;
     const s = $('imKlien'); s.innerHTML = '';
     s.appendChild(new Option(list.length ? '-- Pilih klien --' : 'Belum ada klien aktif', ''));
     list.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
@@ -113,8 +119,17 @@ function initImportExcel(el) {
   let klienAktif = '';
   $('imKlien').onchange = function () {
     if (DRAFTS.length && !confirm('Draft import yang belum disimpan akan dibuang. Lanjutkan?')) { this.value = klienAktif; return; }
-    klienAktif = this.value; buang(); tombol();
+    klienAktif = this.value; buang(); isiJenisFormat(); tombol();
   };
+  /** Register hanya ada di modul Dagang & Manufaktur (sama dengan sheetInput_ di server). */
+  function isiJenisFormat() {
+    const k = KLIEN.filter(function (x) { return x.id === klienAktif; })[0], s = $('imJenisFormat');
+    const reg = !!k && /DAGANG|MANUFAKTUR/i.test(k.jenis);
+    s.innerHTML = '';
+    [['SEMUA', 'Semua jenis (satu file)'], ['KAS', 'KAS'], ['BANK', 'BANK'], ['JM', 'Jurnal Memorial (JM)']]
+      .concat(reg ? [['REGISTER_BELI', 'Register Beli'], ['REGISTER_JUAL', 'Register Jual']] : [])
+      .forEach(function (o) { s.appendChild(new Option(o[1], o[0])); });
+  }
 
   $('imFormat').onclick = function () {
     sibuk = true; tombol(); pesan('', 'Menyiapkan format contoh...');
@@ -122,7 +137,7 @@ function initImportExcel(el) {
       sibuk = false; tombol();
       pesan('sukses', 'Format contoh siap (juga tersimpan di folder klien): ');
       $('imPesan').appendChild(h('a', { href: r.unduh, target: '_blank', rel: 'noopener' }, [r.nama]));
-    }).withFailureHandler(gagal).formatImport(SESI, $('imKlien').value);
+    }).withFailureHandler(gagal).formatImport(SESI, $('imKlien').value, $('imJenisFormat').value);
   };
 
   $('imBaca').onclick = function () {
@@ -159,6 +174,7 @@ function initImportExcel(el) {
 
   // ---- tabel review
   $('imFilter').onchange = function () { hal = 0; tampil(); };
+  function halIni() { return terlihat().slice(hal * PER_HAL, (hal + 1) * PER_HAL); }
   function terlihat() {
     const f = $('imFilter').value;
     return DRAFTS.filter(function (d) { return f === 'semua' || (f === 'ok') === d.pilih; });
@@ -167,13 +183,12 @@ function initImportExcel(el) {
     const list = terlihat(), maksHal = Math.max(0, Math.ceil(list.length / PER_HAL) - 1);
     hal = Math.min(hal, maksHal);
     const t = $('imTabel'); t.innerHTML = '';
-    list.slice(hal * PER_HAL, (hal + 1) * PER_HAL).forEach(function (d) { t.appendChild(blok(d)); });
-    const nav = $('imHal'); nav.innerHTML = '';
-    if (maksHal > 0) {
-      nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === 0, onclick: function () { hal--; tampil(); } }, ['‹ Sebelumnya']));
-      nav.appendChild(h('span', {}, ['Halaman ' + (hal + 1) + ' dari ' + (maksHal + 1)]));
-      nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === maksHal, onclick: function () { hal++; tampil(); } }, ['Berikutnya ›']));
-    }
+    halIni().forEach(function (d) { t.appendChild(blok(d)); });
+    const nav = $('imHal'), ke = function (n) { hal = n; tampil(); $('imSemua').scrollIntoView({ block: 'start' }); };
+    nav.innerHTML = '';
+    nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === 0, onclick: function () { ke(hal - 1); } }, ['‹ Halaman sebelumnya']));
+    nav.appendChild(h('span', {}, ['Halaman ' + (hal + 1) + ' dari ' + (maksHal + 1) + ' (' + list.length + ' bukti, maks. ' + PER_HAL + ' per halaman)']));
+    nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === maksHal, onclick: function () { ke(hal + 1); } }, ['Halaman berikutnya ›']));
     tombol();
   }
   function ubah(d) { d.error = cekLokal(d); if (d.error) d.pilih = false; }
@@ -243,10 +258,10 @@ function initImportExcel(el) {
   };
 
   const bersih = function (d) { const x = Object.assign({}, d); delete x.error; delete x.pilih; delete x.asal; delete x.saran; return x; };
-  // Tandai semua = semua bukti yang sesuai filter "Tampilkan", di semua halaman.
+  // Tandai semua = bukti di halaman yang sedang tampil saja (persetujuan per halaman, maks. PER_HAL bukti).
   $('imSemua').onchange = function () {
     const c = this.checked;
-    terlihat().forEach(function (d) { d.pilih = c && !d.error; });
+    halIni().forEach(function (d) { d.pilih = c && !d.error; });
     tampil();
   };
 

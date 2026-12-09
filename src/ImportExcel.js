@@ -102,19 +102,27 @@ function simpanImport(sesi, idKlien, drafts, namaFile) {
   }
 }
 
-/** Buat file format contoh (.xlsx) berisi tab input yang dimiliki klien + daftar COA/barang + petunjuk; simpan di folder klien. */
-function formatImport(sesi, idKlien) {
+/**
+ * Buat file format contoh (.xlsx) + daftar COA/barang + petunjuk; simpan di folder klien.
+ * jenis = 'SEMUA' (semua tab input yang dimiliki klien) atau satu kunci LAYOUT (KAS, BANK, JM, REGISTER_BELI, REGISTER_JUAL).
+ */
+function formatImport(sesi, idKlien, jenis) {
   wajibAkses(sesi, idKlien);
+  jenis = String(jenis || 'SEMUA');
+  if (jenis !== 'SEMUA' && !LAYOUT[jenis]) throw new Error('Jenis format tidak dikenal.');
   const r = klienRow_(idKlien), ss = bukaKlien_(idKlien), folder = DriveApp.getFolderById(String(r[6]));
-  const data = { tahun: tahunBuku_(ss), coa: bacaCoa_(ss).aktif, barang: bacaBarang_(ss) }, tabs = Object.keys(LAYOUT).filter(function (k) { return ss.getSheetByName(k); });
-  const nama = 'Format_Import_' + String(r[1]).replace(/[^A-Za-z0-9]+/g, '-') + '.xlsx';
+  const tabs = Object.keys(LAYOUT).filter(function (k) { return (jenis === 'SEMUA' || k === jenis) && ss.getSheetByName(k); });
+  if (!tabs.length) throw new Error('Klien ini tidak memiliki tab ' + LAYOUT[jenis].label + ' (register hanya ada di modul Dagang dan Manufaktur).');
+  const adaJurnal = tabs.some(function (k) { return LAYOUT[k].lebar === 13; }), adaRegister = tabs.some(function (k) { return LAYOUT[k].lebar !== 13; });
+  const data = { tahun: tahunBuku_(ss), coa: adaJurnal ? bacaCoa_(ss).aktif : [], barang: adaRegister ? bacaBarang_(ss) : [] };
+  const nama = 'Format_Import_' + String(r[1]).replace(/[^A-Za-z0-9]+/g, '-') + '_' + jenis + '.xlsx';
   const temp = SpreadsheetApp.create('_TEMP_' + nama);
   const tempFile = DriveApp.getFileById(temp.getId());
   try {
     const petunjuk = temp.getSheets()[0].setName('PETUNJUK');
     petunjuk.getRange(1, 1, 9, 1).setValues([
       ['Petunjuk import transaksi ' + r[1] + ' (tahun buku ' + data.tahun + ')'],
-      ['1. Isi tab KAS / BANK / JM / REGISTER_BELI / REGISTER_JUAL. Baris judul (baris 1) jangan diubah; tab yang tidak dipakai boleh dikosongkan.'],
+      ['1. Isi tab ' + tabs.join(' / ') + '. Baris judul (baris 1) dan nama tab jangan diubah; tab yang tidak dipakai boleh dikosongkan.'],
       ['2. Satu bukti boleh beberapa baris: tulis No Bukti yang sama, atau kosongkan No Bukti & Tanggal di baris lanjutan.'],
       ['3. Jurnal (KAS/BANK/JM): tiap baris satu akun, isi Debet ATAU Kredit. Total Debet harus sama dengan total Kredit per bukti.'],
       ['4. Akun diisi kode COA (lihat tab COA). Kode Barang diisi kode dari tab BARANG.'],
