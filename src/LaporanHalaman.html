@@ -126,12 +126,17 @@ function initLaporan(el) {
     }).withFailureHandler(function (e) { nyala(true); tampilPesan(e.message, false); })
       [akhir ? 'exportLaporanAkhir' : 'exportLaporan'](SESI, tampil.idKlien, tampil.periode, tampil.format, jenis);
   }; });
-  google.script.run.withSuccessHandler(function (list) {
-    const pilih = $('lpKlien');
-    pilih.innerHTML = '<option value="">-- pilih klien --</option>';
-    list.forEach(function (k) {
-      const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama + ' (' + k.jenis + ' ' + k.tahun + ')'; pilih.appendChild(o);
-    });
-  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
+  function muatDaftarKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      const pilih = $('lpKlien'), dipilih = pilih.value;
+      pilih.innerHTML = '<option value="">-- pilih klien --</option>';
+      list.forEach(function (k) {
+        const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama + ' (' + k.jenis + ' ' + k.tahun + ')'; pilih.appendChild(o);
+      });
+      pilih.value = dipilih;
+    }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
+  }
+  muatDaftarKlien();
+  document.addEventListener('klienBaru', muatDaftarKlien);
 }
 </script>

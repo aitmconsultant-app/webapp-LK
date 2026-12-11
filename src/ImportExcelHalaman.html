@@ -116,12 +116,17 @@ function initImportExcel(el) {
   pasangInfo($('imInfo'), $('imInfoTeks'));
 
   let KLIEN = [];
-  google.script.run.withSuccessHandler(function (list) {
-    KLIEN = list;
-    const s = $('imKlien'); s.innerHTML = '';
-    s.appendChild(new Option(list.length ? '-- Pilih klien --' : 'Belum ada klien aktif', ''));
-    list.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
-  }).withFailureHandler(gagal).daftarKlienAktif(SESI);
+  function muatDaftarKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      KLIEN = list;
+      const s = $('imKlien'), dipilih = s.value; s.innerHTML = '';
+      s.appendChild(new Option(list.length ? '-- Pilih klien --' : 'Belum ada klien aktif', ''));
+      list.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
+      s.value = dipilih;
+    }).withFailureHandler(gagal).daftarKlienAktif(SESI);
+  }
+  muatDaftarKlien();
+  document.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah klien dibuat/diubah
   let klienAktif = '';
   $('imKlien').onchange = function () {
     if (DRAFTS.length && !confirm('Draft import yang belum disimpan akan dibuang. Lanjutkan?')) { this.value = klienAktif; return; }

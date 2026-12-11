@@ -139,9 +139,15 @@ function initKoreksi(el) {
     }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).muatKoreksi(SESI, pilih.value);
   }
   pilih.onchange = function () { baris.innerHTML = ''; muat(false); };
-  google.script.run.withSuccessHandler(function (list) {
-    pilih.innerHTML = '<option value="">-- pilih klien --</option>';
-    list.forEach(function (k) { pilih.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
-  }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
+  function muatDaftarKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      const dipilih = pilih.value;
+      pilih.innerHTML = '<option value="">-- pilih klien --</option>';
+      list.forEach(function (k) { pilih.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
+      pilih.value = dipilih;
+    }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
+  }
+  muatDaftarKlien();
+  document.addEventListener('klienBaru', muatDaftarKlien);
 }
 </script>
