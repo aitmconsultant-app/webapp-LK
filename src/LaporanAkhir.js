@@ -54,7 +54,7 @@ function exportLaporanAkhir(sesi, idKlien, periode, format, jenisFile) {
     });
     const file = folder.createFile(res.getBlob().setName(nama));
     catatLog_(ss, email, 'export tampilan akhir ' + jenisFile, '', '', '', nama, '');
-    return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
+    return { nama: nama, isi: Utilities.base64Encode(file.getBlob().getBytes()), mime: file.getMimeType() };
   } finally {
     tempFile.setTrashed(true);
   }

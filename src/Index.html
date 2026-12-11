@@ -73,6 +73,13 @@
     let SESI = '';
     let MENU = []; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
     const nav = document.getElementById('menu');
+    /** Langsung unduh isi file (base64) dari server; tidak butuh akses Drive akun Google pengguna. Lokasi simpan mengikuti setelan browser. */
+    function unduhFile(r) {
+      const bytes = Uint8Array.from(atob(r.isi), function (c) { return c.charCodeAt(0); });
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: r.mime }));
+      a.href = url; a.download = r.nama; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }
     /** Ikon (i): tampil saat disorot, klik menahan/menutup, Esc menutup. */
     function pasangInfo(tombol, teks) {
       let tahan = false;

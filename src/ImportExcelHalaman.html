@@ -146,8 +146,7 @@ function initImportExcel(el) {
     sibuk = true; tombol(); pesan('', 'Menyiapkan format contoh...');
     google.script.run.withSuccessHandler(function (r) {
       sibuk = false; tombol();
-      pesan('sukses', 'Format contoh siap (juga tersimpan di folder klien): ');
-      $('imPesan').appendChild(h('a', { href: r.unduh, target: '_blank', rel: 'noopener' }, [r.nama]));
+      pesan('', ''); unduhFile(r);
     }).withFailureHandler(gagal).formatImport(SESI, $('imKlien').value, $('imJenisFormat').value);
   };
 

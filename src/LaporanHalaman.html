@@ -39,7 +39,6 @@ function initLaporan(el) {
     'Tampilan akhir (siap cetak/kirim ke klien, hanya angka tanpa rumus): ' +
     '<button type="button" class="tombol" data-jenis="pdf" data-akhir="1">PDF tampilan akhir</button> ' +
     '<button type="button" class="tombol-2" data-jenis="xlsx" data-akhir="1">Excel tampilan akhir</button></p>' +
-    '<p id="lpUnduh" hidden></p>' +
     '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div>' +
     // Untuk operator: memastikan rumus antar-laporan cocok. Disembunyikan supaya tidak membingungkan pembaca laporan.
     '<details class="lp-detail" id="lpDetailCek"><summary>Indikator kesehatan laporan (untuk operator)</summary>' +
@@ -97,7 +96,6 @@ function initLaporan(el) {
     if (d.laporan.length) tampilLaporan(d.laporan[0], btns, 0);
     tampil = d;
     $('lpExport').hidden = !d.adaInput; // laporan tanpa transaksi belum layak diunduh
-    $('lpUnduh').hidden = true;
     $('lpHasil').hidden = false;
   }
 
@@ -114,15 +112,11 @@ function initLaporan(el) {
   let tampil = null; // hasil Tampilkan terakhir: export memakai klien/periode/format yang sama dengan yang dilihat user
   $('lpKlien').onchange = function () { $('lpHasil').hidden = true; tampil = null; };
   $('lpExport').querySelectorAll('button').forEach(function (btn) { btn.onclick = function () {
-    const jenis = btn.dataset.jenis, akhir = !!btn.dataset.akhir, unduh = $('lpUnduh'), semua = $('lpExport').querySelectorAll('button');
+    const jenis = btn.dataset.jenis, akhir = !!btn.dataset.akhir, semua = $('lpExport').querySelectorAll('button');
     const nyala = function (v) { semua.forEach(function (b) { b.disabled = !v; }); };
-    nyala(false); unduh.hidden = true; tampilPesan('Membuat file ' + (jenis === 'pdf' ? 'PDF' : 'Excel') + '... (bisa 30-60 detik)', true);
+    nyala(false); tampilPesan('Membuat file ' + (jenis === 'pdf' ? 'PDF' : 'Excel') + '... (bisa 30-60 detik)', true);
     google.script.run.withSuccessHandler(function (h) {
-      nyala(true); tampilPesan('File tersimpan di folder klien: ' + h.nama, true);
-      unduh.innerHTML = '';
-      const a = document.createElement('a'); a.href = h.unduh; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Unduh ' + h.nama;
-      const b = document.createElement('a'); b.href = h.url; b.target = '_blank'; b.rel = 'noopener'; b.textContent = 'buka di Drive';
-      unduh.append(a, ' · ', b); unduh.hidden = false;
+      nyala(true); tampilPesan('', true); unduhFile(h);
     }).withFailureHandler(function (e) { nyala(true); tampilPesan(e.message, false); })
       [akhir ? 'exportLaporanAkhir' : 'exportLaporan'](SESI, tampil.idKlien, tampil.periode, tampil.format, jenis);
   }; });

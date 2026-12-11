@@ -89,7 +89,7 @@ function exportLaporan(sesi, idKlien, periode, format, jenisFile) {
     });
     const file = folder.createFile(res.getBlob().setName(nama));
     catatLog_(ss, email, 'export ' + jenisFile, '', '', '', nama, '');
-    return { nama: nama, url: file.getUrl(), unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId() };
+    return { nama: nama, isi: Utilities.base64Encode(file.getBlob().getBytes()), mime: file.getMimeType() }; // isi file, bukan link Drive: file milik pemilik, akun Google staf ditolak (403)
   } finally {
     temp.setTrashed(true);
   }
