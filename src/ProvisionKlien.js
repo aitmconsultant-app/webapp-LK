@@ -29,8 +29,8 @@ var PROFIL_TAMBAHAN = [
 ];
 
 function buatKlienBaru(sesi, form) {
-  // 1) Izin Super Admin & validasi form.
-  const email = wajibRole(sesi, 'Super Admin');
+  // 1) Semua user aktif boleh membuat klien (hapus & ubah penugasan tetap Super Admin). Validasi form.
+  const pembuat = wajibAktif_(sesi), email = pembuat.email;
   const props = PropertiesService.getScriptProperties();
   const masterAdminId = props.getProperty('MASTER_ADMIN_ID');
   const templateFolderId = props.getProperty('FOLDER_ID_01_TEMPLATE');
@@ -77,6 +77,13 @@ function buatKlienBaru(sesi, form) {
     klienSheet.appendRow([idKlien, teksAman_(data.nama), "'" + data.npwp, data.jenis, data.tahun,
       salinan.getId(), folderTahun.getId(), 'Aktif', email, new Date()]);
     hapusCacheKlien_();
+    // Staf langsung jadi PIC klien buatannya; tanpa ini klien tidak muncul di daftarnya.
+    if (pembuat.role !== 'Super Admin') {
+      const users = usersSheet_(masterAdmin), u = cariUser_(users.getDataRange().getValues(), email);
+      const klienBaru = u.klien.concat(idKlien);
+      users.getRange(u.baris, 5).setValue(teksKlien_(klienBaru, u.sejak, bulanIni_()));
+      catatRiwayat_(masterAdmin, email, u.klien, u.sejak, klienBaru, email);
+    }
     masterAdmin.getSheetByName('_LOG').appendRow([new Date(), email, 'buatKlienBaru', data.nama, '', idKlien,
       'Klien baru dari template ' + namaTemplate + ' (' + jumlahCoa + ' akun dari MASTER_COA)']);
     SpreadsheetApp.flush();
@@ -120,7 +127,7 @@ function ambilProfilKlien(sesi, idKlien) {
 
 /** Simpan perubahan profil. Jenis usaha & tahun buku tidak bisa diubah (menentukan template dan folder). */
 function simpanProfilKlien(sesi, idKlien, form) {
-  const email = wajibRole(sesi, 'Super Admin');
+  const email = wajibAkses(sesi, idKlien); // staf: hanya klien yang ia pegang
   const masterAdmin = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID'));
   const klienSheet = masterAdmin.getSheetByName('KLIEN');
   const lock = LockService.getScriptLock();
