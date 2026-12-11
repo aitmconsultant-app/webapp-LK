@@ -156,7 +156,8 @@
       nav.querySelectorAll('button').forEach(function (b, i) {
         if (i === (MENU[idx] === 'Import Excel' ? MENU.indexOf('Input Transaksi') : idx)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
-      main.querySelectorAll('section').forEach(function (s, i) { s.hidden = i !== idx; });
+      // Hanya section halaman (anak langsung main): halaman boleh memakai <section> di dalamnya.
+      Array.prototype.forEach.call(main.children, function (s, i) { s.hidden = i !== idx; });
     }
     /** Pintasan dari Beranda (nama halaman, bukan nomor urut): buka halaman lalu pilih klien di dropdown-nya bila sudah termuat. */
     function bukaKlien(namaHalaman, idKlien) {
