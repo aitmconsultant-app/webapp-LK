@@ -81,7 +81,7 @@ function initImportExcel(el) {
     for (let i = 0; i < d.baris.length; i++) {
       const b = d.baris[i], ke = 'Baris ' + (i + 1) + ': ';
       if (jurnal(d) && kode(b.akun) && !NAMA_AKUN[kode(b.akun)])
-        return ke + 'akun ' + kode(b.akun) + ' tidak ada di COA klien. Akun baru hanya bisa ditambahkan Super Admin di tab COA klien.';
+        return ke + 'akun ' + kode(b.akun) + ' tidak ada di COA klien. Tambahkan akunnya di menu Master COA / Daftar COA, bagian Tambah akun ke COA klien.';
       if (!jurnal(d) && kode(b.kodeBarang) && !KODE_BARANG[kode(b.kodeBarang)]) return ke + 'barang ' + kode(b.kodeBarang) + ' tidak ada di master barang.';
     }
     if (jurnal(d)) {

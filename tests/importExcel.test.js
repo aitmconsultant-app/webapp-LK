@@ -71,7 +71,7 @@ assert.match(I.periksaImport_([Object.assign({}, kk1, { sheet: 'JM' })], c)[0].e
 
 // --- akun tidak ada di COA: ditolak + arahan ke Super Admin
 const tanpaAkun = I.periksaImport_([Object.assign({}, kk1, { noBukti: 'KK-09', baris: [{ akun: '9999', debet: 5 }, { akun: '1101', kredit: 5 }] })], c)[0];
-assert.match(tanpaAkun.error, /9999 tidak ada di COA.*hanya bisa ditambahkan Super Admin/);
+assert.match(tanpaAkun.error, /9999 tidak ada di COA.*Tambah akun ke COA klien/);
 
 // --- saran COA dari riwayat pihak (tidak mengikat, tidak memengaruhi error)
 const riwayat = { spbu: { pihak: 'SPBU', noBukti: 'KK-LAMA', baris: [{ akun: '6612', sisi: 'D' }, { akun: '1101', sisi: 'K' }] } };

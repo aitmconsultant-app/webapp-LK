@@ -417,7 +417,7 @@ function periksaImport_(drafts, ctx) {
       validasiTransaksi_(d, c);
       if (dipakai[kunci]) throw new Error('No. bukti "' + d.noBukti + '" muncul lebih dari sekali di file ini.');
       d.error = '';
-    } catch (e) { d.error = e.message + (/tidak ada di COA/.test(e.message) ? ' Akun baru hanya bisa ditambahkan Super Admin di tab COA klien.' : ''); }
+    } catch (e) { d.error = e.message + (/tidak ada di COA/.test(e.message) ? ' Tambahkan akunnya di menu Master COA / Daftar COA, bagian Tambah akun ke COA klien.' : ''); }
     if (d.noBukti) dipakai[kunci] = true;
     d.saran = saranImport_(d, c && c.saran);
     return d;

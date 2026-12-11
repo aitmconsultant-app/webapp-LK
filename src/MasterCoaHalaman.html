@@ -11,6 +11,7 @@
   .mc-tabel th { background: #1f3a5f; color: #fff; }
   .mc-tabel tr.nonaktif td { color: #888; background: #f3f3f3; }
   .mc-tabel small { display: block; color: #8a5a00; }
+  .mc-form .mc-centang { display: flex; gap: 8px; align-items: center; font-weight: normal; }
   .mc-pesan { margin: 12px 0; padding: 12px; border-radius: 4px; max-width: 1000px; }
   .mc-pesan.sukses { background: #e3f4e6; border: 1px solid #3a8a4a; }
   .mc-pesan.gagal { background: #fbe4e4; border: 1px solid #b33; }
@@ -19,6 +20,7 @@
 /**
  * Master COA: Super Admin menambah / mengubah / menonaktifkan akun MASTER_COA; Staff hanya melihat akun aktif.
  * Kotak cari = input + datalist: klik untuk daftar, atau ketik kode / nama untuk menyaring tabel.
+ * Tambah akun ke COA klien: Super Admin selalu; Staff hanya saat dibuka Super Admin (centang di blok ini).
  */
 function initMasterCoa(el, superAdmin) {
   const JENIS = ['DAGANG', 'JASA', 'MANUFAKTUR', 'SEMUA'];
@@ -35,6 +37,16 @@ function initMasterCoa(el, superAdmin) {
       }).join('') + '</fieldset>' +
       '<p class="penuh" style="margin:0"><button class="tombol" id="mcSimpan">Simpan</button> ' +
       '<button type="button" class="tombol-2" id="mcBatal">Batal</button></p></form>' : '') +
+    '<section class="mc-form"><h3 class="penuh" style="margin:0">Tambah akun ke COA klien</h3>' +
+    (superAdmin ? '<label class="penuh mc-centang"><input type="checkbox" id="mcAksesStaff"> Izinkan Staff menambah akun di COA klien yang mereka pegang</label>' : '') +
+    '<p class="penuh" id="mcTutup" style="margin:0" hidden>Akses sedang ditutup. Minta Super Admin membukanya bila perlu menambah akun.</p>' +
+    '<form id="mcKlienForm" class="penuh mc-form" style="border:0;padding:0;margin:0" hidden>' +
+    '<label class="penuh">Klien <select id="mckKlien" required><option value="">Memuat...</option></select></label>' +
+    '<label>Kode <input id="mckKode" required maxlength="20" inputmode="numeric"></label>' +
+    '<label class="penuh">Nama akun <input id="mckNama" required maxlength="100"></label>' +
+    '<label>Kelompok (kategori — sub-kelompok) <select id="mckKelompok" required><option value="">Pilih klien dulu</option></select></label>' +
+    '<label>Saldo normal <select id="mckSaldo"><option value="D">D (Debit)</option><option value="K">K (Kredit)</option></select></label>' +
+    '<p class="penuh" style="margin:0"><button class="tombol" id="mckSimpan">Tambah ke COA klien</button></p></form></section>' +
     '<div id="mcPesan" class="mc-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div class="mc-cari"><label>Cari COA <input id="mcCari" list="mcDaftar" placeholder="Klik untuk daftar, atau ketik kode / nama akun" autocomplete="off"></label>' +
     '<datalist id="mcDaftar"></datalist>' +
@@ -86,7 +98,29 @@ function initMasterCoa(el, superAdmin) {
     COA.map(function (c) { return c.kategori; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; }).sort()
       .forEach(function (k) { const o = document.createElement('option'); o.value = k; dk.appendChild(o); });
   }
-  function terima(d) { COA = d.coa; isiDaftar(); gambar(); }
+  let KEL = [];
+  function terima(d) {
+    COA = d.coa; isiDaftar(); gambar();
+    const boleh = superAdmin || d.staffBolehTambah;
+    $('mcKlienForm').hidden = !boleh; $('mcTutup').hidden = boleh;
+    if (superAdmin) $('mcAksesStaff').checked = !!d.staffBolehTambah;
+  }
+  function opsi(sel, daftar, kosong) {
+    sel.textContent = '';
+    [{ v: '', t: kosong }].concat(daftar).forEach(function (x) {
+      const o = document.createElement('option'); o.value = x.v; o.textContent = x.t; sel.appendChild(o);
+    });
+  }
+  function terimaKelompok(d) {
+    KEL = d.kelompok;
+    opsi($('mckKelompok'), KEL.map(function (k, i) { return { v: String(i), t: k.kategori + (k.sub ? ' — ' + k.sub : '') }; }),
+      'Pilih kelompok (' + d.jumlah + ' akun di COA klien)');
+  }
+  function muatKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      opsi($('mckKlien'), list.map(function (k) { return { v: k.id, t: k.nama + ' (' + k.tahun + ')' }; }), 'Pilih klien');
+    }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarKlien(SESI);
+  }
   function muat() {
     google.script.run.withSuccessHandler(terima).withFailureHandler(function (e) { pesan(e.message, false); }).daftarCoa(SESI);
   }
@@ -119,9 +153,32 @@ function initMasterCoa(el, superAdmin) {
           .map(function (x) { return x.value; }) }, $('mcSimpan'));
     };
   }
+  if (superAdmin) $('mcAksesStaff').onchange = function () {
+    const cb = this; cb.disabled = true;
+    google.script.run.withSuccessHandler(function (d) {
+      cb.disabled = false; terima(d); pesan('Akses Staff tambah akun COA klien ' + (d.staffBolehTambah ? 'DIBUKA.' : 'DITUTUP.'), true);
+    }).withFailureHandler(function (e) { cb.disabled = false; cb.checked = !cb.checked; pesan(e.message, false); }).aturAksesStaffCoa(SESI, cb.checked);
+  };
+  $('mckKlien').onchange = function () {
+    opsi($('mckKelompok'), [], this.value ? 'Memuat...' : 'Pilih klien dulu');
+    if (this.value) google.script.run.withSuccessHandler(terimaKelompok).withFailureHandler(function (e) { pesan(e.message, false); }).coaKlien(SESI, this.value);
+  };
+  $('mcKlienForm').onsubmit = function (ev) {
+    ev.preventDefault();
+    const k = KEL[Number($('mckKelompok').value)], btn = $('mckSimpan'), kode = $('mckKode').value.trim();
+    const klien = $('mckKlien').selectedOptions[0].textContent;
+    if (!k) { pesan('Pilih kelompok akun.', false); return; }
+    btn.disabled = true; pesan('');
+    google.script.run.withSuccessHandler(function (d) {
+      btn.disabled = false; terimaKelompok(d); $('mckKode').value = ''; $('mckNama').value = '';
+      pesan('Akun ' + kode + ' ditambahkan ke COA ' + klien + '.', true);
+    }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); })
+      .tambahAkunKlien(SESI, $('mckKlien').value, { kode: kode, nama: $('mckNama').value, kategori: k.kategori, sub: k.sub, saldoNormal: $('mckSaldo').value });
+  };
   $('mcCari').oninput = gambar;
   $('mcFilter').onchange = gambar;
   $('mcMuat').onclick = function () { pesan(''); muat(); };
-  muat();
+  document.addEventListener('klienBaru', muatKlien); // klien dibuat/dihapus di halaman Klien
+  muat(); muatKlien();
 }
 </script>
