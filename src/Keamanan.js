@@ -223,33 +223,38 @@ function pindahPic(sesi, idKlien, emailBaru) {
   if (idKlienSemua_().indexOf(idKlien) === -1) throw new Error('Klien tidak dikenal. Muat ulang halaman.');
   emailBaru = String(emailBaru || '').trim().toLowerCase();
   const ma = masterAdmin_();
-  const sh = usersSheet_(ma);
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
   try {
-    const rows = sh.getDataRange().getValues();
-    const baru = emailBaru ? cariUser_(rows, emailBaru) : null;
-    if (emailBaru && (!baru || baru.role !== 'Staff' || baru.status !== 'Aktif')) throw new Error('PIC baru harus user Staff yang aktif.');
-    const lama = [];
-    for (let i = 1; i < rows.length; i++) {
-      const e = String(rows[i][0]).trim();
-      const u = e ? cariUser_([[], rows[i]], e) : null;
-      if (!u || u.klien.indexOf(idKlien) === -1 || u.email === emailBaru) continue;
-      lama.push(u.email);
-      const sisa = u.klien.filter(function (x) { return x !== idKlien; });
-      sh.getRange(i + 1, 5).setValue(teksKlien_(sisa, u.sejak, bulanIni_()));
-      catatRiwayat_(ma, u.email, u.klien, u.sejak, sisa, oleh);
-    }
-    if (baru && baru.klien.indexOf(idKlien) === -1) {
-      sh.getRange(baru.baris, 5).setValue(teksKlien_(baru.klien.concat(idKlien), baru.sejak, bulanIni_()));
-      catatRiwayat_(ma, baru.email, baru.klien, baru.sejak, baru.klien.concat(idKlien), oleh);
-    }
-    ma.getSheetByName('_LOG').appendRow([new Date(), oleh, 'pindahPic', idKlien, lama.join(',') || '-', emailBaru || '-', 'PIC klien dipindah']);
+    const lama = gantiPic_(ma, idKlien, emailBaru, oleh);
     SpreadsheetApp.flush();
     return { idKlien: idKlien, lama: lama, baru: emailBaru };
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Lepas klien dari semua PIC lain dan (bila emailBaru terisi) berikan ke emailBaru. Pemanggil wajib memegang script lock. */
+function gantiPic_(ma, idKlien, emailBaru, oleh) {
+  const sh = usersSheet_(ma), rows = sh.getDataRange().getValues();
+  const baru = emailBaru ? cariUser_(rows, emailBaru) : null;
+  if (emailBaru && (!baru || baru.role !== 'Staff' || baru.status !== 'Aktif')) throw new Error('PIC baru harus user Staff yang aktif.');
+  const lama = [];
+  for (let i = 1; i < rows.length; i++) {
+    const e = String(rows[i][0]).trim();
+    const u = e ? cariUser_([[], rows[i]], e) : null;
+    if (!u || u.klien.indexOf(idKlien) === -1 || u.email === emailBaru) continue;
+    lama.push(u.email);
+    const sisa = u.klien.filter(function (x) { return x !== idKlien; });
+    sh.getRange(i + 1, 5).setValue(teksKlien_(sisa, u.sejak, bulanIni_()));
+    catatRiwayat_(ma, u.email, u.klien, u.sejak, sisa, oleh);
+  }
+  if (baru && baru.klien.indexOf(idKlien) === -1) {
+    sh.getRange(baru.baris, 5).setValue(teksKlien_(baru.klien.concat(idKlien), baru.sejak, bulanIni_()));
+    catatRiwayat_(ma, baru.email, baru.klien, baru.sejak, baru.klien.concat(idKlien), oleh);
+  }
+  ma.getSheetByName('_LOG').appendRow([new Date(), oleh, 'pindahPic', idKlien, lama.join(',') || '-', emailBaru || '-', 'PIC klien dipindah']);
+  return lama;
 }
 
 /** Tutup masa tugas klien yang dilepas, buka masa tugas klien yang ditambah. Dipanggil di dalam kunci script. */

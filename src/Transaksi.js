@@ -66,6 +66,7 @@ function simpanTransaksi(sesi, idKlien, data) {
   const sh = sheetInput_(ss, sheet);
   if (LAYOUT[sheet].lebar === 13) pastikanKolomPihak_(sh);
   const edit = String(data.editNoBukti || '').trim();
+  if (edit) wajibBukanAuto_(edit);
   const link = data.notaFileId ? linkNota_(idKlien, data.notaFileId) : '';
   const L = LAYOUT[sheet];
 

@@ -57,8 +57,10 @@ function jalankan_(sesi, idKlien, bulan, jenis) {
     const d = bacaDataProses_(ss);
     const cfg = bacaConfig_(ss);
     wajibTerbuka_(cfg, [m]);
-    if (jenis === 'PROSES' && m > 1 && !cfg[JENIS_AUTO.PROSES.kunci + (m - 1)]) {
-      throw new Error('Proses bulan ' + NAMA_BULAN[m - 2] + ' dulu: saldo awal stok ' + NAMA_BULAN[m - 1] + ' diambil dari saldo akhir bulan sebelumnya.');
+    // Bulan lalu harus sudah diproses DAN masih sesuai data: saldo awal stok bulan ini diambil dari hasil bulan lalu.
+    if (jenis === 'PROSES' && m > 1 && statusSatu_(cfg, 'PROSES', m - 1, function () { return hasilProses_(d, m - 1); }).status !== 'Sudah diproses') {
+      throw new Error('Proses (ulang) bulan ' + NAMA_BULAN[m - 2] + ' dulu: datanya belum diproses atau berubah sesudah diproses, ' +
+        'padahal saldo awal stok ' + NAMA_BULAN[m - 1] + ' diambil dari saldo akhir bulan sebelumnya.');
     }
     const hasil = jenis === 'PROSES' ? hasilProses_(d, m) : hasilPenyesuaian_(d, m);
     const tidakAda = hasil.jurnal.map(function (j) { return j.akun; }).filter(function (k) { return !d.akunAktif[k]; });

@@ -2,6 +2,11 @@
 const assert = require('assert');
 const O = require('../src/Ocr.js');
 const T = require('../src/Transaksi.js');
+Object.assign(global, T, require('../src/ImportExcel.js')); // di Apps Script semua file berbagi satu ruang global
+
+// --- angka teks dari vendor tanpa skema (format Indonesia) tidak boleh salah baca
+const teks = O.normOcr_({ total: 'Rp 1.500.000,50', dpp: '1.351.351', items: [{ nama: 'x', qty: '2', harga_satuan: '750.000', jumlah: 'abc' }] });
+assert.deepStrictEqual([teks.total, teks.dpp, teks.items[0].qty, teks.items[0].harga_satuan, teks.items[0].jumlah], [1500000.5, 1351351, 2, 750000, null]);
 
 // --- cek file: jenis, ukuran, isi (byte bertanda seperti di Apps Script)
 const jpg = [-1, -40, -1, 0], png = [-119, 80, 78, 71], pdf = [37, 80, 68, 70];

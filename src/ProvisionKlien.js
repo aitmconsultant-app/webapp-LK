@@ -170,6 +170,8 @@ function hapusKlien(sesi, idKlien, konfirmasiNama) {
     if (!i) throw new Error('Klien tidak ditemukan. Muat ulang daftar klien.');
     const r = rows[i], nama = String(r[1]).replace(/^'/, '').trim();
     if (String(konfirmasiNama || '').trim() !== nama) throw new Error('Nama konfirmasi tidak sama dengan "' + nama + '". Klien tidak dihapus.');
+    // Lepas dari PIC dulu: ID yang tertinggal di USERS membuat simpanUser menolak "Klien tidak dikenal".
+    gantiPic_(masterAdmin, String(idKlien), '', email);
     const catatan = [];
     try { DriveApp.getFileById(String(r[5])).setTrashed(true); } catch (e) { catatan.push('spreadsheet tidak ditemukan'); }
     try {

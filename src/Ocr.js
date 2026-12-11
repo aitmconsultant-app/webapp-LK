@@ -380,10 +380,9 @@ function bacaJawabanOpenAi_(teksRespons) {
 function normOcr_(h) {
   h = h || {};
   const t = function (v) { return v == null || String(v).trim() === '' ? null : String(v).trim(); };
-  const a = function (v) {
-    if (v == null || v === '') return null;
-    const n = typeof v === 'number' ? v : Number(String(v).replace(/[^\d.\-]/g, ''));
-    return isFinite(n) ? n : null;
+  const a = function (v) { // vendor tanpa skema bisa mengirim teks "1.500.000,50": pakai pembaca angka impor (ImportExcel.js)
+    const n = angkaImport_(v);
+    return typeof n === 'number' && isFinite(n) ? n : null;
   };
   const p = function (x) { x = x || {}; return { nama: t(x.nama), npwp: t(x.npwp) }; };
   return {
