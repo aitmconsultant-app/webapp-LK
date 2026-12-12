@@ -32,7 +32,7 @@ function exportLaporanAkhir(sesi, idKlien, periode, format, jenisFile) {
   const p = validasiPeriode_(periode, format);
   if (jenisFile !== 'xlsx' && jenisFile !== 'pdf') throw new Error('Jenis file harus Excel atau PDF.');
   const r = klienRow_(idKlien), ss = bukaKlien_(idKlien), folder = DriveApp.getFolderById(String(r[6]));
-  const data = bacaAkhir_(ss, p);
+  const data = bacaAkhir_(ss, p, idKlien);
   const halaman = susunAkhir_(data.tab, p, data.profil);
   if (!halaman.length) throw new Error('Belum ada laporan yang bisa dibuat untuk periode ini.');
   const nama = namaFileExport_(r[1], data.profil.tahun, p, jenisFile, data.profil.draft).replace('_LapKeu_', '_LapAkhir_');
@@ -45,16 +45,10 @@ function exportLaporanAkhir(sesi, idKlien, periode, format, jenisFile) {
     SpreadsheetApp.flush();
     const opsi = jenisFile === 'pdf' ? '&size=A4&portrait=true&fitw=true&gridlines=false&sheetnames=false&printtitle=false&pagenum=UNDEFINED' +
       '&top_margin=0.6&bottom_margin=0.6&left_margin=0.6&right_margin=0.6&horizontal_alignment=CENTER' : '';
-    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=' + jenisFile + opsi,
-      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) throw new Error('Export gagal (kode ' + res.getResponseCode() + '). Coba lagi sebentar lagi.');
-    [true, false].forEach(function (x) {
-      const lama = folder.getFilesByName(namaFileExport_(r[1], data.profil.tahun, p, jenisFile, x).replace('_LapKeu_', '_LapAkhir_'));
-      while (lama.hasNext()) lama.next().setTrashed(true);
-    });
-    const file = folder.createFile(res.getBlob().setName(nama));
+    const hasil = kirimEkspor_(temp.getId(), 'format=' + jenisFile + opsi, folder, nama,
+      [true, false].map(function (x) { return namaFileExport_(r[1], data.profil.tahun, p, jenisFile, x).replace('_LapKeu_', '_LapAkhir_'); }));
     catatLog_(ss, email, 'export tampilan akhir ' + jenisFile, '', '', '', nama, '');
-    return { nama: nama, isi: Utilities.base64Encode(file.getBlob().getBytes()), mime: file.getMimeType() };
+    return hasil;
   } finally {
     tempFile.setTrashed(true);
   }
@@ -63,10 +57,8 @@ function exportLaporanAkhir(sesi, idKlien, periode, format, jenisFile) {
 // ---------------------------------------------------------------- akses spreadsheet
 
 /** Isi PROFIL!B16:B17 (sama dengan muatLaporan), baca nilai + tebal per tab laporan, dan data PROFIL. */
-function bacaAkhir_(ss, p) {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
-  try {
+function bacaAkhir_(ss, p, idKlien) {
+  return denganKunciKlien_(idKlien, function () {
     const profil = ss.getSheetByName('PROFIL');
     profil.getRange('B16:B17').setValues([[p.periode], [p.format]]);
     SpreadsheetApp.flush();
@@ -86,9 +78,7 @@ function bacaAkhir_(ss, p) {
       profil: { nama: String(pv[2] || ''), penandatangan: String(pv[12] || ''), jabatan: String(pv[13] || 'DIREKTUR'),
         kotaTgl: String(pv[14] || ''), tahun: tahunBuku_(ss), tarif: Number(pv[17]) || 0, draft: laporanDraft_(bacaConfig_(ss), p.periode) }
     };
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 /** Gambar satu halaman model (lihat susunAkhir_) ke sheet. Sel bergaya sama dikelompokkan supaya panggilan API sedikit. */

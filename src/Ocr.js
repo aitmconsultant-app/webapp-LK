@@ -70,14 +70,7 @@ function ocrNota(sesi, idKlien, file) {
   cekFileNota_(String(file.mime || ''), bytes);
   const mime = String(file.mime);
 
-  const pilihan = pilihanOcr_();
-  if (!pilihan.daftar.length) throw new Error('Kunci API OCR belum diisi. Tambahkan GEMINI_API_KEY di Project Settings > Script Properties.');
-  const maks = Number(configMaster_('MAKS_OCR_PER_HARI'));
-  if (!(maks > 0)) throw new Error('Isi baris MAKS_OCR_PER_HARI (angka, misal 50) di sheet CONFIG MASTER_ADMIN terlebih dahulu.');
-  const hariIni = Utilities.formatDate(new Date(), OCR_ZONA, 'yyyy-MM-dd');
-  if (pakaiOcr_(hariIni, 0) >= maks) {
-    throw new Error('Batas OCR hari ini sudah tercapai (' + maks + ' nota). Silakan input manual, atau coba lagi besok.');
-  }
+  const kuota = kuotaAi_(), pilihan = kuota.pilihan, maks = kuota.maks, hariIni = kuota.hariIni;
 
   const row = klienRow_(idKlien);
   const ss = bukaKlien_(idKlien);
@@ -132,6 +125,17 @@ function pilihanOcr_() {
   return penyediaOcr_(props, String(props.GEMINI_MODEL || '').trim() ? '' : configMaster_('GEMINI_MODEL'));
 }
 
+/** Penyedia AI + sisa kuota harian (OCR nota & impor Excel berbagi kuota MAKS_OCR_PER_HARI). Melempar Error bila tidak bisa dipakai. */
+function kuotaAi_() {
+  const pilihan = pilihanOcr_();
+  if (!pilihan.daftar.length) throw new Error('Kunci API AI belum diisi. Tambahkan GEMINI_API_KEY di Project Settings > Script Properties.');
+  const maks = Number(configMaster_('MAKS_OCR_PER_HARI'));
+  if (!(maks > 0)) throw new Error('Isi baris MAKS_OCR_PER_HARI (angka, misal 50) di sheet CONFIG MASTER_ADMIN terlebih dahulu.');
+  const hariIni = Utilities.formatDate(new Date(), OCR_ZONA, 'yyyy-MM-dd');
+  if (pakaiOcr_(hariIni, 0) >= maks) throw new Error('Batas pemakaian AI hari ini (' + maks + ') sudah tercapai. Silakan input manual, atau coba lagi besok.');
+  return { pilihan: pilihan, maks: maks, hariIni: hariIni };
+}
+
 function configMaster_(kunci) {
   const id = PropertiesService.getScriptProperties().getProperty('MASTER_ADMIN_ID');
   if (!id) throw new Error('Sistem belum disiapkan. Jalankan setupAwal() terlebih dahulu.');
@@ -178,10 +182,11 @@ function linkNota_(idKlien, fileId) {
   throw new Error('File nota bukan milik folder Nota klien ini.');
 }
 
-function panggilPenyedia_(p, mime, base64) {
-  if (p.jenis === 'gemini') return panggilGemini_(p, mime, base64);
-  if (p.jenis === 'claude') return panggilClaude_(p, mime, base64);
-  return panggilOpenAi_(p, mime, base64);
+/** prompt kosong = OCR nota (file + OCR_PROMPT); prompt terisi = permintaan teks saja (impor Excel), base64 boleh kosong. */
+function panggilPenyedia_(p, mime, base64, prompt) {
+  if (p.jenis === 'gemini') return panggilGemini_(p, mime, base64, prompt);
+  if (p.jenis === 'claude') return panggilClaude_(p, mime, base64, prompt);
+  return panggilOpenAi_(p, mime, base64, prompt);
 }
 
 /** 5xx (mis. 503 model sibuk) biasanya sementara: coba ulang sesuai p.jeda sebelum pindah ke penyedia berikutnya. */
@@ -192,35 +197,37 @@ function kirimAi_(url, opsi, jeda) {
   return res;
 }
 
-function panggilGemini_(p, mime, base64) {
+function panggilGemini_(p, mime, base64, prompt) {
+  const parts = base64 ? [{ inlineData: { mimeType: mime, data: base64 } }] : [];
+  parts.push({ text: prompt || OCR_PROMPT });
+  const config = { responseMimeType: 'application/json' };
+  if (!prompt) config.responseJsonSchema = OCR_SKEMA;
   const res = kirimAi_('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(p.model) + ':generateContent', {
     headers: { 'x-goog-api-key': p.key },
-    payload: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data: base64 } }, { text: OCR_PROMPT }] }],
-      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: OCR_SKEMA }
-    })
+    payload: JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: config })
   }, p.jeda);
   if (res.getResponseCode() !== 200) throw new Error(pesanGagalGemini_(res.getResponseCode(), res.getContentText(), p.model));
   return bacaJawabanGemini_(res.getContentText());
 }
 
-function panggilClaude_(p, mime, base64) {
-  const sumber = { type: 'base64', media_type: mime, data: base64 };
+function panggilClaude_(p, mime, base64, prompt) {
+  const isi = base64 ? [{ type: mime === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: mime, data: base64 } }] : [];
+  isi.push({ type: 'text', text: prompt || OCR_PROMPT_JSON });
   const res = kirimAi_(p.url, {
     headers: { 'x-api-key': p.key, 'anthropic-version': '2026-10-21' },
-    payload: JSON.stringify({ model: p.model, max_tokens: 8000, messages: [{ role: 'user', content: [
-      { type: mime === 'application/pdf' ? 'document' : 'image', source: sumber }, { type: 'text', text: OCR_PROMPT_JSON }] }] })
+    payload: JSON.stringify({ model: p.model, max_tokens: 16000, messages: [{ role: 'user', content: isi }] })
   }, p.jeda);
   if (res.getResponseCode() !== 200) throw new Error(pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
   return bacaJawabanClaude_(res.getContentText());
 }
 
 /** Vendor berformat OpenAI (OpenAI, Mistral, OpenRouter, Groq, dst.): hanya foto, PDF dilewati di jalankanOcr_. */
-function panggilOpenAi_(p, mime, base64) {
+function panggilOpenAi_(p, mime, base64, prompt) {
+  const teks = prompt || OCR_PROMPT_JSON; // tanpa file: isi berupa teks biasa (semua vendor format OpenAI menerimanya)
+  const isi = base64 ? [{ type: 'text', text: teks }, { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + base64 } }] : teks;
   const res = kirimAi_(p.url, {
     headers: { Authorization: 'Bearer ' + p.key },
-    payload: JSON.stringify({ model: p.model, messages: [{ role: 'user', content: [
-      { type: 'text', text: OCR_PROMPT_JSON }, { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + base64 } }] }] })
+    payload: JSON.stringify({ model: p.model, messages: [{ role: 'user', content: isi }] })
   }, p.jeda);
   if (res.getResponseCode() !== 200) throw new Error(pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
   return bacaJawabanOpenAi_(res.getContentText());

@@ -28,14 +28,13 @@
  * Semua isian PROFIL diisi dari sini supaya admin tidak perlu membuka Google Sheet.
  */
 function initKlien(el) {
-  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   // Tampilan profil mengikuti "Informasi Profil Wajib Pajak". Angka = baris PROFIL (kolom B).
   const TAMPIL = [['NPWP', 4], ['NAMA WAJIB PAJAK', 3], ['N.P.P.K.P', 5], ['ALAMAT', 6], ['KODE POS', 27], ['NOMOR TELEPON', 8],
     ['KOTA', 7], ['TANGGAL PENGUKUHAN', 11], ['USAHA', 28], ['TAHUN BUKU', 31], ['PENANDA TANGAN', 13], ['JABATAN', 14],
     ['NAMA KUASA', 29], ['JABATAN', 30], ['KLU', 9], ['TAHUN BUKU', 32], ['PER TAHUN INI', 33], ['PER TAHUN LALU', 34],
     ['TAHUN INI', 35], ['TAHUN LALU', 36], ['PER BULAN INI', 37], ['PER BULAN INI', 38], ['PER BULAN BERJALAN (AKTIVA)', 39],
     ['PER TAHUN LALU (AKTIVA)', 40], ['KOTA DAN TGL FORM TTD', 15]];
-  const SISTEM = [['ID KLIEN', 2], ['JENIS USAHA (TEMPLATE)', 10], ['PERIODE LAPORAN', 16], ['TARIF PPH BADAN', 18]];
+  const SISTEM = [['ID KLIEN', 2], ['JENIS USAHA (TEMPLATE)', 10], ['TARIF PPH BADAN', 18]];
 
   el.innerHTML =
     '<div id="klDaftar">' +
@@ -80,9 +79,7 @@ function initKlien(el) {
     '<label class="penuh">Kota dan tanggal form TTD <input name="kotaTglTtd" autocomplete="off" placeholder="SIDOARJO, 21 APRIL 2026"></label>' +
     '<h3>Laporan keuangan</h3>' +
     '<label>Tahun buku * <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
-    '<label>Periode laporan <select name="periode"><option value="Tahunan">Tahunan (Januari s/d Desember)</option>' +
-    BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">Januari s/d ' + b + '</option>'; }).join('') + '</select></label>' +
-    // "Format laporan" (PROFIL!B17) dipilih di halaman Laporan, tidak di form klien.
+    // Periode & format laporan (PROFIL!B16:B17) dipilih di halaman Laporan, tidak di form klien: membuka laporan menimpanya.
     '<label>Tarif PPh Badan (%) <input name="tarif" inputmode="decimal" value="11"><small>11 = fasilitas 50% × 22%</small></label>' +
     '<p class="penuh" id="klTerkunci" hidden><small>Jenis usaha dan tahun buku tidak bisa diubah setelah klien dibuat, karena menentukan template dan folder klien.</small></p>' +
     '<p class="penuh"><button class="tombol" type="submit" id="klSimpan">Buat klien</button> <small>* wajib diisi</small></p>' +
@@ -142,11 +139,7 @@ function initKlien(el) {
       baris('', '', false);
       TAMPIL.forEach(function (x) { baris(x[0], p.tampil[x[1] - 1]); });
       baris('PENGATURAN SISTEM', '', true);
-      SISTEM.forEach(function (x) {
-        let v = p.tampil[x[1] - 1];
-        if (x[1] === 16 && /^\d+$/.test(v)) v = 'Januari s/d ' + BULAN[+v - 1];
-        baris(x[0], v);
-      });
+      SISTEM.forEach(function (x) { baris(x[0], p.tampil[x[1] - 1]); });
       $('klEdit').disabled = false;
     }).withFailureHandler(gagalDi('klPesanProfil')).ambilProfilKlien(SESI, id);
   }

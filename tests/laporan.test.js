@@ -24,3 +24,16 @@ global.TANDA_DRAFT = '[DRAFT] ';
 assert.deepStrictEqual(L.judulDraft_(['PT A', 'LAPORAN LABA RUGI', 'Bulan Maret 2026']), ['PT A', '[DRAFT] LAPORAN LABA RUGI', 'Bulan Maret 2026']);
 assert.deepStrictEqual(L.judulDraft_(['Daftar Aset Tetap']), ['[DRAFT] Daftar Aset Tetap']);
 console.log('laporan.test.js OK');
+
+// --- kunci per klien: klien lain tidak menunggu, klien yang sama ditolak bila masih dipegang
+let jam = 0, isi = {}, uuid = 0;
+global.CacheService = { getScriptCache: () => ({ get: (k) => isi[k] || null, put: (k, v) => { isi[k] = v; }, remove: (k) => { delete isi[k]; } }) };
+global.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
+global.Utilities = { getUuid: () => 'u' + (++uuid), sleep: (ms) => { jam += ms; } };
+const asliNow = Date.now; Date.now = () => jam;
+assert.strictEqual(L.denganKunciKlien_('K1', () => L.denganKunciKlien_('K2', () => 'ok')), 'ok');
+assert.deepStrictEqual(isi, {}); // tanda dilepas sesudah selesai, juga untuk klien yang berbeda
+assert.throws(() => L.denganKunciKlien_('K1', () => L.denganKunciKlien_('K1', () => 'x')), /sedang dibuka orang lain/);
+assert.deepStrictEqual(isi, {});
+Date.now = asliNow;
+console.log('laporan.test.js kunci OK');

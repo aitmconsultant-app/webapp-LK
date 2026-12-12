@@ -115,41 +115,14 @@ function petaTabAi_(hasil, ctx, tahun, ai) {
   });
 }
 
-/** Satu panggilan AI teks -> { json } atau { error }. Penyedia & kuota harian sama dengan OCR nota. */
+/** Satu panggilan AI teks -> { json } atau { error }. Penyedia & kuota harian sama dengan OCR nota (Ocr.js). */
 function tanyaAiImport_(prompt) {
-  const pilihan = pilihanOcr_();
-  if (!pilihan.daftar.length) return { error: 'kunci API AI belum diisi (GEMINI_API_KEY di Script Properties)' };
-  const maks = Number(configMaster_('MAKS_OCR_PER_HARI'));
-  const hariIni = Utilities.formatDate(new Date(), OCR_ZONA, 'yyyy-MM-dd');
-  if (!(maks > 0)) return { error: 'isi baris MAKS_OCR_PER_HARI di CONFIG MASTER_ADMIN' };
-  if (pakaiOcr_(hariIni, 0) >= maks) return { error: 'batas pemakaian AI hari ini (' + maks + ') sudah tercapai' };
-  const ai = jalankanOcr_(pilihan.daftar, 'text/plain', '', function (p) { return panggilAiTeks_(p, prompt); });
+  let kuota;
+  try { kuota = kuotaAi_(); } catch (e) { return { error: e.message }; }
+  const ai = jalankanOcr_(kuota.pilihan.daftar, 'text/plain', '', function (p) { return panggilPenyedia_(p, 'text/plain', '', prompt); });
   if (!ai.dari) return { error: pesanOcrGagal_(ai.gagal) };
-  pakaiOcr_(hariIni, 1);
+  pakaiOcr_(kuota.hariIni, 1);
   return { json: ai.mentah };
-}
-
-/** Panggilan AI teks saja (tanpa file), jawaban JSON. Bentuk permintaan sama dengan panggil*_ di Ocr.js. */
-function panggilAiTeks_(p, prompt) {
-  let res;
-  if (p.jenis === 'gemini') {
-    res = kirimAi_('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(p.model) + ':generateContent', {
-      headers: { 'x-goog-api-key': p.key },
-      payload: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } })
-    }, p.jeda);
-    if (res.getResponseCode() !== 200) throw new Error(pesanGagalGemini_(res.getResponseCode(), res.getContentText(), p.model));
-    return bacaJawabanGemini_(res.getContentText());
-  }
-  if (p.jenis === 'claude') {
-    res = kirimAi_(p.url, { headers: { 'x-api-key': p.key, 'anthropic-version': '2026-10-21' },
-      payload: JSON.stringify({ model: p.model, max_tokens: 16000, messages: [{ role: 'user', content: prompt }] }) }, p.jeda);
-    if (res.getResponseCode() !== 200) throw new Error(pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
-    return bacaJawabanClaude_(res.getContentText());
-  }
-  res = kirimAi_(p.url, { headers: { Authorization: 'Bearer ' + p.key },
-    payload: JSON.stringify({ model: p.model, messages: [{ role: 'user', content: prompt }] }) }, p.jeda);
-  if (res.getResponseCode() !== 200) throw new Error(pesanGagalVendor_(p, res.getResponseCode(), res.getContentText()));
-  return bacaJawabanOpenAi_(res.getContentText());
 }
 
 /**
@@ -241,13 +214,7 @@ function formatImport(sesi, idKlien, jenis) {
     daftar('COA', data.coa.map(function (a) { return [a.kode, a.nama]; }));
     daftar('BARANG', data.barang.map(function (b) { return [b.kode, b.nama]; }));
     SpreadsheetApp.flush();
-    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx',
-      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) throw new Error('Gagal membuat format contoh (kode ' + res.getResponseCode() + '). Coba lagi.');
-    const lama = folder.getFilesByName(nama);
-    while (lama.hasNext()) lama.next().setTrashed(true);
-    const file = folder.createFile(res.getBlob().setName(nama));
-    return { nama: nama, isi: Utilities.base64Encode(file.getBlob().getBytes()), mime: file.getMimeType() }; // isi file, bukan link Drive: file milik pemilik, akun Google staf ditolak (403)
+    return kirimEkspor_(temp.getId(), 'format=xlsx', folder, nama, [nama]);
   } finally {
     tempFile.setTrashed(true);
   }

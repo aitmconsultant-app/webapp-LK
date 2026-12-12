@@ -4,10 +4,9 @@
  * di folder 01_TEMPLATE dengan nama persis: "Modul_Dagang", "Modul_Jasa", "Modul_Manufaktur".
  */
 var JENIS_USAHA_VALID = ['DAGANG', 'JASA', 'MANUFAKTUR'];
-var FORMAT_LAPORAN_VALID = ['Dua Kolom', 'Bulan Ini'];
 // Isian PROFIL yang diisi dari web: nama field form -> baris kolom B tab PROFIL.
 var PROFIL_BARIS = { id: 2, nama: 3, npwp: 4, nppkp: 5, alamat: 6, kota: 7, telepon: 8, klu: 9, jenisUsaha: 10, tglPengukuhan: 11,
-  tahun: 12, penandatangan: 13, jabatan: 14, kotaTglTtd: 15, periode: 16, format: 17, tarif: 18,
+  tahun: 12, penandatangan: 13, jabatan: 14, kotaTglTtd: 15, tarif: 18,
   kodePos: 27, bidangUsaha: 28, namaKuasa: 29, jabatanKuasa: 30 };
 var BULAN_UPPER_ = '"JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"';
 // Baris 27..40 PROFIL. Harus sama dengan PROFIL_TAMBAHAN di template/build_all_templates.py.
@@ -70,6 +69,7 @@ function buatKlienBaru(sesi, form) {
     const ss = SpreadsheetApp.openById(salinan.getId());
     ss.setSpreadsheetTimeZone('Asia/Jakarta'); // salinan mewarisi zona template; tanggal & jam dibaca di zona sheet
     tulisProfil_(ss, idKlien, data);
+    ss.getSheetByName('PROFIL').getRange('B16:B17').setValues([['Tahunan'], ['Dua Kolom']]); // awal saja; halaman Laporan yang mengubahnya
     const jumlahCoa = isiCoaDariMaster_(ss, masterAdmin, data.jenis);
     pasangProteksi_(ss, emailPemilik_(masterAdmin));
 
@@ -291,11 +291,11 @@ function tulisProfil_(ss, idKlien, data) {
   pastikanProfil_(sh);
   sh.getRange('B4').setNumberFormat('@'); // NPWP disimpan sebagai teks agar angka 0 di depan tidak hilang.
   const p = data.profil;
-  sh.getRange('B2:B18').setValues([[idKlien], [teksAman_(data.nama)], [data.npwp], [teksAman_(p.nppkp)], [teksAman_(p.alamat)],
+  sh.getRange('B2:B15').setValues([[idKlien], [teksAman_(data.nama)], [data.npwp], [teksAman_(p.nppkp)], [teksAman_(p.alamat)],
     [teksAman_(p.kota)], [teksAman_(p.telepon)], [teksAman_(p.klu)], [data.jenis],
     [p.tglPengukuhan ? Utilities.parseDate(p.tglPengukuhan, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : ''],
-    [data.tahun], [teksAman_(p.penandatangan)], [teksAman_(p.jabatan)], [teksAman_(p.kotaTglTtd)],
-    [p.periode], [p.format], [p.tarif]]);
+    [data.tahun], [teksAman_(p.penandatangan)], [teksAman_(p.jabatan)], [teksAman_(p.kotaTglTtd)]]);
+  sh.getRange('B18').setValue(p.tarif); // B16:B17 (periode & format) milik halaman Laporan
   sh.getRange('B11').setNumberFormat('dd/mm/yyyy');
   sh.getRange('B27:B30').setValues([[teksAman_(p.kodePos)], [teksAman_(p.bidangUsaha)], [teksAman_(p.namaKuasa)], [teksAman_(p.jabatanKuasa)]]);
 }
@@ -305,8 +305,6 @@ function profilKeForm_(v) {
   const f = {};
   Object.keys(PROFIL_BARIS).forEach(function (k) { const x = v[PROFIL_BARIS[k] - 1]; f[k] = x == null ? '' : String(x).trim(); });
   f.jenisUsaha = f.jenisUsaha.toUpperCase();
-  f.periode = f.periode || 'Tahunan';
-  f.format = f.format || 'Dua Kolom';
   const tarif = Number(v[PROFIL_BARIS.tarif - 1]);
   f.tarif = f.tarif === '' || !isFinite(tarif) ? '11' : String(Math.round(tarif * 10000) / 100);
   return f;
@@ -370,14 +368,6 @@ function validasiProfil_(form) {
   if (p.tglPengukuhan && (!m || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() !== +m[3])) {
     throw new Error('Tanggal pengukuhan tidak valid.');
   }
-
-  const periode = String(form.periode || 'Tahunan').trim();
-  if (periode === 'Tahunan') p.periode = 'Tahunan';
-  else if (/^(?:[1-9]|1[0-2])$/.test(periode)) p.periode = Number(periode); // rumus template: ISNUMBER(B16) = laporan bulanan
-  else throw new Error('Periode laporan harus "Tahunan" atau bulan 1-12.');
-
-  p.format = String(form.format || 'Dua Kolom').trim();
-  if (FORMAT_LAPORAN_VALID.indexOf(p.format) === -1) throw new Error('Format laporan harus "Dua Kolom" atau "Bulan Ini".');
 
   const tarif = String(form.tarif == null || form.tarif === '' ? '11' : form.tarif).trim().replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(tarif) || Number(tarif) > 100) throw new Error('Tarif PPh Badan harus persen 0-100, misalnya 11 atau 22.');

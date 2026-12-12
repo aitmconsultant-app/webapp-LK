@@ -15,9 +15,7 @@ function muatLaporan(sesi, idKlien, periode, format) {
   wajibAkses(sesi, idKlien);
   const p = validasiPeriode_(periode, format);
   const ss = bukaKlien_(idKlien);
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
-  try {
+  return denganKunciKlien_(idKlien, function () {
     const profil = ss.getSheetByName('PROFIL');
     profil.getRange('B16:B17').setValues([[p.periode], [p.format]]);
     SpreadsheetApp.flush();
@@ -35,8 +33,34 @@ function muatLaporan(sesi, idKlien, periode, format) {
     const cek = ss.getSheetByName('CEK_KESEHATAN');
     const adaInput = Object.keys(LAYOUT).some(function (n) { const sh = ss.getSheetByName(n); return sh && bacaIsi_(sh).length > 0; });
     return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [], adaInput: adaInput, draft: draft };
+  });
+}
+
+/**
+ * Kunci satu klien selama fn berjalan (mengisi PROFIL!B16:B17 lalu membaca rumusnya). Kunci global hanya dipegang
+ * sebentar untuk cek-dan-pasang tanda di cache, jadi orang yang membuka laporan klien lain tidak ikut menunggu.
+ * shortcut: tanda kedaluwarsa 120 detik; bila satu pembacaan laporan lebih lama dari itu, pembaca kedua bisa ikut masuk.
+ */
+function denganKunciKlien_(idKlien, fn) {
+  const cache = CacheService.getScriptCache(), kunci = 'lapKlien:' + idKlien, token = Utilities.getUuid();
+  const batas = Date.now() + 30000;
+  for (;;) {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(Math.max(1000, batas - Date.now()))) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+    let dapat = false;
+    try {
+      if (!cache.get(kunci)) { cache.put(kunci, token, 120); dapat = true; }
+    } finally {
+      lock.releaseLock();
+    }
+    if (dapat) break;
+    if (Date.now() >= batas) throw new Error('Laporan klien ini sedang dibuka orang lain. Tunggu sebentar lalu coba lagi.');
+    Utilities.sleep(500);
+  }
+  try {
+    return fn();
   } finally {
-    lock.releaseLock();
+    if (cache.get(kunci) === token) cache.remove(kunci); // jangan hapus tanda milik pembaca lain (bila tanda kita sudah kedaluwarsa)
   }
 }
 
@@ -79,20 +103,27 @@ function exportLaporan(sesi, idKlien, periode, format, jenisFile) {
       salinan.getSheets().forEach(function (sh) { if (lap.indexOf(sh.getName()) === -1) sh.hideSheet(); });
     }
     SpreadsheetApp.flush();
-    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=' + jenisFile + (jenisFile === 'pdf' ? PDF_OPSI + '&printtitle=' + draft : ''),
-      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) throw new Error('Export gagal (kode ' + res.getResponseCode() + '). Coba lagi sebentar lagi.');
-    // Export ulang periode/format yang sama menggantikan file lama, versi DRAFT maupun final (ke Trash, masih bisa dipulihkan).
-    [true, false].forEach(function (x) {
-      const lama = folder.getFilesByName(namaFileExport_(r[1], tahunBuku_(ss), p, jenisFile, x));
-      while (lama.hasNext()) lama.next().setTrashed(true);
-    });
-    const file = folder.createFile(res.getBlob().setName(nama));
+    // Export ulang periode/format yang sama menggantikan file lama, versi DRAFT maupun final.
+    const hasil = kirimEkspor_(temp.getId(), 'format=' + jenisFile + (jenisFile === 'pdf' ? PDF_OPSI + '&printtitle=' + draft : ''), folder, nama,
+      [true, false].map(function (x) { return namaFileExport_(r[1], tahunBuku_(ss), p, jenisFile, x); }));
     catatLog_(ss, email, 'export ' + jenisFile, '', '', '', nama, '');
-    return { nama: nama, isi: Utilities.base64Encode(file.getBlob().getBytes()), mime: file.getMimeType() }; // isi file, bukan link Drive: file milik pemilik, akun Google staf ditolak (403)
+    return hasil;
   } finally {
     temp.setTrashed(true);
   }
+}
+
+/**
+ * Ekspor spreadsheet sementara (query = 'format=xlsx...'), buang file lama bernama namaLama di folder (ke Trash, bisa dipulihkan),
+ * simpan hasilnya di folder, lalu kembalikan isinya. Isi file, bukan link Drive: file milik pemilik, akun Google staf ditolak (403).
+ */
+function kirimEkspor_(idTemp, query, folder, nama, namaLama) {
+  const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + idTemp + '/export?' + query,
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Export gagal (kode ' + res.getResponseCode() + '). Coba lagi sebentar lagi.');
+  namaLama.forEach(function (n) { const it = folder.getFilesByName(n); while (it.hasNext()) it.next().setTrashed(true); });
+  const file = folder.createFile(res.getBlob().setName(nama));
+  return { nama: nama, isi: Utilities.base64Encode(file.getBlob().getBytes()), mime: file.getMimeType() };
 }
 
 /** Rumus di tab lain yang merujuk tab yang akan dibuang diganti nilainya, agar tidak menjadi #REF! di .xlsx. */
@@ -183,5 +214,5 @@ function adaIsi_(r) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_, judulDraft_: judulDraft_ };
+  module.exports = { denganKunciKlien_: denganKunciKlien_, validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_, judulDraft_: judulDraft_ };
 }

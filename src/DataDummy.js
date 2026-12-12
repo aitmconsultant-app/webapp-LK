@@ -18,7 +18,7 @@ function buatDataDummy() {
   const habis = function () { return Date.now() - mulai > 4.5 * 60 * 1000; };
   let r = klienRows_().filter(function (x) { return String(x[1]).trim() === 'dummy' && String(x[7]).toLowerCase() === 'aktif'; })[0];
   const id = r ? String(r[0]) : buatKlienBaru('', { nama: 'dummy', npwp: '000000000000001', jenisUsaha: 'Dagang', tahun: '2026',
-    kota: 'Jakarta', penandatangan: 'Direktur Dummy', periode: '1', format: 'Bulan Ini' }).idKlien;
+    kota: 'Jakarta', penandatangan: 'Direktur Dummy' }).idKlien;
   const ss = bukaKlien_(id);
   const BERAS = 'BRG-001', GULA = 'BRG-002'; // klien baru: barang pertama dibuat di PB-001 dengan urutan ini
 
