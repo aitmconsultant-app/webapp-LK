@@ -1,0 +1,22 @@
+/**
+ * Susunan menu sidebar per peran. Dikirim ke halaman saat masuk (sesiBaru_/sesiSaya); Index.html hanya menggambar.
+ * Item: { id, label, ikon, panel: [id panel], tab?: [label tab] }. Grup: { grup, ikon, isi: [item] }.
+ * Panel = fungsi initX lama (lihat PANEL di Index.html). Hak akses tetap dicek di server tiap fungsi.
+ */
+function menuUntuk_(role) {
+  const sa = role === 'Super Admin';
+  return [
+    { id: 'beranda', label: 'Dashboard', ikon: 'dashboard', panel: ['beranda'] },
+    { id: 'klien', label: 'Klien', ikon: 'klien', panel: ['klien'] },
+    { grup: 'Input', ikon: 'input', isi: [
+      { id: 'input', label: 'Input Transaksi', ikon: 'input', panel: ['input-transaksi', 'import-excel'], tab: ['Input & Upload Dokumen', 'Import Excel'] }] },
+    { id: 'laporan', label: 'Laporan', ikon: 'laporan', panel: ['proses', 'laporan'] },
+    { grup: 'Penyesuaian', ikon: 'penyesuaian', isi: [
+      { id: 'koreksi-fiskal', label: 'Koreksi Fiskal', ikon: 'penyesuaian', panel: ['koreksi-fiskal'] }] },
+    { grup: 'Pengaturan', ikon: 'pengaturan', isi: [
+      { id: 'coa', label: sa ? 'Master COA' : 'Daftar COA', ikon: 'pengaturan', panel: ['coa'] }]
+      .concat(sa ? [{ id: 'kelola-user', label: 'Kelola User', ikon: 'pengaturan', panel: ['kelola-user'] }] : []) }
+  ];
+}
+
+if (typeof module !== 'undefined') module.exports = { menuUntuk_: menuUntuk_ };

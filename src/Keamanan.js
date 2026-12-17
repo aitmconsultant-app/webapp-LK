@@ -130,13 +130,13 @@ function periksaPin_(email, pin, sesudah) {
 function sesiBaru_(u) {
   const sesi = Utilities.getUuid() + Utilities.getUuid();
   CacheService.getScriptCache().put('sesi:' + sesi, u.email, SESI_DETIK);
-  return { sesi: sesi, email: u.email, nama: u.nama, role: u.role, pemilik: false };
+  return { sesi: sesi, email: u.email, nama: u.nama, role: u.role, pemilik: false, menu: menuUntuk_(u.role) };
 }
 
 /** Saat halaman dibuka: pulihkan sesi (atau kenali pemilik). Gagal = tampilkan form masuk. */
 function sesiSaya(sesi) {
   const u = wajibAktif_(sesi);
-  return { sesi: u.pemilik ? '' : sesi, email: u.email, nama: u.nama, role: u.role, pemilik: !!u.pemilik };
+  return { sesi: u.pemilik ? '' : sesi, email: u.email, nama: u.nama, role: u.role, pemilik: !!u.pemilik, menu: menuUntuk_(u.role) };
 }
 
 function logout(sesi) {
