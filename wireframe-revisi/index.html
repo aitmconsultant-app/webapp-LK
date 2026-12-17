@@ -8,11 +8,48 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:13px/1.45 Inter,system-ui,sans-serif;background:#f5f5f5;color:#222}
-nav{display:flex;flex-wrap:wrap;background:#404040;padding:0 16px}
-nav a{color:#fff;text-decoration:none;font-weight:700;padding:13px 16px}
-nav a.on{background:#808080}
-nav span{color:#fff;padding:13px 16px}
-main{max-width:956px;margin:0;padding:16px 32px 48px}
+body{display:flex;min-height:100vh}
+#nav{width:228px;flex:none;position:sticky;top:0;height:100vh;overflow:auto;background:#333;color:#fff;display:flex;flex-direction:column;padding:16px 12px}
+#nav .logo{flex:none;height:52px;margin:0 0 8px;border:1.5px dashed #888;border-radius:6px;display:grid;place-items:center;color:#aaa;font-size:11px}
+#nav .brand{font-size:17px;font-weight:700;padding:4px 10px 18px}#nav .brand small{display:block;font-size:11px;font-weight:400;color:#bbb}
+#nav a,#nav summary{display:flex;align-items:center;gap:10px;color:#ddd;text-decoration:none;padding:9px 10px;border-radius:6px;margin-bottom:2px;cursor:pointer;font-weight:400}
+#nav a:hover,#nav summary:hover{background:#444}
+#nav a.on{background:#fff;color:#222;font-weight:700}
+#nav svg{flex:none}
+#nav details{border:0;margin:0}
+#nav summary{list-style:none}#nav summary::-webkit-details-marker{display:none}
+#nav summary::after{content:"▾";margin-left:auto;font-size:11px;transition:transform .15s}#nav details:not([open]) summary::after{transform:rotate(-90deg)}
+#nav details a{padding-left:38px;font-size:12.5px}
+#nav .me{margin-top:auto;border-top:1px solid #555;padding:12px 10px 0}#nav .me small{display:block;color:#bbb}
+#nav .me a{padding:6px 0;color:#fff;text-decoration:underline}
+.topbar{display:none}
+.subnav{display:none!important}
+main{flex:1;min-width:0;max-width:1060px;padding:16px 32px 48px}
+@media (max-width:760px){
+  body{display:block}
+  #nav{position:fixed;z-index:8;left:0;top:0;transform:translateX(-100%);transition:transform .2s;box-shadow:4px 0 16px #0004}
+  body.menu #nav{transform:none}
+  .topbar{display:flex;align-items:center;gap:10px;background:#333;color:#fff;padding:8px 12px;position:sticky;top:0;z-index:7}
+  .topbar button{background:none;border:0;color:#fff;font-size:20px;padding:4px 8px}
+  main{padding:12px 14px 40px}
+}
+.grid2{display:grid;grid-template-columns:1fr 1.6fr;gap:16px}@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.bar{display:grid;grid-template-columns:minmax(120px,190px) 1fr 92px;gap:10px;align-items:center;margin-bottom:10px}
+.bar .track{background:#e6e6e6;border-radius:3px;height:16px}.bar .track i{display:block;height:100%;background:#9a9a9a;border-radius:3px}
+.bar.full .track i{background:#383838}.bar .n{font-size:12px}
+.tag{display:inline-block;background:#e0e0e0;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700;margin-right:4px}
+.pager{margin:12px 0 0;align-items:center;gap:6px}.pager button{padding:5px 10px;min-width:32px}.pager button:disabled{opacity:.4;cursor:default}
+tr.off td{color:#999}
+.ico[disabled]{opacity:.35;cursor:not-allowed}
+.hero{background:linear-gradient(135deg,#454545,#1e1e1e);color:#fff;border-radius:16px;padding:26px 28px;margin-bottom:16px;box-shadow:0 8px 24px #0003}
+.hero-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.hero .sapa{font-size:28px;font-weight:800;margin:0}.hero p{margin:6px 0 0;color:#ddd;font-size:15px}
+.chip{background:#ffffff26;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hs{background:#ffffff12;border:1px solid #ffffff35;border-radius:12px;padding:14px 16px}.hs .t{display:flex;align-items:center;gap:10px;font-size:13px}
+.hs .t span{background:#ffffff26;border-radius:8px;padding:6px;line-height:0}.hs b{display:block;font-size:28px;margin:10px 0 2px}.hs small{color:#ccc}
+.av{width:34px;height:34px;border-radius:50%;background:#fff;color:#333;display:grid;place-items:center;font-weight:800;flex:none}.av.xl{width:72px;height:72px;font-size:28px;background:#383838;color:#fff}
+#nav .me a.prof{display:flex;gap:10px;align-items:center;text-decoration:none;padding:6px;margin:0 -6px 6px;border-radius:8px}#nav .me a.prof.on{background:#555;color:#fff}
+.topbar .av{margin-left:auto;width:30px;height:30px;text-decoration:none}
 h1{font-size:24px}
 h2{font-size:16px;margin:0 0 12px}
 .card{background:#fff;border:1px solid #ccc;border-radius:4px;padding:16px;margin-bottom:16px;overflow-x:auto}
@@ -49,17 +86,287 @@ summary{display:flex;gap:10px;padding:8px 12px;cursor:pointer;align-items:center
 summary b{margin-left:auto}
 details>div{padding:4px 12px 12px;border-top:1px solid #ddd}
 details.dob{background:#ffdcdc;border-color:#c0392b}
+.stat{min-width:170px;margin:0}.stat b{display:block;font-size:26px}
+.ico{padding:7px 9px;line-height:0}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:12px}.head h2{margin:0;flex:1}
+a.btn{display:inline-block;color:inherit;text-decoration:none;font-weight:700;padding:5px 10px;border:1px solid #666;border-radius:4px}
+button.link{border:0;padding:0;background:none;color:#1f4fbf;text-decoration:underline;font-weight:400}
 .dobmsg,[data-msg].err{color:#a32015;font-weight:700}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<nav id="nav">
-  <a href="#">Beranda</a><a href="#">Klien</a>
-  <a href="#input">Input ▾</a><a href="#laporan">Laporan</a><a href="#penyesuaian">Penyesuaian</a>
-  <a href="#">Pengaturan ▾</a><span>Pemilik (Super Admin)</span>
-</nav>
+<aside id="nav" aria-label="Menu utama">
+  <div class="logo">Tempat logo (±4:1)</div>
+  <div class="brand">WebApp LK<small>Laporan Keuangan</small></div>
+  <a href="#dashboard"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>
+  <a href="#klien"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6"/></svg>Klien</a>
+  <details><summary><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Input</summary>
+    <a href="#input:transaksi">Input Transaksi</a><a href="#input:datadasar">Data Dasar</a></details>
+  <a href="#laporan"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Laporan</a>
+  <details><summary><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Penyesuaian</summary>
+    <a href="#penyesuaian:taxplan">Penyesuaian Tax Plan</a><a href="#penyesuaian:fiskal">Koreksi Fiskal</a></details>
+  <details><summary><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Pengaturan</summary>
+    <a href="#pengaturan:mastercoa">Master COA</a><a href="#pengaturan:masterbarang">Master Barang</a><a href="#pengaturan:kelolauser">Kelola User</a></details>
+  <div class="me"><a href="#akun" class="prof" data-tip="Profil saya"><span class="av" data-akun-av>P</span><span><b data-akun-nama>Pemilik</b><small>pemilik@contoh.id · Super Admin</small></span></a><a href="#masuk" data-tip="Keluar tampil untuk semua user, termasuk Super Admin. Setelah Keluar kembali ke halaman Masuk.">Keluar</a></div>
+</aside>
+<div style="flex:1;min-width:0">
+<div class="topbar" id="topbar"><button data-menu aria-label="Buka menu">☰</button><b>WebApp LK</b><a href="#akun" class="av" data-akun-av aria-label="Profil saya">P</a></div>
 <main>
+
+<!-- ============ MASUK, LUPA PIN, BUAT PIN ============ -->
+<section id="masuk">
+<div class="view" id="login">
+  <h1>Masuk WebApp LK</h1>
+  <div class="card" style="max-width:420px">
+    <p>Masuk dengan email terdaftar dan PIN 6 digit.<span class="i" tabindex="0" data-tip="Berlaku untuk semua user, termasuk Super Admin (pemilik). Halaman ini tampil pertama kali setiap aplikasi dibuka atau setelah Keluar.">i</span></p>
+    <div class="row"><label style="flex:1">Email<input type="email"></label></div>
+    <div class="row"><label style="flex:1">PIN<input type="password" maxlength="6"></label></div>
+    <div class="row" style="align-items:center;margin:0"><a class="btn" href="#dashboard" style="background:#383838;color:#fff;padding:9px 16px">Masuk</a><span style="flex:1"></span><button data-view="lupa" style="border:0;text-decoration:underline;font-weight:400">Lupa PIN?</button></div>
+  </div>
+</div>
+
+<div class="view" id="lupa" hidden>
+  <h1>Lupa PIN</h1>
+  <div class="card" style="max-width:420px">
+    <p>Masukkan email terdaftar. Link untuk membuat PIN baru dikirim ke email tersebut.<span class="i" tabindex="0" data-tip="Link berlaku 30 menit dan hanya bisa dipakai sekali.\n\nPesan yang tampil sama walau email tidak terdaftar, supaya orang lain tidak bisa menebak email yang terdaftar.\n\nPIN yang terkunci karena salah berulang ikut terbuka setelah PIN baru dibuat.\n\nReset PIN oleh Super Admin di Kelola User tetap ada.">i</span></p>
+    <div class="row"><label style="flex:1">Email<input type="email"></label></div>
+    <div class="row"><button class="p" data-sent>Kirim link reset</button><button data-view="login">← Kembali ke Masuk</button></div>
+    <div class="ok" hidden>✓ Jika email terdaftar, link reset sudah dikirim. Cek kotak masuk atau folder spam.<br><button data-view="buatpin" style="margin-top:8px">(Contoh wireframe) Buka link dari email</button></div>
+  </div>
+</div>
+
+<div class="view" id="buatpin" hidden>
+  <h1>Buat PIN Baru</h1>
+  <div class="card" style="max-width:420px">
+    <p>Buat PIN 6 digit Anda sendiri; selanjutnya masuk dengan PIN ini.<span class="i" tabindex="0" data-tip="Halaman ini tampil saat masuk pertama (PIN dari Super Admin) dan saat membuka link reset dari email.">i</span></p>
+    <div class="row"><label style="flex:1">PIN baru<input type="password" maxlength="6"></label></div>
+    <div class="row"><label style="flex:1">Ulangi PIN baru<input type="password" maxlength="6"></label></div>
+    <a class="btn" href="#dashboard" style="background:#383838;color:#fff;padding:9px 16px">Simpan PIN &amp; masuk</a>
+  </div>
+</div>
+</section>
+
+<!-- ============ BERANDA ============ -->
+<section id="dashboard">
+<h1>Dashboard<span class="i" tabindex="0" data-tip="Tampilan Super Admin. Semua angka dihitung dari data klien yang sama dengan halaman lain (5 klien, 2 PIC). Dashboard untuk Staff menyusul.">i</span></h1>
+<div class="hero">
+  <div class="hero-top"><p class="sapa"><span data-sapa>Selamat datang</span>, <span data-akun-nama>Pemilik</span></p><span class="chip" data-tanggal></span></div>
+  <p>Ringkasan pekerjaan laporan keuangan semua klien</p>
+  <div class="hero-stats">
+    <div class="hs"><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Klien aktif</div><b data-d-aktif></b><small data-d-tanpa></small></div>
+    <div class="hs" data-tip="Klien yang 12 bulan tahun bukunya sudah Final/Locked."><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span>Laporan selesai 1 tahun</div><b data-d-selesai></b><small data-d-dari></small></div>
+    <div class="hs" data-tip="Bulan yang datanya berubah setelah diproses. Harus Proses ulang di Laporan."><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span>Perlu proses ulang</div><b>1</b><small>Mentari Terbit · Nov</small></div>
+    <div class="hs"><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg></span>User aktif</div><b data-d-user></b><small data-d-user2></small></div>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h2>Klien per bidang usaha<span class="i" tabindex="0" data-tip="Bidang usaha = Jenis usaha (template) di profil klien.">i</span></h2>
+    <div id="d-bidang"></div>
+  </div>
+  <div class="card">
+    <div class="head"><h2>Progress laporan<span class="i" tabindex="0" data-tip="Progress = bulan berstatus Final/Locked dibanding 12 bulan tahun buku klien. Batang hitam = sudah 100% (1 tahun selesai).\n\nUrut dari yang paling maju.">i</span></h2><label style="flex-direction:row;align-items:center;gap:6px;font-weight:400">PIC<select data-d-pic><option value="">Semua</option><option>Admin A</option><option>Admin B</option><option value="-">Belum ada PIC</option></select></label></div>
+    <div id="d-progress"></div>
+  </div>
+</div>
+<div class="card">
+  <h2>Perlu tindakan<span class="i" tabindex="0" data-tip="Pengganti tabel klien lama. Hanya muncul klien yang butuh tindakan, langsung dengan tombolnya:\n• Belum ada PIC → Tugaskan PIC\n• Data berubah setelah diproses → Proses ulang\n• Tertinggal: bulan yang sudah lewat belum Final\n\nKosong = semua beres.">i</span></h2>
+  <table><tr><th>Klien<th>Masalah<th>PIC<th>Tindakan
+    <tr><td>Mentari Terbit<br><span class="muted">DAGANG 2025</span><td>November berubah setelah diproses<td>Admin A<td><a class="btn" href="#laporan">Proses ulang</a>
+    <tr><td>Toko Makmur<br><span class="muted">DAGANG 2026</span><td>Tertinggal 6 bulan (terakhir Final: Mei)<td>Admin B<td><a class="btn" href="#laporan">Buka Laporan</a>
+    <tr><td>dummy<br><span class="muted">DAGANG 2026</span><td>Belum ada PIC<td><i>—</i><td><button data-tugas="belum ada pic">Tugaskan PIC</button>
+    <tr><td>PT Karya Mandiri<br><span class="muted">MANUFAKTUR 2026</span><td>Tertinggal 3 bulan (terakhir Final: Agustus)<td>Admin B<td><a class="btn" href="#laporan">Buka Laporan</a></table>
+</div>
+</section>
+
+<!-- ============ PROFIL SAYA ============ -->
+<section id="akun">
+<div class="view" id="akunlihat">
+  <h1>Profil Saya</h1>
+  <div class="card" style="max-width:640px">
+    <div class="head"><span class="av xl" data-akun-av>P</span><div style="flex:1"><h2 style="margin:0" data-akun-nama>Pemilik</h2><span class="muted">pemilik@contoh.id</span><br><span class="tag">Super Admin</span></div>
+      <button class="ico" data-view="akunedit" aria-label="Edit profil" data-tip="Edit profil & ganti PIN"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
+    <table><tr><td style="width:40%">Nama<td data-akun-nama>Pemilik
+      <tr><td>Email<td>pemilik@contoh.id
+      <tr><td>No. HP<td data-akun-hp>—
+      <tr><td>Role<td>Super Admin
+      <tr><td>Klien yang dipegang<td>Semua klien<span class="i" tabindex="0" data-tip="Untuk Staff: daftar klien yang dia pegang sebagai PIC, dengan link ke Laporan tiap klien.">i</span>
+      <tr><td>Masuk terakhir<td>17/12/2026 08.12
+      <tr><td>PIN terakhir diganti<td>03/11/2026</table>
+  </div>
+</div>
+<div class="view" id="akunedit" hidden>
+  <div class="row"><button data-view="akunlihat">← Kembali ke Profil Saya</button></div>
+  <div class="card" style="max-width:640px">
+    <h2>Edit Profil</h2>
+    <div class="row"><label style="flex:1">Nama<input data-akun-in-nama></label></div>
+    <div class="row"><label style="flex:1"><span>Email<span class="i" tabindex="0" data-tip="Email dipakai untuk masuk dan menerima link reset PIN, jadi tidak bisa diubah sendiri. Perubahan email lewat Super Admin di Kelola User.">i</span></span><input value="pemilik@contoh.id" readonly style="background:#eee"></label><label style="flex:1">No. HP (opsional)<input data-akun-in-hp inputmode="tel" placeholder="08…"></label></div>
+    <button class="p" data-akun-simpan>Simpan</button>
+  </div>
+  <div class="card" style="max-width:640px">
+    <h2>Ganti PIN<span class="i" tabindex="0" data-tip="Wajib isi PIN lama. Lupa PIN lama? Keluar, lalu pakai Lupa PIN di halaman Masuk.">i</span></h2>
+    <div class="row"><label>PIN lama<input type="password" maxlength="6" size="10"></label><label>PIN baru<input type="password" maxlength="6" size="10"></label><label>Ulangi PIN baru<input type="password" maxlength="6" size="10"></label></div>
+    <button class="p" data-sent>Simpan PIN</button>
+    <div class="ok" hidden style="margin:12px 0 0">✓ PIN berhasil diganti (contoh wireframe).</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ KLIEN ============ -->
+<section id="klien">
+<div class="view" id="kldaftar">
+  <h1>Klien Terdaftar</h1>
+  <div class="row"><label style="flex:1">Cari klien<input type="search" placeholder="Ketik nama atau NPWP"></label><button class="p" data-view="klform">+ Tambah klien</button></div>
+  <div class="card">
+    <table><tr><th>Nama wajib pajak<span class="i" tabindex="0" data-tip="Klik nama untuk membuka profil. Pastikan klien belum ada di daftar ini sebelum menambah klien baru.">i</span><th>NPWP<th>Jenis usaha<th>Tahun buku<th>Status
+      <tr><td><button data-view="klprofil">Mentari Terbit</button><td>01.234.567.8-901.000<td>DAGANG<td>2025<td>Aktif
+      <tr><td><button data-view="klprofil">CV Sinar Jaya</button><td>02.345.678.9-012.000<td>JASA<td>2025<td>Aktif
+      <tr><td><button data-view="klprofil">Toko Makmur</button><td>03.456.789.0-123.000<td>DAGANG<td>2026<td>Aktif
+      <tr><td><button data-view="klprofil">PT Karya Mandiri</button><td>04.567.890.1-234.000<td>MANUFAKTUR<td>2026<td>Aktif
+      <tr><td><button data-view="klprofil">dummy</button><td>09.876.543.2-109.000<td>DAGANG<td>2026<td>Aktif</table>
+  </div>
+</div>
+
+<div class="view" id="klprofil" hidden>
+  <h1>Profil Klien</h1>
+  <div class="row"><button data-view="kldaftar">← Kembali ke daftar klien</button></div>
+  <div class="card">
+    <h2>INFORMASI PROFIL WAJIB PAJAK</h2>
+    <table id="profil"></table>
+  </div>
+  <div class="row"><button class="p" data-view="klform">Edit profil</button><button>Buka spreadsheet</button><button style="color:#a32015">Hapus klien</button><span class="i" tabindex="0" data-tip="Hapus: spreadsheet dan folder klien dipindah ke Trash Google Drive (bisa dipulihkan 30 hari). Harus mengetik nama klien persis untuk konfirmasi.">i</span></div>
+</div>
+
+<div class="view" id="klform" hidden>
+  <h1>Tambah / Edit Klien</h1>
+  <div class="row"><button data-view="kldaftar">← Batal</button></div>
+  <div class="card">
+    <h2>Identitas wajib pajak</h2>
+    <div class="row"><label>NPWP (15/16 digit) *<input placeholder="01.234.567.8-901.000"></label><label>Nama wajib pajak *<input></label><label>N.P.P.K.P (opsional)<input></label></div>
+    <div class="row"><label style="flex:1">Alamat<input></label></div>
+    <div class="row"><label>Kode pos<input></label><label>Nomor telepon<input></label><label>Kota<input></label><label>Tanggal pengukuhan (opsional)<input type="date"></label></div>
+    <div class="row"><label>Usaha<input placeholder="Perdagangan eceran bahan pokok"></label><label>KLU (5 digit)<input placeholder="47111"></label><label><span>Jenis usaha (template) *<span class="i" tabindex="0" data-tip="Jenis usaha dan tahun buku tidak bisa diubah setelah klien dibuat, karena menentukan template dan folder klien.">i</span></span><select><option>-- Pilih --</option><option>Dagang</option><option>Jasa</option><option>Manufaktur</option></select></label></div>
+    <h2>Penanda tangan</h2>
+    <div class="row"><label>Penanda tangan<input></label><label>Jabatan<input value="DIREKTUR"></label><label>Nama kuasa (opsional)<input></label><label>Jabatan kuasa (opsional)<input></label></div>
+    <div class="row"><label style="flex:1">Kota dan tanggal form TTD<input placeholder="SIDOARJO, 21 APRIL 2026"></label></div>
+    <h2>Laporan keuangan</h2>
+    <div class="row"><label>Tahun buku *<input value="2026"></label><label><span>Tarif PPh Badan (%)<span class="i" tabindex="0" data-tip="11 = fasilitas 50% × 22%">i</span></span><input value="11"></label></div>
+    <div class="row"><button class="p">Buat klien</button><span class="muted">* wajib diisi</span></div>
+  </div>
+</div>
+</section>
+
+<!-- ============ PENGATURAN ============ -->
+<section id="pengaturan">
+<h1>Pengaturan</h1>
+<div class="tabs subnav"><button data-show="mastercoa" class="on" data-tip="Staff melihat halaman ini sebagai &quot;Daftar COA&quot;: hanya akun aktif, tanpa Tambah/Edit.">Master COA</button><button data-show="masterbarang" data-tip="Super Admin: semua klien. Staff: hanya klien yang dia pegang (PIC).">Master Barang</button><button data-show="kelolauser" data-tip="Hanya Super Admin.">Kelola User</button></div>
+
+<div id="mastercoa" class="views">
+<div class="view" id="coadaftar">
+  <h2>Daftar COA<span class="i" tabindex="0" data-tip="Klien = Master COA: daftar induk yang disalin ke klien baru.\n\nPilih klien untuk melihat COA yang dipakai klien itu, termasuk akun tambahan dari user (siapa dan kapan).">i</span></h2>
+  <div class="row"><label style="flex:1">Cari COA<input data-coa-cari placeholder="Klik untuk daftar, atau ketik kode / nama akun"></label><label>Jenis usaha<select data-coa-jenis><option value="">Semua</option><option>DAGANG</option><option>JASA</option><option>MANUFAKTUR</option></select></label><label>Klien<select data-coa-klien><option value="">Master COA</option><option>Mentari Terbit</option><option>dummy</option></select></label><button class="ico" aria-label="Muat ulang" data-tip="Muat ulang"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button><button class="ico" aria-label="Edit COA" data-tip="Edit COA" data-view="coaedit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
+  <div class="card"><table id="coatabel"></table></div>
+</div>
+
+<div class="view" id="coaedit" hidden>
+  <h2>Edit COA</h2>
+  <div class="row"><button data-view="coadaftar">← Kembali ke Daftar COA</button></div>
+  <div class="tabs"><button data-show="coamanual" class="on">Input manual</button><button data-show="coabulk">Bulk input</button></div>
+  <div id="coamanual">
+  <div class="card">
+    <h2>Tambah / Edit COA<span class="i" tabindex="0" data-tip="Perubahan berlaku untuk klien yang dibuat sesudahnya. COA klien yang sudah ada tidak ikut berubah.">i</span></h2>
+    <div class="row"><label>Kode<input></label><label style="flex:1">Deskripsi<input></label><label>Kategori<input></label><label>Saldo normal<select><option>D (Debit)</option><option>K (Kredit)</option></select></label></div>
+    <div class="row"><b>Jenis usaha:</b><span><input type="checkbox"> DAGANG</span><span><input type="checkbox"> JASA</span><span><input type="checkbox"> MANUFAKTUR</span><span><input type="checkbox"> SEMUA</span></div>
+    <div class="row"><button class="p">Simpan</button><button>Batal</button></div>
+  </div>
+  <div class="card">
+    <h2>Tambah akun ke COA klien</h2>
+    <div class="row"><span><input type="checkbox"> Izinkan Staff menambah akun di COA klien yang mereka pegang</span></div>
+    <div class="row"><label style="flex:1">Klien<select><option>Pilih klien</option></select></label><label>Kode<input></label></div>
+    <div class="row"><label style="flex:1">Nama akun<input></label><label>Kelompok (kategori — sub-kelompok)<select><option>Pilih klien dulu</option></select></label><label>Saldo normal<select><option>D (Debit)</option><option>K (Kredit)</option></select></label></div>
+    <button class="p">Tambah ke COA klien</button>
+  </div>
+  </div>
+  <div id="coabulk" hidden>
+  <div class="card">
+    <h2>Upload massal COA<span class="i" tabindex="0" data-tip="Isi file mengikuti format: Kode, Deskripsi, Kategori, Saldo normal (D/K), Jenis usaha. Data belum tersimpan sebelum diperiksa di Periksa Input COA.">i</span></h2>
+    <div class="row"><label>Unggah Data<input type="file"></label><button class="p" data-coa-import>Import</button><button>Unduh format</button></div>
+  </div>
+  <div class="card" id="coacek" hidden>
+    <h2>Periksa Input COA<span class="i" tabindex="0" data-tip="Semua kolom bisa diedit, baris bisa ditambah atau dihapus.\n\nKode yang sudah ada di Master COA atau kembar di file ini otomatis ditandai merah; yang sudah ada tidak dicentang, supaya tidak dobel.\n\nHanya baris yang dicentang yang disimpan. Simpan ditolak selama baris merah masih dicentang.">i</span></h2>
+    <div class="row" style="align-items:center"><label style="flex-direction:row;gap:6px"><input type="checkbox" data-coa-all>Tandai semua</label></div>
+    <table id="coarows"><thead><tr><th><th style="width:90px">Kode<th>Deskripsi<th>Kategori<th style="width:80px">Saldo normal<th>Jenis usaha<th>Keterangan<th></thead><tbody></tbody></table>
+    <p><button data-coa-add>+ Tambah baris</button></p>
+    <button class="p" data-coa-save>Simpan yang dicentang</button>
+    <p role="alert" data-coa-msg></p>
+  </div>
+  </div>
+</div>
+</div>
+
+<div id="masterbarang" hidden>
+  <div class="row">
+    <label data-tip="Hanya untuk melihat contoh hak akses di wireframe, tidak ada di aplikasi.">(Contoh) Lihat sebagai<select data-mb-role><option value="">Pemilik (Super Admin)</option><option>Admin A</option><option>Admin B</option></select></label>
+    <label>Klien<select data-mb-klien></select></label>
+    <span class="i" tabindex="0" data-tip="Super Admin melihat dan mengedit barang semua klien. Staff hanya klien yang dia pegang sebagai PIC (diatur di Kelola User → Penugasan klien).\n\nHanya klien DAGANG dan MANUFAKTUR. Klien JASA tidak punya persediaan, jadi tidak muncul.\n\nKolom sama dengan tab MASTER_BARANG di template. Klien MANUFAKTUR (tab MASTER_ITEM) ada kolom tambahan Jenis item: Bahan baku / Barang jadi.">i</span>
+  </div>
+  <div class="card">
+    <div class="head"><h2><span data-mb-judul-h>Master Barang</span> <span class="muted" data-mb-info></span></h2>
+      <button class="ico" aria-label="Tambah barang" data-tip="Tambah barang" data-mb-edit=""><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="ico" aria-label="Import Excel" data-tip="Import Excel: hasilnya diperiksa dulu sebelum disimpan (seperti Periksa Input COA)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 21h14"/></svg></button>
+      <button class="ico" aria-label="Unduh format" data-tip="Unduh format Excel"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>
+      <button class="ico" aria-label="Muat ulang" data-tip="Muat ulang"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+    <div class="row"><input data-mb-cari style="flex:1" placeholder="Cari kode atau nama barang" aria-label="Cari barang"></div>
+    <table id="mbtabel"></table>
+    <p class="muted" style="margin:8px 0 0">Barang tidak dihapus, hanya dinonaktifkan (riwayat stok tetap ada). Maks. 499 barang per klien (batas template).</p>
+  </div>
+  <div class="card" id="mbform" hidden>
+    <h2 data-mb-judul></h2>
+    <div class="row"><label>Kode barang<input data-f="0"></label><label>Nama barang<input data-f="1" size="28"></label><label>Satuan<input data-f="2" size="8"></label><label data-mb-jenisf hidden>Jenis item<select data-f="7"><option>Bahan baku</option><option>Barang jadi</option></select></label><label>Harga jual standar<input data-f="5" inputmode="decimal"></label></div>
+    <div class="row"><label>Qty awal<input data-f="3" inputmode="decimal" size="10"></label><label>Harga awal<input data-f="4" inputmode="decimal"></label><label>Nilai awal<input data-mb-nilai readonly tabindex="-1" style="background:#eee"></label>
+      <span class="i" tabindex="0" data-tip="Nilai awal = Qty awal × Harga awal (rumus template, tidak diketik).\n\nQty dan harga awal hanya bisa diubah selama Januari belum Locked, karena mengubah persediaan awal dan HPP.">i</span></div>
+    <p class="warn y" data-mb-kunci hidden>Januari sudah Locked: Qty awal dan Harga awal terkunci. Minta Super Admin Buka Kembali dulu bila perlu diubah.</p>
+    <div class="row" style="margin:0"><button class="p" data-mb-simpan>Simpan</button><button data-mb-batal>Batal</button></div>
+  </div>
+</div>
+
+<div id="kelolauser" class="views" hidden>
+<div class="view" id="kudaftar">
+  <div class="card">
+    <div class="head"><h2>Daftar user</h2><button class="ico" aria-label="Tambah user baru" data-tip="Tambah user baru" data-view="kubaru"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg></button><button class="ico" aria-label="Penugasan klien" data-tip="Penugasan klien" data-tugas=""><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 11h6M9 15h4"/></svg></button><button class="ico" aria-label="Muat ulang" data-tip="Muat ulang"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+    <div class="row">
+      <div class="card stat">User<b>3</b><span class="muted">2 Staff · 1 Super Admin</span></div>
+      <div class="card stat">Klien<b>5</b><span class="muted">1 belum ada PIC</span></div>
+    </div>
+    <table><thead><tr><th>User<th>Role<th>Status<th>Klien<th>Aksi<span class="i" tabindex="0" data-tip="Edit · Reset PIN · Nonaktifkan.\n\nUser nonaktif tidak bisa masuk; data dan riwayatnya tetap tersimpan dan bisa diaktifkan lagi. Klien yang dipegangnya tetap tercatat atas namanya sampai dipindah di Penugasan klien.\n\nSuper Admin tidak bisa menonaktifkan dirinya sendiri.">i</span></thead>
+      <tbody id="kurows"></tbody></table>
+  </div>
+</div>
+
+<div class="view" id="kubaru" hidden>
+  <div class="row"><button data-view="kudaftar">← Kembali ke Daftar user</button></div>
+  <div class="card">
+    <h2><span data-ku-judul>Daftarkan user baru</span><span class="i" tabindex="0" data-tip="Edit User: email terkunci; nama, role, dan klien bisa diubah. Status aktif/nonaktif diatur dari ikon di Daftar user.">i</span></h2>
+    <div class="row"><label>Email<input type="email" data-ku-email></label><label>Nama<input data-ku-nama></label><label>Role<select><option>Staff</option><option>Super Admin</option></select></label></div>
+    <p><b>Klien yang dipegang PIC ini</b><span class="i" tabindex="0" data-tip="Satu klien hanya dipegang satu PIC. Klien yang sudah dipegang PIC lain tidak muncul di daftar.">i</span></p>
+    <div class="row"><input style="flex:1" placeholder="Ketik nama klien lalu pilih dari daftar" aria-label="Cari klien"><button>Tambah klien</button></div>
+    <table><tr><th>Klien<th>Tahun<th>Sejak<th>
+      <tr><td>Mentari Terbit<td>2025<td>Bulan ini (baru)<td><button>Lepas</button></table>
+    <div class="row" style="margin:12px 0 0"><button class="p" data-ku-simpan>Daftarkan &amp; buat PIN</button><span class="i" data-ku-pin tabindex="0" data-tip="PIN hanya ditampilkan sekali. Sampaikan langsung ke user. User wajib menggantinya saat masuk pertama.">i</span></div>
+  </div>
+</div>
+
+<div class="view" id="kutugas" hidden>
+  <div class="row"><button data-view="kudaftar">← Kembali ke Daftar user</button></div>
+  <div class="card">
+    <h2>Penugasan klien<span class="i" tabindex="0" data-tip="Dari tombol detail di Daftar user, daftar ini langsung tersaring untuk PIC itu. Hapus atau ganti isi kotak cari untuk melihat klien atau PIC lain.">i</span></h2>
+    <div class="row"><input data-ku-saring style="flex:1" placeholder="Cari klien atau PIC" aria-label="Saring penugasan klien"></div>
+    <table id="kutabel"></table>
+  </div>
+</div>
+</div>
+</section>
 
 <!-- ============ LAPORAN ============ -->
 <section id="laporan">
@@ -67,8 +374,8 @@ details.dob{background:#ffdcdc;border-color:#c0392b}
 <div class="card">
   <h2>1. Pilih &amp; proses<span class="i" tabindex="0" data-tip="Proses = Proses Bulan + jurnal penyesuaian untuk bulan yang dipilih. Menu Proses yang lama dihapus.">i</span></h2>
   <div class="row">
-    <label>Klien<select><option>Mentari Terbit</option></select></label>
-    <label>Tahun<select><option>2025</option></select></label>
+    <label>Klien<select data-lap-klien></select></label>
+    <label>Tahun<select data-lap-tahun><option>2025</option></select></label>
     <label><span>Bulan<span class="i" tabindex="0" data-tip="Bulan = Tahunan: Proses menjalankan bulan yang Belum/Berubah. Laporan bertanda DRAFT sampai 12 bulan Final.
 
 Format (Bulan ini saja / Bulan ini + akumulasi) hanya untuk laporan bulanan.">i</span></span><select><option>Tahunan</option></select></label>
@@ -77,36 +384,36 @@ Format (Bulan ini saja / Bulan ini + akumulasi) hanya untuk laporan bulanan.">i<
   <b>Status per bulan</b>
   <div class="months" id="months"></div>
 </div>
-<div class="warn y">⚠ November: ada perubahan setelah diproses. Klik Proses dulu supaya laporan memakai angka terbaru.</div>
+<div class="warn y" data-lap-warn>⚠ November: ada perubahan setelah diproses. Klik Proses dulu supaya laporan memakai angka terbaru.</div>
 <div class="card">
   <h2>2. Tampilkan Laporan</h2>
   <div class="row">
-    <label>Format<select><option>Bulan ini + akumulasi</option></select></label>
-    <label><span>Pembanding<span class="i" tabindex="0" data-tip="Pembanding: Tidak / 1 / 2 / 3 tahun. Isi awal = tahun terdekat berurutan; tiap kolom bisa diganti tahun lain sebelum 2025 yang ada di aplikasi (NPWP sama).">i</span></span><select><option>3 tahun</option></select></label>
-    <label>Tahun ke-1<select><option>2024</option></select></label>
-    <label>Tahun ke-2<select><option>2023</option></select></label>
-    <label>Tahun ke-3<select><option>2022</option></select></label>
+    <label>Format<select><option>Bulan ini + akumulasi</option><option>Bulan ini saja</option></select></label>
+    <label><span>Pembanding<span class="i" tabindex="0" data-tip="Pembanding: Tidak / 1 / 2 / 3 tahun. Isi awal = tahun terdekat berurutan; tiap kolom bisa diganti tahun lain sebelum 2025 yang ada di aplikasi (NPWP sama).">i</span></span><select data-banding><option value="0">Tidak ada</option><option value="1">1 tahun</option><option value="2">2 tahun</option><option value="3" selected>3 tahun</option></select></label>
+    <label data-th>Tahun ke-1<select><option>2024</option></select></label>
+    <label data-th>Tahun ke-2<select><option>2023</option></select></label>
+    <label data-th>Tahun ke-3<select><option>2022</option></select></label>
     <button class="p">Tampilkan</button>
   </div>
 </div>
 <div class="card">
   <div class="tabs" style="align-items:center">
-    <button>HPP</button><button class="on">Laba Rugi</button><button>Neraca</button><button>Beban</button><button>Aset Tetap</button><button>Mutasi Kas</button><button>Ekuitas</button><button>Rekon Fiskal</button><button>CALK</button>
-    <span class="i" tabindex="0" data-tip="% = persentase terhadap penjualan.
-
-Final &amp; Kunci berlaku untuk bulan yang dipilih.">i</span>
+    <span data-lap-tabs></span>
+    <span class="i" tabindex="0" data-tip="Tab dan isi laporan otomatis mengikuti template bidang usaha klien yang dipilih:\n• DAGANG: HPP, Mutasi Stok, Laba Rugi, Neraca, Beban Usaha, Aset Tetap, Mutasi Kas, Ekuitas\n• MANUFAKTUR: HPP Produksi, Mutasi Bahan Baku, Produksi (WIP), Mutasi Barang Jadi, lalu Laba Rugi dst.\n• JASA: Daftar Proyek, Laba Rugi (Pendapatan Jasa, Beban Langsung Jasa), dst. Tanpa HPP dan stok.\nRekon Fiskal dan CALK hanya untuk laporan Tahunan.\n\nMutasi Stok, Mutasi Bahan Baku, Produksi (WIP), Mutasi Barang Jadi, dan Daftar Proyek ada di template tetapi belum tampil di aplikasi sekarang.\n\n% = persentase terhadap penjualan/pendapatan.\n\nFinal &amp; Kunci berlaku untuk bulan yang dipilih.">i</span>
   </div>
-  <p><b>LAPORAN LABA / RUGI — PERIODE JANUARI S/D DESEMBER 2025</b></p>
-  <table id="labarugi"></table>
-  <p class="muted">Kolom 2024 · 2023 · 2022 dan % hanya tampil di web, tidak ikut Export.</p>
+  <p><b data-lap-judul></b></p>
+  <div id="lap-isi"></div>
+  <div data-lap-lr><table id="labarugi"></table>
+  <p class="muted">Kolom 2024 · 2023 · 2022 dan % hanya tampil di web, tidak ikut Export.</p></div>
 </div>
+<details class="card" style="padding:0"><summary><b style="margin:0" data-cek-judul></b><span class="i" tabindex="0" data-tip="Isi tab CEK_KESEHATAN di template. Jika ada yang tidak OK, judul ini merah dan baris yang salah ditandai.">i</span></summary><div><ol id="cekkes" style="margin:8px 0;padding-left:20px"></ol></div></details>
 <div class="row"><button>Export Excel</button><button>Export PDF</button><span style="flex:1"></span><button class="p">Final</button><button>Kunci</button></div>
 </section>
 
 <!-- ============ PENYESUAIAN ============ -->
 <section id="penyesuaian">
 <h1>Penyesuaian</h1>
-<div class="tabs">
+<div class="tabs subnav">
   <button data-show="taxplan" class="on" data-tip="Data dasar diedit menyesuaikan tax plan">Penyesuaian Tax Plan</button>
   <button data-show="fiskal" data-tip="Koreksi = jurnal baru di JM bertanda &quot;Koreksi Fiskal&quot;. Data mentah tidak diubah.">Koreksi Fiskal</button>
 </div>
@@ -166,7 +473,7 @@ Final &amp; Kunci berlaku untuk bulan yang dipilih.">i</span>
 <!-- ============ INPUT ============ -->
 <section id="input">
 <h1>Input</h1>
-<div class="tabs">
+<div class="tabs subnav">
   <button data-show="transaksi" class="on">Input Transaksi</button>
   <button data-show="datadasar">Data Dasar</button>
 </div>
@@ -188,7 +495,9 @@ Rekening koran panjang dibaca per beberapa halaman.">i</span></h2>
       <div class="row">
         <label>Klien<select><option>Mentari Terbit</option></select></label>
         <label>Jenis input<select><option>KAS</option><option selected>BANK</option><option>Jurnal Memorial (JM)</option><option>Register Beli</option><option>Register Jual</option></select></label>
-        <label>Unggah Data<input type="file"></label>
+        <label>Unggah Data<input type="file" accept="image/*,application/pdf" multiple></label>
+        <label class="btn" style="flex-direction:row;align-items:center;gap:6px;padding:8px 12px;border:1px solid #666;border-radius:4px;cursor:pointer" data-tip="Di HP: langsung membuka kamera belakang. Foto beberapa kali untuk dokumen beberapa halaman (urutan halaman = urutan foto). Di laptop: membuka pilihan file.">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Ambil foto<input type="file" accept="image/*" capture="environment" hidden></label>
         <button class="p">Import</button>
       </div>
     </div>
@@ -200,9 +509,12 @@ Penjualan/pembelian barang tidak langsung ke BANK, supaya stok, HPP, dan PPN iku
 
 Setoran tunai dicatat di satu tempat saja (tidak dobel dengan buku kas).
 
-Pencocokan otomatis hanya usulan; admin yang memutuskan.">i</span></h2>
+Pencocokan otomatis hanya usulan; admin yang memutuskan.
+
+Maks. 20 transaksi per halaman. Tandai semua berlaku untuk semua halaman.">i</span></h2>
       <div class="row" style="align-items:center"><label style="flex-direction:row;gap:6px"><input type="checkbox" data-all>Tandai semua</label><span style="flex:1"></span><button data-open="1">Buka semua</button><button data-open="">Sembunyikan semua</button></div>
       <div id="entries"></div>
+      <div class="row pager"></div>
       <div class="row" style="margin:12px 0 0"><button class="p" data-save>Simpan yang dicentang</button></div>
       <p role="alert" data-msg></p>
     </div>
@@ -218,10 +530,16 @@ Pencocokan otomatis hanya usulan; admin yang memutuskan.">i</span></h2>
 
 Pengecekan sama dengan input manual. Hanya baris yang dicentang yang disimpan.
 
-Transaksi campuran di file Excel (mis. penjualan di tab bank) diberi pilihan Tujuan seperti di Upload Dokumen.">i</span></h2>
+Transaksi campuran di file Excel (mis. penjualan di tab bank) diberi pilihan Tujuan seperti di Upload Dokumen.
+
+Jenis input per transaksi (KAS/BANK/JM/Register Beli/Register Jual) diisi otomatis dari tab atau kolom di file, dan bisa diganti di tiap transaksi.
+
+Maks. 20 transaksi per halaman. Tandai semua berlaku untuk semua halaman.">i</span></h2>
       <div class="row" style="align-items:center"><label style="flex-direction:row;gap:6px"><input type="checkbox" data-all>Tandai semua</label><span style="flex:1"></span><button data-open="1">Buka semua</button><button data-open="">Sembunyikan semua</button></div>
+      <p data-x-ringkas></p>
       <div id="x-trx"></div>
-      <button class="p" data-save>Simpan yang dicentang</button>
+      <div class="row pager"></div>
+      <button class="p" data-save style="margin-top:12px">Simpan yang dicentang</button>
       <p role="alert" data-msg></p>
     </div>
   </div>
@@ -240,7 +558,7 @@ Upload dokumen &amp; Import Excel di halaman ini membuat draft yang diperiksa du
   </div>
   <div class="tabs">
     <button data-tip="Daftar akun COA + kolom saldo awal. Hanya bisa diubah selama Januari belum Locked.">Saldo Awal</button>
-    <button data-tip="Kode, nama, satuan, stok awal, nilai awal, nama di nota (alias). Tidak dihapus, hanya dinonaktifkan. Maks. 499 barang (batas template).">Master Barang</button>
+    <button data-pindah="pengaturan:masterbarang" data-tip="Dipindah ke Pengaturan → Master Barang (klik untuk membuka).">Master Barang ↗</button>
     <button class="on">Aset Tetap</button>
     <button data-tip="Jenis, uraian, akun debet &amp; kredit, bulan mulai, jumlah bulan, nilai total, status.">Jadwal Penyesuaian</button>
   </div>
@@ -261,6 +579,7 @@ Upload dokumen &amp; Import Excel di halaman ini membuat draft yang diperiksa du
 </div>
 </section>
 </main>
+</div>
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
@@ -271,16 +590,22 @@ const rows = (el, head, data) => el.innerHTML = '<tr>' + head.map((h, i) => `<th
 $('#months').innerHTML = 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ').map((m, i) =>
   `<div${i === 10 ? ' class="y"' : i === 11 ? ' style="background:#fff"' : ''}><b>${m}</b><br>${i < 9 ? 'Locked' : ['Final', 'Berubah', 'Draft'][i - 9]}</div>`).join('');
 
-rows($('#labarugi'), ['Uraian', '2025', '%', '2024', '%', '2023', '%', '2022', '%'], [
-  ['', 'Hasil Penjualan', '4.107.870.000', '100', '4.051.320.000', '100', '4.206.554.900', '100', '4.689.762.000', '100'],
-  ['', 'Beban Pokok Penjualan', '3.673.383.750', '89,42', '3.622.815.000', '89,42', '3.761.922.047', '89,43', '4.197.730.442', '89,51'],
-  ['b', 'Laba Kotor', '434.486.250', '10,58', '428.505.000', '10,58', '444.632.853', '10,57', '492.031.558', '10,49'],
-  ['', 'Jumlah Beban Usaha', '273.169.822', '6,65', '264.595.867', '6,53', '274.057.732', '6,52', '323.904.462', '6,91'],
-  ['b', 'Laba Usaha', '161.316.428', '3,93', '163.909.133', '4,05', '170.575.121', '4,05', '168.127.096', '3,58'],
-  ['', 'P/K Lain-lain', '423.155', '0,01', '259.607', '0,01', '120.780', '0,00', '1.126.092', '0,02'],
-  ['b', 'Laba Sebelum Pajak', '161.739.583', '3,94', '164.168.740', '4,05', '170.695.901', '4,06', '169.253.188', '3,61'],
-  ['', 'Pajak Penghasilan', '20.431.290', '0,50', '20.258.480', '0,50', '18.849.160', '0,45', '18.758.960', '0,40'],
-  ['b', 'Laba Bersih Setelah Pajak', '141.308.293', '3,44', '143.910.260', '3,55', '151.846.741', '3,61', '150.494.228', '3,21']]);
+const LAP3 = {"DAGANG":{"tabs":["HPP","MUTASI_STOK","LABA_RUGI","NERACA","BEBAN","ASET_TETAP","MUTASI_KAS","EKUITAS","REKON_FISKAL","CALK"],"HPP":[["1151","Persediaan Awal Barang Dagangan","",0],["","Pembelian / Penambahan Persediaan","",0],["","Barang Tersedia Untuk Dijual","",1],["1151","Persediaan Akhir Barang Dagangan","",0],["5511","Total Beban Pokok Penjualan","",0]],"MUTASI_STOK":["Bulan","Kode_Barang","Nama_Barang","Satuan","Qty_Awal","Nilai_Awal","Qty_Masuk","Nilai_Masuk","Qty_Keluar","HPP_Keluar","Qty_Akhir","Nilai_Akhir","Harga_Rata_Rata","Status_Proses"],"LABA_RUGI":[["5501","Hasil Penjualan","",0],["5502","Retur & Potongan Penjualan","",0],["","PENJUALAN BERSIH","",1],["5511","Beban Pokok Penjualan","",0],["","LABA KOTOR","",1],["66xx","Beban Operasional","",0],["77xx","Beban Umum & Administrasi","",0],["","JUMLAH BEBAN USAHA","",1],["","LABA USAHA","",1],["8801","PENDAPATAN JASA GIRO","",0],["8802","BEBAN BUNGA PIHAK III","",0],["8803","BEBAN BUNGA PINJAMAN BANK","",0],["8804","PEMBULATAN","",0],["8805","LABA / (RUGI) SELISIH KURS","",0],["8806","PENDAPATAN LAIN-LAIN","",0],["8809","PENDAPATAN / (BEBAN) LAIN-LAIN","",0],["","JUMLAH PENDAPATAN / (BEBAN) LAIN-LAIN","",1],["","LABA SEBELUM PAJAK","",1],["4414","Taksiran Pajak Penghasilan (PPh Badan)","",0],["","LABA BERSIH SETELAH PAJAK","",1]],"NERACA":[["","AKTIVA LANCAR","",1],["1101/111x","Kas & Setara Kas","",0],["1109","Ayat Silang","",0],["113x","Piutang Usaha","",0],["1141-43","Piutang Lainnya","",0],["1147-52","Pajak Dibayar Dimuka","",0],["1151","Persediaan Barang Dagang","",0],["","JUMLAH AKTIVA LANCAR","",1],["","ASET TETAP","",1],["2210","Tanah","",0],["2220","Bangunan","",0],["2230","Kendaraan","",0],["2240","Inventaris Kantor","",0],["","Harga Perolehan Aset Tetap","",0],["2221-41","Akumulasi Penyusutan Aset Tetap","",0],["","NILAI BUKU ASET TETAP","",1],["","TOTAL AKTIVA","",1],["","KEWAJIBAN LANCAR","",1],["3331","Hutang Usaha","",0],["339x","Hutang Pajak","",0],["334x","Hutang Lainnya & Biaya YMH Dibayar","",0],["","JUMLAH KEWAJIBAN LANCAR","",1],["","EKUITAS","",1],["4401","Modal Disetor","",0],["4402","Tambahan Modal","",0],["4410","Saldo Laba","",0],["4420","Prive (Pengurang)","",0],["","Laba / (Rugi) Tahun Berjalan","",1],["","JUMLAH EKUITAS","",1],["","TOTAL KEWAJIBAN & EKUITAS","",1],["","KONTROL SELISIH NERACA (Harus 0)","",0]],"BEBAN":[["","BEBAN OPERASIONAL","",1],["6601","BEBAN GAJI KARYAWAN OPERASIONAL","",0],["6602","BEBAN UANG MAKAN OPERASIONAL","",0],["6603","BEBAN LEMBUR OPERASIONAL","",0],["6604","BEBAN PENGOBATAN OPERASIONAL","",0],["6611","BEBAN BENSIN / BBM","",0],["6612","BEBAN PARKIR / TOL / PORTAL","",0],["6613","BEBAN OPERASIONAL LAIN-LAIN","",0],["6621","BEBAN EKSPEDISI / ONGKOS KIRIM","",0],["6631","BEBAN PENGEPAKAN","",0],["6632","BEBAN BONGKAR MUAT","",0],["6641","BEBAN PROMOSI","",0],["6642","BEBAN IKLAN","",0],["","TOTAL BEBAN OPERASIONAL","",1],["","BEBAN UMUM & ADMINISTRASI","",1],["7701","BEBAN GAJI STAFF KANTOR","",0],["7702","BEBAN UANG MAKAN STAFF","",0],["7703","BEBAN LEMBUR STAFF","",0],["7704","BEBAN PENGOBATAN STAFF","",0],["7705","BEBAN TUNJANGAN / THR STAFF","",0],["7711","BIAYA BENSIN / SOLAR KANTOR","",0],["7712","BIAYA TOL / PARKIR KANTOR","",0],["7713","BEBAN PERJALANAN DINAS","",0],["7721","BEBAN ALAT TULIS KANTOR","",0],["7722","BEBAN FOTO COPY & CETAK","",0],["7723","BEBAN PELATIHAN & KONSULTAN","",0],["7729","BEBAN KANTOR LAIN-LAIN","",0],["7731","BEBAN LISTRIK","",0],["7732","BEBAN TELEPON","",0],["7733","BEBAN INTERNET","",0],["7734","BEBAN AIR (PDAM)","",0],["7740","BEBAN RUMAH TANGGA KANTOR","",0],["7741","BEBAN DIREKSI","",0],["7742","BEBAN JASA PEMBUKUAN & PAJAK","",0],["7751","BEBAN IURAN","",0],["7752","BEBAN SUMBANGAN","",0],["7753","BEBAN ENTERTAINMENT","",0],["7761","BEBAN ADMINISTRASI BANK","",0],["7771","BEBAN PAJAK PP 23 / FINAL","",0],["7772","BEBAN PAJAK PASAL 21 DITANGGUNG","",0],["7781","BEBAN PEMELIHARAAN GEDUNG","",0],["7782","BEBAN PEMELIHARAAN KENDARAAN","",0],["7783","BEBAN PEMELIHARAAN INVENTARIS KANTOR","",0],["7791","BEBAN PENYUSUTAN BANGUNAN","",0],["7792","BEBAN PENYUSUTAN KENDARAAN","",0],["7793","BEBAN PENYUSUTAN INVENTARIS KANTOR","",0],["","TOTAL BEBAN UMUM & ADMINISTRASI","",1],["","TOTAL BEBAN USAHA","",1]],"ASET_TETAP":["No","Kelompok_Aset","Kode_Aset","Kode_Akum","Kode_Beban","Nama_Aset","Tgl_Perolehan","Tarif_Tahunan","Harga_Perolehan","Akum_Peny_Awal","Nilai_Buku_Awal","Peny_Per_Bulan","Peny_Bulan_Ini","Peny_Sd_Periode","Akum_Peny_Akhir","Nilai_Buku_Akhir","Sisa_Masa_Bln"],"MUTASI_KAS":[["","SALDO AWAL KAS & BANK","",1],["1101","Kas","",0],["1111","Bank Utama (IDR)","",0],["1112","Bank Kedua (IDR/Valas)","",0],["1102/1113+","Kas & Bank Tambahan Lainnya","",0],["","TOTAL SALDO AWAL","",1],["","PENERIMAAN KAS & BANK","",1],["1101","Penerimaan Kas","",0],["1111","Penerimaan Bank Utama (IDR)","",0],["1112","Penerimaan Bank Kedua (IDR/Valas)","",0],["1102/1113+","Penerimaan Kas & Bank Tambahan Lainnya","",0],["","TOTAL PENERIMAAN","",1],["","PENGELUARAN KAS & BANK","",1],["1101","Pengeluaran Kas","",0],["1111","Pengeluaran Bank Utama (IDR)","",0],["1112","Pengeluaran Bank Kedua (IDR/Valas)","",0],["1102/1113+","Pengeluaran Kas & Bank Tambahan Lainnya","",0],["","TOTAL PENGELUARAN","",1],["","SALDO AKHIR KAS & BANK (Per Akun)","",0],["1101","Kas","",0],["1111","Bank Utama (IDR)","",0],["1112","Bank Kedua (IDR/Valas)","",0],["1102/1113+","Kas & Bank Tambahan Lainnya","",0],["","TOTAL SALDO AKHIR KAS & BANK","",1]],"EKUITAS":[["4401/4410","Ekuitas Awal Periode (Modal + Saldo Laba Awal)","",0],["4401","Penambahan / (Pengurangan) Modal Disetor","",0],["4402","Tambahan Modal Disetor Periode Berjalan","",0],["4410","Penyesuaian Saldo Laba","",0],["","Laba / (Rugi) Bersih Periode Berjalan","",1],["4420","Prive / Dividen (Pengurang)","",0],["","SALDO AKHIR EKUITAS","",1]],"REKON_FISKAL":[["","Laba Komersial Sebelum Pajak","Dari Laporan Laba Rugi",1],["","KOREKSI FISKAL POSITIF (Menambah Laba Fiskal)","",0],["7741","Biaya Direksi / Natura","Otomatis dari akun 7741 (atau sesuaikan)",0],["7752","Beban Sumbangan","Otomatis dari akun 7752",0],["7753","Beban Entertainment (Tanpa Daftar Nominatif)","Isi manual jika ada koreksi fiskal",0],["","Koreksi Fiskal Positif Lainnya (Selisih Penyusutan, dll.)","Isi manual atau dari jurnal koreksi",0],["","Jumlah Koreksi Fiskal Positif","",1],["","KOREKSI FISKAL NEGATIF (Mengurangi Laba Fiskal)","",0],["8801","Penghasilan Jasa Giro / Bunga Final","PPh Final Ps 4(2)",0],["","Koreksi Fiskal Negatif Lainnya","Isi manual jika ada",0],["","Jumlah Koreksi Fiskal Negatif","",1],["","Laba Kena Pajak (Fiskal)","",1],["","Laba Kena Pajak Pembulatan (Ribuan Ke Bawah)","",1],["","PPh Badan Terutang (Sesuai Tarif di PROFIL)","Tarif efektif di PROFIL!B18",1],["","KREDIT PAJAK TAHUN BERJALAN","",1],["1147","Kredit Pajak PPh Pasal 22","Dari saldo 1147",0],["1149","Kredit Pajak PPh Pasal 23","Dari saldo 1149",0],["1150","Kredit Pajak PPh Pasal 25","Dari saldo 1150",0],["","Jumlah Kredit Pajak","",1],["","Kurang / (Lebih) Bayar PPh Pasal 29","Dicatat ke akun 3392 saat tutup buku",1],["","PERHITUNGAN ANGSURAN PPH PASAL 25 TAHUN BERIKUTNYA","",1],["","Dasar PPh Terutang (Dikurangi Kredit PPh 22/23)","",0],["","Angsuran PPh Pasal 25 per Bulan (Dibagi 12)","Untuk masa pajak tahun berikutnya",1]],"CALK":[["1.","UMUM","",1],["2.","IKHTISAR KEBIJAKAN AKUNTANSI","",1],["a.","Laporan keuangan disusun berdasarkan konsep harga perolehan dengan dasar akrual, dalam mata uang Rupiah.","",0],["b.","Persediaan barang dagangan dinilai sebesar harga perolehan dengan metode rata-rata tertimbang yang dihitung setiap bulan.","",0],["c.","Aset tetap dicatat sebesar harga perolehan dikurangi akumulasi penyusutan. Penyusutan dihitung dengan metode garis lurus sesuai tarif per kelompok aset dan dibebankan setiap bulan.","",0],["d.","Pendapatan penjualan diakui pada saat barang diserahkan kepada pelanggan. Beban diakui pada saat terjadinya.","",0],["3.","KAS DAN SETARA KAS","",1],["4.","PIUTANG USAHA","",1],["5.","PERSEDIAAN","",1],["6.","ASET TETAP","",1],["","Harga perolehan","",0],["","Akumulasi penyusutan","",0],["7.","HUTANG USAHA","",1],["8.","HUTANG PAJAK","",1],["","Hutang PPh Pasal 21","",0],["","Hutang PPh Pasal 23","",0],["","Hutang PPh Pasal 25","",0],["","Hutang PPh Pasal 29","",0],["","Hutang PPN","",0],["","Hutang PPh Pasal 4(2)","",0],["9.","EKUITAS","",1],["","Modal disetor","",0],["","Tambahan modal","",0],["","Saldo laba","",0],["","Prive","",0],["","Laba / (rugi) tahun berjalan","",1],["10.","PENJUALAN","",1],["11.","BEBAN POKOK PENJUALAN","",1],["12.","BEBAN USAHA","",1],["13.","LABA BERSIH","",1]],"CEK":["Neraca Seimbang (Total Aktiva = Total Kewajiban & Ekuitas)","Laba Bersih LR = Penambahan Laba di Laporan Ekuitas","Saldo Akhir MUTASI_KAS = Kas & Setara Kas di NERACA","Total HPP di sheet HPP = Beban Pokok Penjualan (5511) di LR","Penyusutan ASET_TETAP = Beban Penyusutan di Buku Besar (KK_NRC)","Jurnal KAS Seimbang (Total Debet = Total Kredit Aktif)","Jurnal BANK Seimbang (Total Debet = Total Kredit Aktif)","Jurnal JM Seimbang (Total Debet = Total Kredit Aktif)","KK_NRC Saldo Awal & Saldo Desember Seimbang (Harus 0)","KK_NRC Kontrol Selisih Akumulasi Tahunan (Harus 0)","Total Beban Usaha di BEBAN = Beban Usaha di LABA_RUGI","Saldo Akhir EKUITAS = Jumlah Ekuitas di NERACA","Bulanan nyambung ke tahunan: mutasi debet Jan-Des di KK_NRC = total debet jurnal setahun","Neraca bulanan nyambung: total aset akhir bulan lalu (NERACA) = saldo bulan sebelumnya di KK_NRC"]},"JASA":{"tabs":["DAFTAR_PROYEK","LABA_RUGI","NERACA","BEBAN","ASET_TETAP","MUTASI_KAS","EKUITAS","REKON_FISKAL","CALK"],"DAFTAR_PROYEK":["ID_Proyek","Nama_Proyek","Nama_Klien","Jenis_Jasa","Tgl_Mulai","Tgl_Selesai","Nilai_Kontrak","Pendapatan_Diakui","Beban_Tenaga_Ahli","Beban_Bahan_Alat","Beban_Lainnya","Jumlah_Beban_Langsung","Laba_Kotor_Proyek","Margin_%","Status_Proyek","Link_Kontrak"],"LABA_RUGI":[["5501","Pendapatan Jasa","",0],["5502","Potongan / Diskon Jasa","",0],["","PENDAPATAN JASA BERSIH","",1],["5511","Beban Tenaga Ahli / Honor Proyek","",0],["5512","Beban Bahan & Alat Proyek","",0],["5513","Beban Subkontraktor & Proyek Lainnya","",0],["","TOTAL BEBAN LANGSUNG JASA","",1],["","LABA KOTOR JASA","",1],["66xx","Beban Operasional","",0],["77xx","Beban Umum & Administrasi","",0],["","JUMLAH BEBAN USAHA","",1],["","LABA USAHA","",1],["8801","PENDAPATAN JASA GIRO","",0],["8802","BEBAN BUNGA PIHAK III","",0],["8803","BEBAN BUNGA PINJAMAN BANK","",0],["8804","PEMBULATAN","",0],["8805","LABA / (RUGI) SELISIH KURS","",0],["8806","PENDAPATAN LAIN-LAIN","",0],["8809","PENDAPATAN / (BEBAN) LAIN-LAIN","",0],["","JUMLAH PENDAPATAN / (BEBAN) LAIN-LAIN","",1],["","LABA SEBELUM PAJAK","",1],["4414","Taksiran Pajak Penghasilan (PPh Badan)","",0],["","LABA BERSIH SETELAH PAJAK","",1]],"NERACA":[["","AKTIVA LANCAR","",1],["1101/111x","Kas & Setara Kas","",0],["1109","Ayat Silang","",0],["113x","Piutang Usaha","",0],["1141-43","Piutang Lainnya","",0],["1147-52","Pajak Dibayar Dimuka","",0],["","JUMLAH AKTIVA LANCAR","",1],["","ASET TETAP","",1],["2210","Tanah","",0],["2220","Bangunan","",0],["2230","Kendaraan","",0],["2240","Inventaris Kantor","",0],["","Harga Perolehan Aset Tetap","",0],["2221-41","Akumulasi Penyusutan Aset Tetap","",0],["","NILAI BUKU ASET TETAP","",1],["","TOTAL AKTIVA","",1],["","KEWAJIBAN LANCAR","",1],["3331","Hutang Usaha","",0],["339x","Hutang Pajak","",0],["334x","Hutang Lainnya & Biaya YMH Dibayar","",0],["","JUMLAH KEWAJIBAN LANCAR","",1],["","EKUITAS","",1],["4401","Modal Disetor","",0],["4402","Tambahan Modal","",0],["4410","Saldo Laba","",0],["4420","Prive (Pengurang)","",0],["","Laba / (Rugi) Tahun Berjalan","",1],["","JUMLAH EKUITAS","",1],["","TOTAL KEWAJIBAN & EKUITAS","",1],["","KONTROL SELISIH NERACA (Harus 0)","",0]],"BEBAN":[["","BEBAN OPERASIONAL","",1],["6601","BEBAN GAJI KARYAWAN OPERASIONAL","",0],["6602","BEBAN UANG MAKAN OPERASIONAL","",0],["6603","BEBAN LEMBUR OPERASIONAL","",0],["6604","BEBAN PENGOBATAN OPERASIONAL","",0],["6611","BEBAN BENSIN / BBM","",0],["6612","BEBAN PARKIR / TOL / PORTAL","",0],["6613","BEBAN OPERASIONAL LAIN-LAIN","",0],["6621","BEBAN EKSPEDISI / ONGKOS KIRIM","",0],["6631","BEBAN PENGEPAKAN","",0],["6632","BEBAN BONGKAR MUAT","",0],["6641","BEBAN PROMOSI","",0],["6642","BEBAN IKLAN","",0],["","TOTAL BEBAN OPERASIONAL","",1],["","BEBAN UMUM & ADMINISTRASI","",1],["7701","BEBAN GAJI STAFF KANTOR","",0],["7702","BEBAN UANG MAKAN STAFF","",0],["7703","BEBAN LEMBUR STAFF","",0],["7704","BEBAN PENGOBATAN STAFF","",0],["7705","BEBAN TUNJANGAN / THR STAFF","",0],["7711","BIAYA BENSIN / SOLAR KANTOR","",0],["7712","BIAYA TOL / PARKIR KANTOR","",0],["7713","BEBAN PERJALANAN DINAS","",0],["7721","BEBAN ALAT TULIS KANTOR","",0],["7722","BEBAN FOTO COPY & CETAK","",0],["7723","BEBAN PELATIHAN & KONSULTAN","",0],["7729","BEBAN KANTOR LAIN-LAIN","",0],["7731","BEBAN LISTRIK","",0],["7732","BEBAN TELEPON","",0],["7733","BEBAN INTERNET","",0],["7734","BEBAN AIR (PDAM)","",0],["7740","BEBAN RUMAH TANGGA KANTOR","",0],["7741","BEBAN DIREKSI","",0],["7742","BEBAN JASA PEMBUKUAN & PAJAK","",0],["7751","BEBAN IURAN","",0],["7752","BEBAN SUMBANGAN","",0],["7753","BEBAN ENTERTAINMENT","",0],["7761","BEBAN ADMINISTRASI BANK","",0],["7771","BEBAN PAJAK PP 23 / FINAL","",0],["7772","BEBAN PAJAK PASAL 21 DITANGGUNG","",0],["7781","BEBAN PEMELIHARAAN GEDUNG","",0],["7782","BEBAN PEMELIHARAAN KENDARAAN","",0],["7783","BEBAN PEMELIHARAAN INVENTARIS KANTOR","",0],["7791","BEBAN PENYUSUTAN BANGUNAN","",0],["7792","BEBAN PENYUSUTAN KENDARAAN","",0],["7793","BEBAN PENYUSUTAN INVENTARIS KANTOR","",0],["","TOTAL BEBAN UMUM & ADMINISTRASI","",1],["","TOTAL BEBAN USAHA","",1]],"ASET_TETAP":["No","Kelompok_Aset","Kode_Aset","Kode_Akum","Kode_Beban","Nama_Aset","Tgl_Perolehan","Tarif_Tahunan","Harga_Perolehan","Akum_Peny_Awal","Nilai_Buku_Awal","Peny_Per_Bulan","Peny_Bulan_Ini","Peny_Sd_Periode","Akum_Peny_Akhir","Nilai_Buku_Akhir","Sisa_Masa_Bln"],"MUTASI_KAS":[["","SALDO AWAL KAS & BANK","",1],["1101","Kas","",0],["1111","Bank Utama (IDR)","",0],["1112","Bank Kedua (IDR/Valas)","",0],["1102/1113+","Kas & Bank Tambahan Lainnya","",0],["","TOTAL SALDO AWAL","",1],["","PENERIMAAN KAS & BANK","",1],["1101","Penerimaan Kas","",0],["1111","Penerimaan Bank Utama (IDR)","",0],["1112","Penerimaan Bank Kedua (IDR/Valas)","",0],["1102/1113+","Penerimaan Kas & Bank Tambahan Lainnya","",0],["","TOTAL PENERIMAAN","",1],["","PENGELUARAN KAS & BANK","",1],["1101","Pengeluaran Kas","",0],["1111","Pengeluaran Bank Utama (IDR)","",0],["1112","Pengeluaran Bank Kedua (IDR/Valas)","",0],["1102/1113+","Pengeluaran Kas & Bank Tambahan Lainnya","",0],["","TOTAL PENGELUARAN","",1],["","SALDO AKHIR KAS & BANK (Per Akun)","",0],["1101","Kas","",0],["1111","Bank Utama (IDR)","",0],["1112","Bank Kedua (IDR/Valas)","",0],["1102/1113+","Kas & Bank Tambahan Lainnya","",0],["","TOTAL SALDO AKHIR KAS & BANK","",1]],"EKUITAS":[["4401/4410","Ekuitas Awal Periode (Modal + Saldo Laba Awal)","",0],["4401","Penambahan / (Pengurangan) Modal Disetor","",0],["4402","Tambahan Modal Disetor Periode Berjalan","",0],["4410","Penyesuaian Saldo Laba","",0],["","Laba / (Rugi) Bersih Periode Berjalan","",1],["4420","Prive / Dividen (Pengurang)","",0],["","SALDO AKHIR EKUITAS","",1]],"REKON_FISKAL":[["","Laba Komersial Sebelum Pajak","Dari Laporan Laba Rugi",1],["","KOREKSI FISKAL POSITIF (Menambah Laba Fiskal)","",0],["7741","Biaya Direksi / Natura","Otomatis dari akun 7741 (atau sesuaikan)",0],["7752","Beban Sumbangan","Otomatis dari akun 7752",0],["7753","Beban Entertainment (Tanpa Daftar Nominatif)","Isi manual jika ada koreksi fiskal",0],["","Koreksi Fiskal Positif Lainnya (Selisih Penyusutan, dll.)","Isi manual atau dari jurnal koreksi",0],["","Jumlah Koreksi Fiskal Positif","",1],["","KOREKSI FISKAL NEGATIF (Mengurangi Laba Fiskal)","",0],["8801","Penghasilan Jasa Giro / Bunga Final","PPh Final Ps 4(2)",0],["","Koreksi Fiskal Negatif Lainnya","Isi manual jika ada",0],["","Jumlah Koreksi Fiskal Negatif","",1],["","Laba Kena Pajak (Fiskal)","",1],["","Laba Kena Pajak Pembulatan (Ribuan Ke Bawah)","",1],["","PPh Badan Terutang (Sesuai Tarif di PROFIL)","Tarif efektif di PROFIL!B18",1],["","KREDIT PAJAK TAHUN BERJALAN","",1],["1147","Kredit Pajak PPh Pasal 22","Dari saldo 1147",0],["1149","Kredit Pajak PPh Pasal 23","Dari saldo 1149",0],["1150","Kredit Pajak PPh Pasal 25","Dari saldo 1150",0],["","Jumlah Kredit Pajak","",1],["","Kurang / (Lebih) Bayar PPh Pasal 29","Dicatat ke akun 3392 saat tutup buku",1],["","PERHITUNGAN ANGSURAN PPH PASAL 25 TAHUN BERIKUTNYA","",1],["","Dasar PPh Terutang (Dikurangi Kredit PPh 22/23)","",0],["","Angsuran PPh Pasal 25 per Bulan (Dibagi 12)","Untuk masa pajak tahun berikutnya",1]],"CALK":[["1.","UMUM","",1],["2.","IKHTISAR KEBIJAKAN AKUNTANSI","",1],["a.","Laporan keuangan disusun berdasarkan konsep harga perolehan dengan dasar akrual, dalam mata uang Rupiah.","",0],["b.","Aset tetap dicatat sebesar harga perolehan dikurangi akumulasi penyusutan. Penyusutan dihitung dengan metode garis lurus sesuai tarif per kelompok aset dan dibebankan setiap bulan.","",0],["c.","Pendapatan jasa diakui pada saat jasa selesai diberikan kepada pelanggan. Beban diakui pada saat terjadinya.","",0],["3.","KAS DAN SETARA KAS","",1],["4.","PIUTANG USAHA","",1],["5.","ASET TETAP","",1],["","Harga perolehan","",0],["","Akumulasi penyusutan","",0],["6.","HUTANG USAHA","",1],["7.","HUTANG PAJAK","",1],["","Hutang PPh Pasal 21","",0],["","Hutang PPh Pasal 23","",0],["","Hutang PPh Pasal 25","",0],["","Hutang PPh Pasal 29","",0],["","Hutang PPN","",0],["","Hutang PPh Pasal 4(2)","",0],["8.","EKUITAS","",1],["","Modal disetor","",0],["","Tambahan modal","",0],["","Saldo laba","",0],["","Prive","",0],["","Laba / (rugi) tahun berjalan","",1],["9.","PENDAPATAN","",1],["10.","BEBAN LANGSUNG JASA","",1],["11.","BEBAN USAHA","",1],["12.","LABA BERSIH","",1]],"CEK":["Neraca Seimbang (Total Aktiva = Total Kewajiban & Ekuitas)","Laba Bersih LR = Penambahan Laba di Laporan Ekuitas","Saldo Akhir MUTASI_KAS = Kas & Setara Kas di NERACA","Konsistensi DAFTAR_PROYEK (Pendapatan - Beban = Laba Kotor)","Penyusutan ASET_TETAP = Beban Penyusutan di Buku Besar (KK_NRC)","Jurnal KAS Seimbang (Total Debet = Total Kredit Aktif)","Jurnal BANK Seimbang (Total Debet = Total Kredit Aktif)","Jurnal JM Seimbang (Total Debet = Total Kredit Aktif)","KK_NRC Saldo Awal & Saldo Desember Seimbang (Harus 0)","KK_NRC Kontrol Selisih Akumulasi Tahunan (Harus 0)","Total Beban Usaha di BEBAN = Beban Usaha di LABA_RUGI","Saldo Akhir EKUITAS = Jumlah Ekuitas di NERACA","Bulanan nyambung ke tahunan: mutasi debet Jan-Des di KK_NRC = total debet jurnal setahun","Neraca bulanan nyambung: total aset akhir bulan lalu (NERACA) = saldo bulan sebelumnya di KK_NRC"]},"MANUFAKTUR":{"tabs":["HPP_PRODUKSI","MUTASI_BAHAN_BAKU","PRODUKSI_WIP","MUTASI_BARANG_JADI","LABA_RUGI","NERACA","BEBAN","ASET_TETAP","MUTASI_KAS","EKUITAS","REKON_FISKAL","CALK"],"HPP_PRODUKSI":[["","BAHAN BAKU","",1],["1151","Persediaan Bahan Baku Awal","",0],["1151","Pembelian Bahan Baku","",0],["","Bahan Baku Tersedia Untuk Dipakai","",1],["1151","Persediaan Bahan Baku Akhir","",0],["5521","Pemakaian Bahan Baku (Bahan Baku Terpakai)","",0],["5522","Biaya Tenaga Kerja Langsung (BTKL)","",0],["","BIAYA OVERHEAD PABRIK (BOP)","",1],["5531","BOP - Bahan Penolong","",0],["5532","BOP - Listrik, Air & Utilitas Pabrik","",0],["5533","BOP - Penyusutan Mesin & Pabrik","",0],["5534","BOP - Pemeliharaan Mesin Pabrik","",0],["5535","BOP - Overhead Pabrik Lainnya","",0],["","Total Biaya Overhead Pabrik (BOP)","",1],["","TOTAL BIAYA PRODUKSI (Bahan + BTKL + BOP)","",0],["1153","Persediaan Barang Dalam Proses (WIP) Awal","",0],["1153","Persediaan Barang Dalam Proses (WIP) Akhir","",0],["","HARGA POKOK PRODUKSI (COGM)","",1],["1154","Persediaan Barang Jadi Awal","",0],["1154","Persediaan Barang Jadi Akhir","",0],["","HARGA POKOK PENJUALAN (HPP / COGS)","",1]],"MUTASI_BAHAN_BAKU":["Bulan","Kode_Bahan","Nama_Bahan","Satuan","Qty_Awal","Nilai_Awal","Qty_Beli","Nilai_Beli","Qty_Pakai_Produksi","Nilai_Pakai_Produksi","Qty_Akhir","Nilai_Akhir","Harga_Rata_Rata","Status_Proses"],"PRODUKSI_WIP":["Bulan","No_Batch","Kode_Produk","Nama_Produk","Qty_Rencana","Qty_Selesai","Nilai_WIP_Awal","Pemakaian_Bahan_Baku","BTKL","BOP","Total_Biaya_Produksi","Nilai_WIP_Akhir","HPP_Produksi_Selesai","HPP_Per_Unit","Status_Batch"],"MUTASI_BARANG_JADI":["Bulan","Kode_Produk","Nama_Produk","Satuan","Qty_Awal","Nilai_Awal","Qty_Masuk_Produksi","Nilai_Masuk_Produksi","Qty_Terjual","HPP_Terjual","Qty_Akhir","Nilai_Akhir","Harga_Rata_Rata","Status_Proses"],"LABA_RUGI":[["5501","Hasil Penjualan Barang Jadi","",0],["5502","Retur & Potongan Penjualan","",0],["","PENJUALAN BERSIH","",1],["5521-42","Harga Pokok Penjualan (Dari HPP_PRODUKSI)","",0],["","LABA KOTOR","",1],["66xx","Beban Operasional","",0],["77xx","Beban Umum & Administrasi","",0],["","JUMLAH BEBAN USAHA","",1],["","LABA USAHA","",1],["8801","PENDAPATAN JASA GIRO","",0],["8802","BEBAN BUNGA PIHAK III","",0],["8803","BEBAN BUNGA PINJAMAN BANK","",0],["8804","PEMBULATAN","",0],["8805","LABA / (RUGI) SELISIH KURS","",0],["8806","PENDAPATAN LAIN-LAIN","",0],["8809","PENDAPATAN / (BEBAN) LAIN-LAIN","",0],["","JUMLAH PENDAPATAN / (BEBAN) LAIN-LAIN","",1],["","LABA SEBELUM PAJAK","",1],["4414","Taksiran Pajak Penghasilan (PPh Badan)","",0],["","LABA BERSIH SETELAH PAJAK","",1]],"NERACA":[["","AKTIVA LANCAR","",1],["1101/111x","Kas & Setara Kas","",0],["1109","Ayat Silang","",0],["113x","Piutang Usaha","",0],["1141-43","Piutang Lainnya","",0],["1147-52","Pajak Dibayar Dimuka","",0],["1151","Persediaan Bahan Baku","",0],["1153","Persediaan Barang Dalam Proses (WIP)","",0],["1154","Persediaan Barang Jadi","",0],["","JUMLAH AKTIVA LANCAR","",1],["","ASET TETAP","",1],["2210","Tanah","",0],["2220","Bangunan","",0],["2225","Mesin & Peralatan Pabrik","",0],["2230","Kendaraan","",0],["2240","Inventaris Kantor","",0],["","Harga Perolehan Aset Tetap","",0],["2221-41","Akumulasi Penyusutan Aset Tetap","",0],["","NILAI BUKU ASET TETAP","",1],["","TOTAL AKTIVA","",1],["","KEWAJIBAN LANCAR","",1],["3331","Hutang Usaha","",0],["339x","Hutang Pajak","",0],["334x","Hutang Lainnya & Biaya YMH Dibayar","",0],["","JUMLAH KEWAJIBAN LANCAR","",1],["","EKUITAS","",1],["4401","Modal Disetor","",0],["4402","Tambahan Modal","",0],["4410","Saldo Laba","",0],["4420","Prive (Pengurang)","",0],["","Laba / (Rugi) Tahun Berjalan","",1],["","JUMLAH EKUITAS","",1],["","TOTAL KEWAJIBAN & EKUITAS","",1],["","KONTROL SELISIH NERACA (Harus 0)","",0]],"BEBAN":[["","BEBAN OPERASIONAL","",1],["6601","BEBAN GAJI KARYAWAN OPERASIONAL","",0],["6602","BEBAN UANG MAKAN OPERASIONAL","",0],["6603","BEBAN LEMBUR OPERASIONAL","",0],["6604","BEBAN PENGOBATAN OPERASIONAL","",0],["6611","BEBAN BENSIN / BBM","",0],["6612","BEBAN PARKIR / TOL / PORTAL","",0],["6613","BEBAN OPERASIONAL LAIN-LAIN","",0],["6621","BEBAN EKSPEDISI / ONGKOS KIRIM","",0],["6631","BEBAN PENGEPAKAN","",0],["6632","BEBAN BONGKAR MUAT","",0],["6641","BEBAN PROMOSI","",0],["6642","BEBAN IKLAN","",0],["","TOTAL BEBAN OPERASIONAL","",1],["","BEBAN UMUM & ADMINISTRASI","",1],["7701","BEBAN GAJI STAFF KANTOR","",0],["7702","BEBAN UANG MAKAN STAFF","",0],["7703","BEBAN LEMBUR STAFF","",0],["7704","BEBAN PENGOBATAN STAFF","",0],["7705","BEBAN TUNJANGAN / THR STAFF","",0],["7711","BIAYA BENSIN / SOLAR KANTOR","",0],["7712","BIAYA TOL / PARKIR KANTOR","",0],["7713","BEBAN PERJALANAN DINAS","",0],["7721","BEBAN ALAT TULIS KANTOR","",0],["7722","BEBAN FOTO COPY & CETAK","",0],["7723","BEBAN PELATIHAN & KONSULTAN","",0],["7729","BEBAN KANTOR LAIN-LAIN","",0],["7731","BEBAN LISTRIK","",0],["7732","BEBAN TELEPON","",0],["7733","BEBAN INTERNET","",0],["7734","BEBAN AIR (PDAM)","",0],["7740","BEBAN RUMAH TANGGA KANTOR","",0],["7741","BEBAN DIREKSI","",0],["7742","BEBAN JASA PEMBUKUAN & PAJAK","",0],["7751","BEBAN IURAN","",0],["7752","BEBAN SUMBANGAN","",0],["7753","BEBAN ENTERTAINMENT","",0],["7761","BEBAN ADMINISTRASI BANK","",0],["7771","BEBAN PAJAK PP 23 / FINAL","",0],["7772","BEBAN PAJAK PASAL 21 DITANGGUNG","",0],["7781","BEBAN PEMELIHARAAN GEDUNG","",0],["7782","BEBAN PEMELIHARAAN KENDARAAN","",0],["7783","BEBAN PEMELIHARAAN INVENTARIS KANTOR","",0],["7791","BEBAN PENYUSUTAN BANGUNAN","",0],["7792","BEBAN PENYUSUTAN KENDARAAN","",0],["7793","BEBAN PENYUSUTAN INVENTARIS KANTOR","",0],["","TOTAL BEBAN UMUM & ADMINISTRASI","",1],["","TOTAL BEBAN USAHA","",1]],"ASET_TETAP":["No","Kelompok_Aset","Kode_Aset","Kode_Akum","Kode_Beban","Nama_Aset","Tgl_Perolehan","Tarif_Tahunan","Harga_Perolehan","Akum_Peny_Awal","Nilai_Buku_Awal","Peny_Per_Bulan","Peny_Bulan_Ini","Peny_Sd_Periode","Akum_Peny_Akhir","Nilai_Buku_Akhir","Sisa_Masa_Bln"],"MUTASI_KAS":[["","SALDO AWAL KAS & BANK","",1],["1101","Kas","",0],["1111","Bank Utama (IDR)","",0],["1112","Bank Kedua (IDR/Valas)","",0],["1102/1113+","Kas & Bank Tambahan Lainnya","",0],["","TOTAL SALDO AWAL","",1],["","PENERIMAAN KAS & BANK","",1],["1101","Penerimaan Kas","",0],["1111","Penerimaan Bank Utama (IDR)","",0],["1112","Penerimaan Bank Kedua (IDR/Valas)","",0],["1102/1113+","Penerimaan Kas & Bank Tambahan Lainnya","",0],["","TOTAL PENERIMAAN","",1],["","PENGELUARAN KAS & BANK","",1],["1101","Pengeluaran Kas","",0],["1111","Pengeluaran Bank Utama (IDR)","",0],["1112","Pengeluaran Bank Kedua (IDR/Valas)","",0],["1102/1113+","Pengeluaran Kas & Bank Tambahan Lainnya","",0],["","TOTAL PENGELUARAN","",1],["","SALDO AKHIR KAS & BANK (Per Akun)","",0],["1101","Kas","",0],["1111","Bank Utama (IDR)","",0],["1112","Bank Kedua (IDR/Valas)","",0],["1102/1113+","Kas & Bank Tambahan Lainnya","",0],["","TOTAL SALDO AKHIR KAS & BANK","",1]],"EKUITAS":[["4401/4410","Ekuitas Awal Periode (Modal + Saldo Laba Awal)","",0],["4401","Penambahan / (Pengurangan) Modal Disetor","",0],["4402","Tambahan Modal Disetor Periode Berjalan","",0],["4410","Penyesuaian Saldo Laba","",0],["","Laba / (Rugi) Bersih Periode Berjalan","",1],["4420","Prive / Dividen (Pengurang)","",0],["","SALDO AKHIR EKUITAS","",1]],"REKON_FISKAL":[["","Laba Komersial Sebelum Pajak","Dari Laporan Laba Rugi",1],["","KOREKSI FISKAL POSITIF (Menambah Laba Fiskal)","",0],["7741","Biaya Direksi / Natura","Otomatis dari akun 7741 (atau sesuaikan)",0],["7752","Beban Sumbangan","Otomatis dari akun 7752",0],["7753","Beban Entertainment (Tanpa Daftar Nominatif)","Isi manual jika ada koreksi fiskal",0],["","Koreksi Fiskal Positif Lainnya (Selisih Penyusutan, dll.)","Isi manual atau dari jurnal koreksi",0],["","Jumlah Koreksi Fiskal Positif","",1],["","KOREKSI FISKAL NEGATIF (Mengurangi Laba Fiskal)","",0],["8801","Penghasilan Jasa Giro / Bunga Final","PPh Final Ps 4(2)",0],["","Koreksi Fiskal Negatif Lainnya","Isi manual jika ada",0],["","Jumlah Koreksi Fiskal Negatif","",1],["","Laba Kena Pajak (Fiskal)","",1],["","Laba Kena Pajak Pembulatan (Ribuan Ke Bawah)","",1],["","PPh Badan Terutang (Sesuai Tarif di PROFIL)","Tarif efektif di PROFIL!B18",1],["","KREDIT PAJAK TAHUN BERJALAN","",1],["1147","Kredit Pajak PPh Pasal 22","Dari saldo 1147",0],["1149","Kredit Pajak PPh Pasal 23","Dari saldo 1149",0],["1150","Kredit Pajak PPh Pasal 25","Dari saldo 1150",0],["","Jumlah Kredit Pajak","",1],["","Kurang / (Lebih) Bayar PPh Pasal 29","Dicatat ke akun 3392 saat tutup buku",1],["","PERHITUNGAN ANGSURAN PPH PASAL 25 TAHUN BERIKUTNYA","",1],["","Dasar PPh Terutang (Dikurangi Kredit PPh 22/23)","",0],["","Angsuran PPh Pasal 25 per Bulan (Dibagi 12)","Untuk masa pajak tahun berikutnya",1]],"CALK":[["1.","UMUM","",1],["2.","IKHTISAR KEBIJAKAN AKUNTANSI","",1],["a.","Laporan keuangan disusun berdasarkan konsep harga perolehan dengan dasar akrual, dalam mata uang Rupiah.","",0],["b.","Persediaan bahan baku, barang dalam proses, dan barang jadi dinilai sebesar harga perolehan dengan metode rata-rata tertimbang.","",0],["c.","Aset tetap dicatat sebesar harga perolehan dikurangi akumulasi penyusutan. Penyusutan dihitung dengan metode garis lurus sesuai tarif per kelompok aset dan dibebankan setiap bulan.","",0],["d.","Pendapatan penjualan diakui pada saat barang diserahkan kepada pelanggan. Beban diakui pada saat terjadinya.","",0],["3.","KAS DAN SETARA KAS","",1],["4.","PIUTANG USAHA","",1],["5.","PERSEDIAAN","",1],["","Persediaan Bahan Baku","",0],["","Persediaan Barang Dalam Proses","",0],["","Persediaan Barang Jadi","",0],["6.","ASET TETAP","",1],["","Harga perolehan","",0],["","Akumulasi penyusutan","",0],["7.","HUTANG USAHA","",1],["8.","HUTANG PAJAK","",1],["","Hutang PPh Pasal 21","",0],["","Hutang PPh Pasal 23","",0],["","Hutang PPh Pasal 25","",0],["","Hutang PPh Pasal 29","",0],["","Hutang PPN","",0],["","Hutang PPh Pasal 4(2)","",0],["9.","EKUITAS","",1],["","Modal disetor","",0],["","Tambahan modal","",0],["","Saldo laba","",0],["","Prive","",0],["","Laba / (rugi) tahun berjalan","",1],["10.","PENJUALAN","",1],["11.","BEBAN POKOK PENJUALAN","",1],["12.","BEBAN USAHA","",1],["13.","LABA BERSIH","",1]],"CEK":["Neraca Seimbang (Total Aktiva = Total Kewajiban & Ekuitas)","Laba Bersih LR = Penambahan Laba di Laporan Ekuitas","Saldo Akhir MUTASI_KAS = Kas & Setara Kas di NERACA","Pemakaian Bahan Baku di HPP_PRODUKSI = Akun 5521 di KK_NRC","HPP Penjualan di HPP_PRODUKSI = Total Akun Biaya Produksi (5521-5542) di KK_NRC","Penyusutan ASET_TETAP = Beban Penyusutan di Buku Besar (KK_NRC)","Jurnal KAS Seimbang (Total Debet = Total Kredit Aktif)","Jurnal BANK Seimbang (Total Debet = Total Kredit Aktif)","Jurnal JM Seimbang (Total Debet = Total Kredit Aktif)","KK_NRC Saldo Awal & Saldo Desember Seimbang (Harus 0)","KK_NRC Kontrol Selisih Akumulasi Tahunan (Harus 0)","Total Beban Usaha di BEBAN = Beban Usaha di LABA_RUGI","Saldo Akhir EKUITAS = Jumlah Ekuitas di NERACA","Bulanan nyambung ke tahunan: mutasi debet Jan-Des di KK_NRC = total debet jurnal setahun","Neraca bulanan nyambung: total aset akhir bulan lalu (NERACA) = saldo bulan sebelumnya di KK_NRC"]}}
+;
+const LAP = { ...LAP3.DAGANG, AT_HEAD: LAP3.DAGANG.ASET_TETAP };
+;
+const rp = n => n < 0 ? `(${(-n).toLocaleString('id-ID')})` : n.toLocaleString('id-ID');
+// Angka contoh 2025-2022 (sama dengan sebelumnya); baris mengikuti tab LABA_RUGI template.
+const th = [2025, 2024, 2023, 2022], jual = [4107870000, 4051320000, 4206554900, 4689762000], bpp = [3673383750, 3622815000, 3761922047, 4197730442],
+  bu = [273169822, 264595867, 274057732, 323904462], lain = [423155, 259607, 120780, 1126092], pph = [20431290, 20258480, 18849160, 18758960];
+const nilaiLR = (u, i) => {
+  const ops = Math.round(bu[i] * .42), lk = jual[i] - bpp[i], lu = lk - bu[i], lsp = lu + lain[i];
+  return { 'Hasil Penjualan': jual[i], 'Retur & Potongan Penjualan': 0, 'PENJUALAN BERSIH': jual[i], 'Beban Pokok Penjualan': bpp[i], 'LABA KOTOR': lk,
+    'Beban Operasional': ops, 'Beban Umum & Administrasi': bu[i] - ops, 'JUMLAH BEBAN USAHA': bu[i], 'LABA USAHA': lu, 'PENDAPATAN JASA GIRO': lain[i],
+    'JUMLAH PENDAPATAN / (BEBAN) LAIN-LAIN': lain[i], 'LABA SEBELUM PAJAK': lsp, 'Taksiran Pajak Penghasilan (PPh Badan)': pph[i], 'LABA BERSIH SETELAH PAJAK': lsp - pph[i] }[u] ?? 0;
+};
+$('#labarugi').innerHTML = '<tr><th>Kode<th>Uraian' + th.map(t => `<th class="n">${t}<th class="n">%`).join('') + LAP.LABA_RUGI.map(([k, u, , b]) =>
+  `<tr${b ? ' class="b"' : ''}><td>${k}<td>${u}` + th.map((t, i) => { const v = nilaiLR(u, i); return `<td class="n">${rp(v)}<td class="n">${(v / jual[i] * 100).toFixed(2).replace('.', ',')}`; }).join('')).join('');
 
 rows($('#banding'), ['Uraian', 'Sebelum', 'Sesudah', 'Selisih'], [
   ['', 'Penjualan', '4.107.870.000', '4.100.870.000', '(7.000.000)'],
@@ -291,11 +616,224 @@ rows($('#banding'), ['Uraian', 'Sebelum', 'Sesudah', 'Selisih'], [
   ['b', 'PPh Terutang', '20.431.290', '20.231.530', '(199.760)'],
   ['', 'Angsuran PPh 25 / bulan', '1.702.700', '1.686.000', '(16.700)']]);
 
+$('#profil').innerHTML = [['NPWP', '01.234.567.8-901.000'], ['NAMA WAJIB PAJAK', 'MENTARI TERBIT'], ['N.P.P.K.P'], ['ALAMAT'], ['KODE POS'], ['NOMOR TELEPON'],
+  ['KOTA', 'SIDOARJO'], ['TANGGAL PENGUKUHAN'], ['USAHA', 'Perdagangan eceran bahan pokok'], ['TAHUN BUKU', '2025'], ['PENANDA TANGAN'], ['JABATAN', 'DIREKTUR'],
+  ['NAMA KUASA'], ['JABATAN'], ['KLU', '47111'], ['TAHUN BUKU'], ['PER TAHUN INI'], ['PER TAHUN LALU'], ['TAHUN INI'], ['TAHUN LALU'], ['PER BULAN INI'],
+  ['PER BULAN INI'], ['PER BULAN BERJALAN (AKTIVA)'], ['PER TAHUN LALU (AKTIVA)'], ['KOTA DAN TGL FORM TTD'],
+  ['PENGATURAN SISTEM'], ['ID KLIEN', 'KL-001'], ['JENIS USAHA (TEMPLATE)', 'DAGANG'], ['TARIF PPH BADAN', '11']]
+  .map(([k, v]) => k === 'PENGATURAN SISTEM' ? `<tr><th colspan="2">${k}` : `<tr><td style="width:40%">${k}<td>: ${v || '—'}`).join('');
+
+// Mutasi Stok (tab MUTASI_STOK), setahun: awal = Januari, masuk/keluar = jumlah 12 bulan, akhir = Desember.
+// Total HPP keluar = Beban Pokok Penjualan 2025 di Laba Rugi.
+const stok = [['BRG-001', 'Beras Premium 5 kg', 'sak', 2400, 164400000, 22000, 1540000000, 22200, 1551780000],
+  ['BRG-002', 'Minyak Goreng 2 L', 'pouch', 3000, 102000000, 30000, 1050000000, 30400, 1061236000],
+  ['BRG-003', 'Gula Pasir 1 kg', 'kg', 5500, 90750000, 42000, 714000000, 42300, 716646000],
+  ['BRG-004', 'Telur Ayam', 'kg', 2000, 55500000, 12200, 341611750, 12300, 343721750]];
+const sum = i => stok.reduce((a, r) => a + r[i], 0), persAkhir = sum(4) + sum(6) - sum(8);
+const tabel = (head, body) => `<table><tr>${head.map((h, i) => `<th${i > 1 ? ' class="n"' : ''}>${h}`).join('')}${body}</table>`;
+const struktur = (rows, kol) => tabel(['Kode', 'Uraian', ...kol], rows.map(([k, u, ket, b]) => `<tr${b ? ' class="b"' : ''}><td>${k}<td>${u}` + kol.map(c => `<td class="n">${c === 'Keterangan' ? `<span class="muted">${ket}</span>` : ''}`).join('')).join(''));
+const PER25 = '1 Jan s.d. 31 Des 2025', CATATAN = '<p class="muted">Baris sama persis dengan tab di template; angka terisi dari rumus template saat Proses (di wireframe kosong).</p>';
+const aset = [['Kendaraan', 'AT-001', '2230', '2231', '7792', 'Mobil Pick Up', '15/03/2023', .125, 185000000, 42395833], ['Inventaris Kantor', 'AT-002', '2240', '2241', '7793', 'Laptop Admin', '02/01/2025', .25, 12500000, 0]];
+const LAPORAN = [
+  ['HPP', 'PERHITUNGAN BEBAN POKOK PENJUALAN', () => tabel(['Kode', 'Uraian', PER25, '%', 'Tahun 2024'], [
+    ['1151', 'Persediaan Awal Barang Dagangan', sum(4), 398120000], ['', 'Pembelian / Penambahan Persediaan', sum(6), 3637345000], ['', 'Barang Tersedia Untuk Dijual', sum(4) + sum(6), 4035465000, 1],
+    ['1151', 'Persediaan Akhir Barang Dagangan', persAkhir, 412650000], ['5511', 'Total Beban Pokok Penjualan', bpp[0], bpp[1], 1]]
+    .map(([k, u, v, l, b]) => `<tr${b ? ' class="b"' : ''}><td>${k}<td>${u}<td class="n">${rp(v)}<td class="n">${(v / jual[0] * 100).toFixed(2).replace('.', ',')}<td class="n">${rp(l)}`).join('')) +
+    '<p class="muted">Persediaan awal, pembelian, dan akhir sama dengan total di Mutasi Stok.</p>'],
+  ['MUTASI_STOK', 'LAPORAN MUTASI STOK', () => tabel(['Kode', 'Nama barang', 'Satuan', 'Qty awal', 'Nilai awal', 'Qty masuk', 'Nilai masuk', 'Qty keluar', 'HPP keluar', 'Qty akhir', 'Nilai akhir', 'Harga rata-rata'],
+    stok.map(r => { const qa = r[3] + r[5] - r[7], na = r[4] + r[6] - r[8]; return `<tr><td>${r[0]}<td>${r[1]}<td>${r[2]}` + [r[3], r[4], r[5], r[6], r[7], r[8], qa, na, Math.round(na / qa)].map(v => `<td class="n">${rp(v)}`).join(''); }).join('') +
+    `<tr class="b"><td><td>TOTAL<td><td class="n"><td class="n">${rp(sum(4))}<td class="n"><td class="n">${rp(sum(6))}<td class="n"><td class="n">${rp(sum(8))}<td class="n"><td class="n">${rp(persAkhir)}<td class="n">`) +
+    '<p class="muted">Kolom sama dengan tab MUTASI_STOK. Harga rata-rata tertimbang dihitung per bulan. Laporan bulanan: baris bulan itu saja. Total HPP keluar = Beban Pokok Penjualan di Laba Rugi; barang diambil dari Master Barang.</p>'],
+  ['LABA_RUGI', 'LAPORAN LABA / RUGI', null],
+  ['NERACA', 'NERACA', () => struktur(LAP.NERACA, ['Per 31 Des 2025', 'Per 31 Des 2024']) + CATATAN],
+  ['BEBAN', 'RINCIAN BEBAN USAHA', () => struktur(LAP.BEBAN, [PER25, '%', 'Tahun 2024']) + CATATAN],
+  ['ASET_TETAP', 'DAFTAR ASET TETAP', () => tabel(LAP.AT_HEAD.map(h => h.replace(/_/g, ' ')), aset.map((a, i) => {
+    const pb = Math.round(a[8] * a[7] / 12), nb0 = a[8] - a[9], sd = Math.min(nb0, pb * 12), akum = a[9] + sd;
+    return `<tr><td>${i + 1}<td>${a.slice(0, 7).join('<td>')}<td class="n">${String(a[7] * 100).replace('.', ',')}%` + [a[8], a[9], nb0, pb, pb, sd, akum, a[8] - akum].map(v => `<td class="n">${rp(v)}`).join('') + `<td class="n">${((a[8] - akum) / pb).toFixed(1).replace('.', ',')}`; }).join('')) +
+    '<p class="muted">Kolom sama dengan tab ASET_TETAP; Export PDF mengelompokkan per kelompok aset dengan total. Aset dari Data Dasar → Aset Tetap (AT-005 dibeli 2026, tidak masuk tahun buku 2025).</p>'],
+  ['MUTASI_KAS', 'LAPORAN MUTASI KAS & BANK', () => struktur(LAP.MUTASI_KAS, [PER25, 'Tahun 2024']) + CATATAN],
+  ['EKUITAS', 'LAPORAN PERUBAHAN EKUITAS', () => struktur(LAP.EKUITAS, [PER25, 'Tahun 2024']) + CATATAN],
+  ['REKON_FISKAL', 'REKONSILIASI LABA KOMERSIAL DAN FISKAL', () => struktur(LAP.REKON_FISKAL, ['Jumlah', 'Keterangan']) + CATATAN],
+  ['CALK', 'CATATAN ATAS LAPORAN KEUANGAN', () => tabel(['No', 'Pos / Keterangan', 'Nilai'], LAP.CALK.map(([k, u, , b]) => `<tr${b ? ' class="b"' : ''}><td>${k}<td>${u}<td class="n">`).join('')) + CATATAN]];
+const NAMA_TAB = { HPP: 'HPP', MUTASI_STOK: 'Mutasi Stok', LABA_RUGI: 'Laba Rugi', NERACA: 'Neraca', BEBAN: 'Beban Usaha', ASET_TETAP: 'Aset Tetap', MUTASI_KAS: 'Mutasi Kas', EKUITAS: 'Ekuitas', REKON_FISKAL: 'Rekon Fiskal', CALK: 'CALK',
+  HPP_PRODUKSI: 'HPP Produksi', MUTASI_BAHAN_BAKU: 'Mutasi Bahan Baku', PRODUKSI_WIP: 'Produksi (WIP)', MUTASI_BARANG_JADI: 'Mutasi Barang Jadi', DAFTAR_PROYEK: 'Daftar Proyek' };
+const JUDUL = { HPP_PRODUKSI: 'PERHITUNGAN HARGA POKOK PRODUKSI', MUTASI_BAHAN_BAKU: 'LAPORAN MUTASI BAHAN BAKU', PRODUKSI_WIP: 'LAPORAN PRODUKSI & BARANG DALAM PROSES', MUTASI_BARANG_JADI: 'LAPORAN MUTASI BARANG JADI', DAFTAR_PROYEK: 'DAFTAR PROYEK', LABA_RUGI: 'LAPORAN LABA / RUGI' };
+// Angka contoh hanya untuk Mentari Terbit (DAGANG 2025); klien lain menampilkan struktur template bidang usahanya.
+const lapKlien = () => klienDb.find(k => k[0] === $('[data-lap-klien]').value);
+const isiLap = (id, k) => {
+  const t = LAP3[k[1]][id], th = k[2], per = `1 Jan s.d. 31 Des ${th}`, lalu = `Tahun ${th - 1}`;
+  if (k[0] === 'Mentari Terbit') { const x = LAPORAN.find(l => l[0] === id); if (x?.[2]) return x[2](); }
+  if (typeof t[0] === 'string') return tabel(t.map(h => h.replace(/_/g, ' ')), `<tr><td colspan="${t.length}" class="muted">Belum ada data contoh untuk klien ini.`) + `<p class="muted">Kolom sama dengan tab ${id} di template ${k[1]}.</p>`;
+  if (id === 'CALK') return tabel(['No', 'Pos / Keterangan', 'Nilai'], t.map(([n, u, , b]) => `<tr${b ? ' class="b"' : ''}><td>${n}<td>${u}<td class="n">`).join('')) + CATATAN;
+  return struktur(t, id === 'NERACA' ? [`Per 31 Des ${th}`, `Per 31 Des ${th - 1}`] : id === 'REKON_FISKAL' ? ['Jumlah', 'Keterangan'] : ['MUTASI_KAS', 'EKUITAS'].includes(id) ? [per, lalu] : [per, '%', lalu]) + CATATAN;
+};
+let lapAktif = 'LABA_RUGI';
+const bukaLap = id => {
+  const k = lapKlien(), tabs = LAP3[k[1]].tabs;
+  if (!tabs.includes(id)) id = 'LABA_RUGI';
+  lapAktif = id;
+  $('[data-lap-tabs]').innerHTML = tabs.map(t => `<button data-lap="${t}"${t === id ? ' class="on"' : ''}>${NAMA_TAB[t]}</button>`).join('');
+  const judul = JUDUL[id] || (LAPORAN.find(l => l[0] === id) || [])[1];
+  $('[data-lap-judul]').textContent = `${judul} — ${id === 'NERACA' ? 'PER 31 DESEMBER ' + k[2] : 'PERIODE JANUARI S/D DESEMBER ' + k[2]}`;
+  const lr = id === 'LABA_RUGI' && k[0] === 'Mentari Terbit';
+  $('[data-lap-lr]').hidden = !lr; $('#lap-isi').innerHTML = lr ? '' : isiLap(id, k);
+  const cek = LAP3[k[1]].CEK;
+  $('[data-cek-judul]').textContent = `✓ Cek kesehatan: ${cek.length} dari ${cek.length} OK`;
+  $('#cekkes').innerHTML = cek.map(c => `<li>${c} — <b>OK</b>`).join('');
+  $('[data-lap-warn]').hidden = k[0] !== 'Mentari Terbit';
+};
+const gantiKlienLap = () => { const k = lapKlien(); $('[data-lap-tahun]').innerHTML = `<option>${k[2]}`; bukaLap(lapAktif); };
+
+
+// Pembanding: jumlah kotak Tahun ke-N dan kolom tahun (+%) di tabel mengikuti pilihan.
+const banding = n => {
+  $$('[data-th]').forEach((l, i) => l.hidden = i >= n);
+  [...$('#labarugi').rows].forEach(r => [...r.cells].forEach((c, i) => c.hidden = i >= 4 + 2 * n));
+  $('#labarugi').nextElementSibling.hidden = !n;
+};
+
+// Master Barang: per klien (kolom = tab MASTER_BARANG). Staff hanya klien yang dia pegang; JASA tidak punya barang.
+const barang = {
+  'Mentari Terbit': [['BRG-001', 'Beras Premium 5 kg', 'sak', 2400, 68500, 75000, 1], ['BRG-002', 'Minyak Goreng 2 L', 'pouch', 3000, 34000, 38000, 1], ['BRG-003', 'Gula Pasir 1 kg', 'kg', 5500, 16500, 18500, 1],
+    ['BRG-004', 'Telur Ayam', 'kg', 2000, 27750, 31000, 1], ['BRG-005', 'Tepung Terigu 1 kg', 'kg', 0, 0, 13500, 0]],
+  'Toko Makmur': [['BRG-001', 'Sabun Cuci 800 g', 'pcs', 600, 21000, 24500, 1], ['BRG-002', 'Kopi Sachet (renceng)', 'renceng', 450, 13800, 16000, 1]],
+  'PT Karya Mandiri': [['BB-001', 'Kayu Jati Gergajian', 'm3', 12, 9800000, 0, 1, 'Bahan baku'], ['BB-002', 'Lem Kayu', 'kg', 40, 52000, 0, 1, 'Bahan baku'],
+    ['BJ-001', 'Kursi Makan Jati', 'unit', 35, 1150000, 1650000, 1, 'Barang jadi'], ['BJ-002', 'Meja Tamu Jati', 'unit', 8, 2400000, 3500000, 1, 'Barang jadi']],
+  dummy: [] };
+const klienBarang = () => { const r = $('[data-mb-role]').value; return klienDb.filter(k => k[1] !== 'JASA' && (!r || k[3] === r)); };
+const isiKlienBarang = () => {
+  const ks = klienBarang(), sel = $('[data-mb-klien]');
+  sel.innerHTML = ks.length ? ks.map(k => `<option>${k[0]}`).join('') : '<option value="">— tidak ada klien —</option>';
+  gambarBarang();
+};
+const gambarBarang = () => {
+  const k = $('[data-mb-klien]').value, q = $('[data-mb-cari]').value.trim().toLowerCase(), data = (barang[k] || []).filter(b => !q || (b[0] + ' ' + b[1]).toLowerCase().includes(q));
+  const info = klienDb.find(x => x[0] === k), mf = info?.[1] === 'MANUFAKTUR';
+  $('[data-mb-jenisf]').hidden = !mf;
+  $('[data-mb-judul-h]').textContent = mf ? 'Master Item' : 'Master Barang';
+  $('[data-mb-info]').textContent = info ? `· ${info[1]} ${info[2]} · PIC ${info[3] || '—'}` : '';
+  $('#mbform').hidden = true;
+  $('#mbtabel').innerHTML = '<tr><th>Kode<th>Nama barang<th>Satuan<th class="n">Qty awal<th class="n">Harga awal<th class="n">Nilai awal<th class="n">Harga jual standar' + (mf ? '<th>Jenis item' : '') + '<th>Status<th>Aksi' + (!k ? '<tr><td colspan="9">Anda belum memegang klien DAGANG/MANUFAKTUR.'
+    : data.length ? data.map(b => `<tr${b[6] ? '' : ' class="off"'}><td>${b[0]}<td>${b[1]}<td>${b[2]}<td class="n">${rp(b[3])}<td class="n">${rp(b[4])}<td class="n">${rp(b[3] * b[4])}<td class="n">${rp(b[5])}${mf ? `<td>${b[7]}` : ''}<td>${b[6] ? 'Aktif' : 'Nonaktif'}` +
+      `<td style="white-space:nowrap"><button class="ico" data-mb-edit="${b[0]}" aria-label="Edit ${b[1]}" data-tip="Edit barang">${IKON.edit}</button> <button class="ico" data-mb-aktif="${b[0]}" aria-label="${b[6] ? 'Nonaktifkan' : 'Aktifkan kembali'} ${b[1]}" data-tip="${b[6] ? 'Nonaktifkan: tidak muncul di pilihan input, riwayat tetap ada' : 'Aktifkan kembali'}">${b[6] ? IKON.off : IKON.on}</button>`).join('')
+    : `<tr><td colspan="9">${q ? 'Tidak ada barang yang cocok.' : 'Belum ada barang. Klik + untuk menambah, atau Import Excel.'}`);
+};
+const nilaiBarang = () => $('[data-mb-nilai]').value = rp(num($('[data-f="3"]').value) * num($('[data-f="4"]').value));
+const formBarang = kode => {
+  const k = $('[data-mb-klien]').value, b = (barang[k] || []).find(x => x[0] === kode), kunci = !!b && klienDb.find(x => x[0] === k)?.[4] > 0;
+  $('[data-mb-judul]').textContent = b ? `Edit barang ${b[0]}` : `Tambah barang — ${k}`;
+  [0, 1, 2, 3, 4, 5].forEach(i => { const el = $(`[data-f="${i}"]`); el.value = b ? (i > 2 ? rp(b[i]) : b[i]) : ''; el.readOnly = (i === 0 && !!b) || (kunci && (i === 3 || i === 4)); });
+  if (b?.[7]) $('[data-f="7"]').value = b[7];
+  $('[data-mb-kunci]').hidden = !kunci; nilaiBarang(); $('#mbform').hidden = false; $('#mbform').scrollIntoView({ block: 'nearest' });
+};
+
+// Profil saya: nama dipakai di sidebar, sapaan Dashboard, dan Kelola User.
+const akun = { nama: 'Pemilik', hp: '' };
+const gambarAkun = () => {
+  $$('[data-akun-nama]').forEach(e => e.textContent = akun.nama);
+  $$('[data-akun-av]').forEach(e => e.textContent = akun.nama.trim()[0]?.toUpperCase() || '?');
+  $('[data-akun-hp]').textContent = akun.hp || '—';
+  const j = new Date().getHours();
+  $('[data-sapa]').textContent = j < 11 ? 'Selamat pagi' : j < 15 ? 'Selamat siang' : j < 18 ? 'Selamat sore' : 'Selamat malam';
+  $('[data-tanggal]').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+// Daftar user: Edit · Reset PIN · Nonaktifkan (ikon + tooltip).
+const users = [['Admin A', 'admin.a@contoh.id', 'Staff', '2 klien', 1], ['Admin B', 'admin.b@contoh.id', 'Staff', '2 klien', 1], ['Pemilik', 'pemilik@contoh.id', 'Super Admin', '', 1]];
+const IKON = { edit: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></svg>',
+  off: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
+  on: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>' };
+const gambarUser = () => $('#kurows').innerHTML = users.map(([nama, email, role, klien, aktif], i) =>
+  `<tr${aktif ? '' : ' class="off"'}><td>${nama}<br><span class="muted">${email}</span><td>${role}<td>${aktif ? 'Aktif' : '<b>Nonaktif</b>'}<td>${klien ? `${klien}<br><button class="link" data-tugas="${nama}">detail</button>` : 'Semua klien'}` +
+  `<td style="white-space:nowrap"><button class="ico" data-view="kubaru" data-edit="${i}" aria-label="Edit ${nama}" data-tip="Edit user">${IKON.edit}</button> ` +
+  `<button class="ico" aria-label="Reset PIN ${nama}" data-tip="Reset PIN: buat PIN sementara, user wajib menggantinya saat masuk">${IKON.pin}</button> ` +
+  (role === 'Super Admin' ? `<button class="ico" disabled aria-label="Nonaktifkan" data-tip="Super Admin tidak bisa menonaktifkan dirinya sendiri">${IKON.off}</button>`
+    : `<button class="ico" data-aktif="${i}" aria-label="${aktif ? 'Nonaktifkan' : 'Aktifkan kembali'} ${nama}" data-tip="${aktif ? 'Nonaktifkan user: tidak bisa masuk, data tetap tersimpan' : 'Aktifkan kembali'}">${aktif ? IKON.off : IKON.on}</button>`)).join('');
+gambarUser();
+// Form user: mode tambah vs edit.
+const formUser = i => {
+  const u = users[i], edit = !!u;
+  $('[data-ku-judul]').textContent = edit ? 'Edit User' : 'Daftarkan user baru';
+  $('[data-ku-simpan]').textContent = edit ? 'Simpan' : 'Daftarkan & buat PIN';
+  $('[data-ku-pin]').hidden = edit;
+  $('[data-ku-email]').value = edit ? u[1] : ''; $('[data-ku-email]').readOnly = edit;
+  $('[data-ku-nama]').value = edit ? u[0] : '';
+};
+
+// Penugasan klien: saring per klien / PIC.
+const tugas = [['Mentari Terbit', '2025', 'Admin A', 'Nov 2026', 1], ['CV Sinar Jaya', '2025', 'Admin A', 'Jan 2026', 2], ['Toko Makmur', '2026', 'Admin B', 'Mar 2026', 1], ['PT Karya Mandiri', '2026', 'Admin B', 'Feb 2026', 1], ['dummy', '2026', '', '', 0]];
+const gambarTugas = () => {
+  const q = $('[data-ku-saring]').value.trim().toLowerCase(), pic = ['Admin A', 'Admin B'];
+  const data = tugas.filter(t => !q || `${t[0]} ${t[2] || 'belum ada pic'}`.toLowerCase().includes(q));
+  $('#kutabel').innerHTML = '<tr><th>Klien<th>Tahun<th>PIC<th>Sejak<th>Ubah PIC / riwayat' + (data.length ? data.map(t =>
+    `<tr><td>${t[0]}<td>${t[1]}<td>${t[2] || '<i>Belum ada PIC</i>'}<td>${t[3] || '—'}<td><select aria-label="PIC baru untuk ${t[0]}"><option>${t[2] || '— tanpa PIC —'}</option>${['— tanpa PIC —', ...pic].filter(x => x !== (t[2] || '— tanpa PIC —')).map(x => `<option>${x}`).join('')}</select> <button>Pindahkan</button> <button>Riwayat (${t[4]})</button>`).join('')
+    : '<tr><td colspan="5">Tidak ada yang cocok.');
+};
+gambarTugas();
+
+// Periksa Input COA: kode yang sudah ada di tabel Master COA / kembar di file ditandai merah.
+// Dashboard: satu sumber data klien (nama, jenis usaha, tahun buku, PIC, bulan Final/Locked).
+const klienDb = [['Mentari Terbit', 'DAGANG', 2025, 'Admin A', 10], ['CV Sinar Jaya', 'JASA', 2025, 'Admin A', 12], ['Toko Makmur', 'DAGANG', 2026, 'Admin B', 5], ['PT Karya Mandiri', 'MANUFAKTUR', 2026, 'Admin B', 8], ['dummy', 'DAGANG', 2026, '', 0]];
+const gambarDash = () => {
+  const selesai = klienDb.filter(k => k[4] === 12).length, pic = $('[data-d-pic]').value;
+  $('[data-d-aktif]').textContent = klienDb.length;
+  $('[data-d-tanpa]').textContent = klienDb.filter(k => !k[3]).length + ' belum ada PIC';
+  $('[data-d-selesai]').textContent = selesai;
+  $('[data-d-dari]').textContent = 'dari ' + klienDb.length + ' klien';
+  const aktif = users.filter(u => u[4]);
+  $('[data-d-user]').textContent = aktif.length;
+  $('[data-d-user2]').textContent = `${aktif.filter(u => u[2] === 'Staff').length} Staff · ${aktif.filter(u => u[2] !== 'Staff').length} Super Admin`;
+  const bidang = ['DAGANG', 'JASA', 'MANUFAKTUR'].map(j => [j, klienDb.filter(k => k[1] === j).length]), maks = Math.max(...bidang.map(b => b[1]));
+  $('#d-bidang').innerHTML = bidang.map(([j, n]) => `<div class="bar" style="grid-template-columns:96px 1fr 28px"><span>${j}</span><span class="track"><i style="width:${n / maks * 100}%"></i></span><b class="n">${n}</b></div>`).join('');
+  const data = klienDb.filter(k => !pic || (pic === '-' ? !k[3] : k[3] === pic)).sort((a, b) => b[4] - a[4]);
+  $('#d-progress').innerHTML = data.length ? data.map(k => `<div class="bar${k[4] === 12 ? ' full' : ''}"><span>${k[0]} · ${k[2]}<br><span class="muted">${k[3] || 'Belum ada PIC'}</span></span><span class="track"><i style="width:${k[4] / 12 * 100}%"></i></span><span class="n">${k[4] === 12 ? '<b>✓ 100%</b>' : Math.round(k[4] / 12 * 100) + '%'}<br><span class="muted">${k[4]}/12 bulan</span></span></div>`).join('') : '<p class="muted">Tidak ada klien.</p>';
+};
+gambarDash();
+
+const coaMaster = [['1101', 'Kas', 'SEMUA'], ['1111', 'Bank', 'SEMUA'], ['5511', 'HPP', 'DAGANG, MANUFAKTUR'], ['6611', 'Pendapatan Jasa', 'JASA']];
+const coaKlien = {
+  'Mentari Terbit': [['1101', 'Kas', 'DAGANG', 'Master COA'], ['1111', 'Bank', 'DAGANG', 'Master COA'], ['1113', 'Bank Mandiri', 'DAGANG', 'Ditambah Admin A · 03/11/2026'], ['5511', 'HPP', 'DAGANG', 'Master COA'], ['7766', 'Beban Parkir', 'DAGANG', 'Ditambah Admin A · 12/12/2026']],
+  dummy: [['1101', 'Kas', 'DAGANG', 'Master COA'], ['1111', 'Bank', 'DAGANG', 'Master COA'], ['5511', 'HPP', 'DAGANG', 'Master COA']] };
+const coaAda = () => new Map(coaMaster.map(r => [r[0], r[1]]));
+// Daftar COA: saring teks + jenis usaha; Klien kosong = Master COA, terisi = COA klien itu.
+const gambarCoa = () => {
+  const q = $('[data-coa-cari]').value.trim().toLowerCase(), j = $('[data-coa-jenis]').value, k = $('[data-coa-klien]').value;
+  const data = (k ? coaKlien[k] : coaMaster).filter(r => (!q || (r[0] + ' ' + r[1]).toLowerCase().includes(q)) && (!j || r[2].includes(j) || r[2] === 'SEMUA'));
+  $('#coatabel').innerHTML = (k ? '<tr><th>Kode<th>Deskripsi<th>Jenis Usaha<th>Asal akun' : '<tr><th>Kode<th>Deskripsi<th>Jenis Usaha<th>') +
+    (data.length ? data.map(r => `<tr${r[3] && r[3] !== 'Master COA' ? ' class="y"' : ''}><td>${r[0]}<td>${r[1]}<td>${r[2]}<td>` +
+      (k ? r[3] : `<button class="ico" aria-label="Edit akun" data-tip="Edit akun" data-view="coaedit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button> <button>Nonaktifkan</button>`)).join('') : '<tr><td colspan="4">Tidak ada COA yang cocok.');
+};
+gambarCoa();
+const coaRow = (k = '', n = '', kat = '', sn = 'D', j = 'SEMUA') => `<tr><td><input type="checkbox" checked aria-label="Simpan akun ini"><td><input data-kode aria-label="Kode" value="${k}"><td><input aria-label="Deskripsi" value="${n}"><td><input aria-label="Kategori" value="${kat}"><td><select aria-label="Saldo normal"><option${sn === 'D' ? ' selected' : ''}>D<option${sn === 'K' ? ' selected' : ''}>K</select><td><input aria-label="Jenis usaha" value="${j}"><td><td><button data-coa-del aria-label="Hapus baris">×</button>`;
+$('#coarows').tBodies[0].innerHTML = [['1101', 'Kas', 'Kas & Setara Kas'], ['1102', 'Kas Kecil', 'Kas & Setara Kas'], ['1112', 'Bank BCA', 'Kas & Setara Kas'],
+  ['1112', 'Bank Mandiri', 'Kas & Setara Kas'], ['3345', 'Hutang Gaji', 'Hutang Lancar', 'K'], ['7765', 'Beban Internet', 'Beban Usaha']].map(r => coaRow(...r)).join('');
+const coaBoxes = () => [...$('#coarows').tBodies[0].rows].map(r => r.cells[0].firstChild);
+const syncCoaAll = () => { const b = coaBoxes(), n = b.filter(x => x.checked).length, a = $('[data-coa-all]'); a.checked = !!b.length && n === b.length; a.indeterminate = n > 0 && n < b.length; };
+const cekCoa = awal => {
+  const ada = coaAda(), rows = [...$('#coarows').tBodies[0].rows], kode = r => r.querySelector('[data-kode]').value.trim();
+  rows.forEach(r => {
+    const k = kode(r), lama = k && ada.get(k), kembar = k && rows.some(x => x !== r && kode(x) === k);
+    r.className = !k || lama || kembar ? 'r' : '';
+    r.cells[6].textContent = !k ? 'Kode kosong' : lama ? `Sudah ada: ${k} ${lama}` : kembar ? 'Kode kembar di file ini' : 'Baru';
+    if (awal && lama) r.cells[0].firstChild.checked = false;
+  });
+  syncCoaAll();
+};
+const simpanCoa = () => {
+  cekCoa();
+  const ticked = coaBoxes().filter(x => x.checked), merah = ticked.filter(x => x.closest('tr').className === 'r'), msg = $('[data-coa-msg]');
+  msg.className = merah.length ? 'err' : '';
+  msg.textContent = merah.length ? `Belum disimpan: ${merah.length} baris merah masih dicentang. Ganti kodenya, hapus barisnya, atau hapus centangnya.`
+    : ticked.length ? `${ticked.length} akun disimpan ke Master COA (contoh wireframe).` : 'Belum ada akun yang dicentang.';
+};
+
 // Form input lama (Tanggal … Akun/Debet/Kredit), dipakai juga di "Periksa Input".
+const JENIS = ['KAS', 'BANK', 'Jurnal Memorial (JM)', 'Register Beli', 'Register Jual'];
 const line = (akun = '', d = '', k = '') => `<tr><td><input aria-label="Akun" placeholder="Ketik kode (mis. 7) atau nama (mis. bensin)" value="${akun}"><td><input aria-label="Debet" inputmode="decimal" value="${d}"><td><input aria-label="Kredit" inputmode="decimal" value="${k}"><td><button data-del aria-label="Hapus baris">×</button>`;
 const form = (t = {}) => `
   <div class="row"><label>Tanggal<input type="date" value="${t.tgl || '2026-12-17'}"></label><label>No. bukti<input data-no></label><label>Pihak (opsional)<input value="${t.pihak || ''}"></label><label>Uraian<input value="${t.uraian || ''}"></label></div>
-  <div class="row"><label>Catatan (opsional)<input></label>${t.tujuan ? `<label>Tujuan<select><option>${t.tujuan}</option>${['Sudah tercatat', 'Pelunasan piutang', 'Pelunasan hutang', 'Penjualan baru', 'Pembelian baru', 'Pindahan kas → bank', 'Kas/bank biasa'].filter(o => o !== t.tujuan).map(o => `<option>${o}`).join('')}</select></label>` : ''}</div>
+  <div class="row">${t.jenis ? `<label>Jenis input<select data-jenis>${JENIS.map(j => `<option${j === t.jenis ? ' selected' : ''}>${j}`).join('')}</select></label>` : ''}<label>Catatan (opsional)<input></label>${t.tujuan ? `<label>Tujuan<select><option>${t.tujuan}</option>${['Sudah tercatat', 'Pelunasan piutang', 'Pelunasan hutang', 'Penjualan baru', 'Pembelian baru', 'Pindahan kas → bank', 'Kas/bank biasa'].filter(o => o !== t.tujuan).map(o => `<option>${o}`).join('')}</select></label>` : ''}</div>
   <table><thead><tr><th style="width:55%">Akun<th>Debet<th>Kredit<th></thead>
   <tbody>${(t.lines || [[], []]).map(l => line(...l)).join('')}</tbody>
   <tfoot><tr><th data-bal><th data-d><th data-k><th></tfoot></table>
@@ -310,7 +848,7 @@ const total = table => {
   table.querySelector('[data-k]').textContent = fmt(k);
 };
 
-const card = (t, open) => `<details${open ? ' open' : ''}${t.hl ? ' class="y"' : ''}><summary><input type="checkbox" aria-label="Simpan transaksi ini"${t.off ? '' : ' checked'}>${t.label} · ${t.uraian} <span class="muted">${t.tujuan}</span><b>${t.nilai}</b></summary><div style="background:#fff"><p class="dobmsg" hidden></p>${form(t)}</div></details>`;
+const card = (t, open) => `<details${open ? ' open' : ''}${t.hl ? ' class="y"' : ''}><summary><input type="checkbox" aria-label="Simpan transaksi ini"${t.off ? '' : ' checked'}>${t.jenis ? `<span class="tag">${t.jenis}</span>` : ''}${t.label} · ${t.uraian} <span class="muted">${t.tujuan}</span><b>${t.nilai}</b></summary><div style="background:#fff"><p class="dobmsg" hidden></p>${form(t)}</div></details>`;
 const trx = (tgl, uraian, nilai, tujuan, debet, kredit, extra = {}) => ({
   tgl: '2026-' + tgl, label: tgl.split('-').reverse().join('/'), uraian, nilai, tujuan,
   lines: [[debet, nilai], [kredit, '', nilai]], ...extra });
@@ -327,8 +865,34 @@ const list = [
   trx('02-28', 'Pajak bunga', '646,40', 'Kas/bank biasa', '', bank),
   trx('03-05', 'Trsf dari Toko Makmur', '24.281.250', 'Penjualan baru', bank, '', { hl: true })];
 
-$('#entries').innerHTML = list.map((t, i) => card(t, i === 0)).join('');
-$('#x-trx').innerHTML = $('#entries').innerHTML;
+// Contoh baris tambahan supaya pagination (20 per halaman) terlihat; tanggal+nilai unik agar tidak terbaca dobel.
+const isi = (i, jenis) => {
+  const tgl = `${String(3 + (i >> 4)).padStart(2, '0')}-${String(6 + i % 16).padStart(2, '0')}`, nilai = `${(i + 2) * 125}.000`;
+  const t = jenis === 'KAS' ? trx(tgl, 'Beli ATK', nilai, 'Kas/bank biasa', '7712 Beban ATK', '1101 Kas')
+    : jenis === 'Register Jual' ? trx(tgl, 'Penjualan ke Toko Makmur', nilai, 'Penjualan baru', '1131 Piutang', '4111 Penjualan')
+    : trx(tgl, 'Trsf masuk pelanggan', nilai, 'Pelunasan piutang', bank, '1131 Piutang');
+  return jenis ? { ...t, jenis } : t;
+};
+$('#entries').innerHTML = [...list, ...Array.from({ length: 25 }, (_, i) => isi(i))].map((t, i) => card(t, i === 0)).join('');
+$('#x-trx').innerHTML = [...list.map(t => ({ ...t, jenis: 'BANK' })), ...Array.from({ length: 36 }, (_, i) => isi(i, ['KAS', 'BANK', 'Register Jual'][i % 3]))]
+  .map((t, i) => card(t, i === 0)).join('');
+const ringkasJenis = () => {
+  const n = {}; $$('#x-trx [data-jenis]').forEach(s => n[s.value] = (n[s.value] || 0) + 1);
+  $('[data-x-ringkas]').innerHTML = 'Masuk ke: ' + Object.entries(n).map(([j, c]) => `<span class="tag">${j}</span>${c} transaksi`).join(' · ');
+};
+ringkasJenis();
+// Pagination: maks. 20 transaksi per halaman.
+const PER = 20;
+const halaman = (list, p) => {
+  const d = [...list.children], n = Math.ceil(d.length / PER) || 1;
+  p = Math.min(Math.max(1, p), n);
+  d.forEach((x, i) => x.hidden = Math.floor(i / PER) + 1 !== p);
+  list.nextElementSibling.innerHTML = `<span class="muted">Menampilkan ${(p - 1) * PER + 1}–${Math.min(p * PER, d.length)} dari ${d.length} transaksi</span><span style="flex:1"></span>` +
+    `<button data-hal="${p - 1}"${p === 1 ? ' disabled' : ''} aria-label="Halaman sebelumnya">‹</button>` +
+    Array.from({ length: n }, (_, i) => `<button data-hal="${i + 1}"${i + 1 === p ? ' class="p" aria-current="page"' : ''}>${i + 1}</button>`).join('') +
+    `<button data-hal="${p + 1}"${p === n ? ' disabled' : ''} aria-label="Halaman berikutnya">›</button>`;
+};
+[$('#entries'), $('#x-trx')].forEach(l => halaman(l, 1));
 $('[data-form]').innerHTML = form();
 $$('tfoot').forEach(f => total(f.parentNode));
 
@@ -360,7 +924,7 @@ const save = card => {
   msg.className = dup.length ? 'err' : '';
   msg.textContent = dup.length ? `Belum disimpan: ${dup.length} transaksi dobel. Edit yang berwarna merah lalu klik Simpan lagi.`
     : ticked.length ? `${ticked.length} transaksi disimpan (contoh wireframe).` : 'Belum ada transaksi yang dicentang.';
-  if (dup.length) { dup[0].open = true; dup[0].scrollIntoView({ block: 'center' }); }
+  if (dup.length) { halaman(list, Math.floor([...list.children].indexOf(dup[0]) / PER) + 1); dup[0].open = true; dup[0].scrollIntoView({ block: 'center' }); }
 };
 
 const show = btn => {
@@ -369,15 +933,36 @@ const show = btn => {
     document.getElementById(b.dataset.show).hidden = b !== btn;
   });
 };
+// Sidebar: #halaman atau #halaman:subhalaman (sub = tab yang dulu di atas halaman, sekarang dropdown di sidebar).
+$$('#nav details a').forEach(a => { const t = $(`[data-show="${a.hash.split(':')[1]}"]`); if (t?.dataset.tip) a.dataset.tip = t.dataset.tip; });
 const route = () => {
-  const id = location.hash.slice(1) || 'laporan';
-  $$('main > section').forEach(s => s.hidden = s.id !== id);
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + id));
+  let [id, sub] = (location.hash.slice(1) || 'masuk').split(':');
+  if (id === 'beranda') id = 'dashboard';
+  const sec = document.getElementById(id);
+  $$('main > section').forEach(s => s.hidden = s !== sec);
+  $('#nav').hidden = $('#topbar').hidden = id === 'masuk';
+  document.body.classList.remove('menu');
+  if (id === 'dashboard') gambarDash();
+  if (id === 'akun') $$('#akun > .view').forEach(v => v.hidden = v.id !== 'akunlihat');
+  if (id === 'masuk') $$('#masuk .view').forEach(v => v.hidden = v.id !== 'login');
+  const tabs = sec?.querySelector('.subnav');
+  if (tabs) {
+    const btn = tabs.querySelector(`[data-show="${sub}"]`) || tabs.querySelector('[data-show]');
+    show(btn); sub = btn.dataset.show;
+    sec.querySelector('h1').textContent = btn.textContent;
+  }
+  const kini = '#' + id + (tabs ? ':' + sub : '');
+  $$('#nav a').forEach(a => { a.classList.toggle('on', a.hash === kini); if (a.hash === kini && a.closest('details')) a.closest('details').open = true; });
 };
 addEventListener('hashchange', route);
 addEventListener('input', e => {
   const t = e.target.closest('table'); if (t?.tFoot) total(t);
   const list = e.target.closest('#entries, #x-trx'); if (list) checkDup(list);
+  if (e.target.closest('#coarows')) cekCoa();
+  if (e.target.matches('[data-coa-cari]')) gambarCoa();
+  if (e.target.matches('[data-ku-saring]')) gambarTugas();
+  if (e.target.matches('[data-mb-cari]')) gambarBarang();
+  if (e.target.matches('[data-f="3"], [data-f="4"]')) nilaiBarang();
 });
 // "Tandai semua" mengikuti kotak centang tiap transaksi, dan sebaliknya.
 const syncAll = card => {
@@ -389,18 +974,49 @@ addEventListener('change', e => {
   const card = e.target.closest('.card');
   if (e.target.matches('[data-all]')) card.querySelectorAll('summary input').forEach(x => x.checked = e.target.checked);
   if (e.target.matches('[data-all], summary input')) syncAll(card);
+  if (e.target.matches('[data-coa-jenis], [data-coa-klien]')) gambarCoa();
+  if (e.target.matches('[data-banding]')) banding(+e.target.value);
+  if (e.target.matches('[data-d-pic]')) gambarDash();
+  if (e.target.matches('[data-mb-role]')) isiKlienBarang();
+  if (e.target.matches('[data-mb-klien]')) gambarBarang();
+  if (e.target.matches('[data-lap-klien]')) gantiKlienLap();
+  if (e.target.matches('[data-jenis]')) { e.target.closest('details').querySelector('.tag').textContent = e.target.value; ringkasJenis(); }
+  if (e.target.matches('[data-coa-all]')) coaBoxes().forEach(x => x.checked = e.target.checked);
+  if (e.target.closest('#coarows')) syncCoaAll();
 });
 $$('[data-all]').forEach(x => syncAll(x.closest('.card')));
 addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.show) show(b);
+  if (b.hasAttribute('data-sent')) b.closest('.card').querySelector('.ok').hidden = false;
+  if (b.hasAttribute('data-coa-import')) { $('#coacek').hidden = false; cekCoa(true); }
+  if (b.hasAttribute('data-coa-add')) { $('#coarows').tBodies[0].insertAdjacentHTML('beforeend', coaRow()); cekCoa(); }
+  if (b.hasAttribute('data-coa-del')) { b.closest('tr').remove(); cekCoa(); }
+  if (b.hasAttribute('data-coa-save')) simpanCoa();
+  if (b.dataset.view) (b.closest('.views') || b.closest('section')).querySelectorAll(':scope > .view').forEach(v => v.hidden = v.id !== b.dataset.view);
+  if (b.dataset.view === 'kubaru') formUser(b.dataset.edit);
+  if (b.dataset.aktif) { users[b.dataset.aktif][4] ^= 1; gambarUser(); tip.hidden = true; }
+  if (b.dataset.lap) bukaLap(b.dataset.lap);
+  if (b.dataset.view === 'akunedit') { $('[data-akun-in-nama]').value = akun.nama; $('[data-akun-in-hp]').value = akun.hp; }
+  if ('akunSimpan' in b.dataset) { akun.nama = $('[data-akun-in-nama]').value.trim() || akun.nama; akun.hp = $('[data-akun-in-hp]').value.trim(); users[2][0] = akun.nama; gambarUser(); gambarAkun(); $$('#akun > .view').forEach(v => v.hidden = v.id !== 'akunlihat'); }
+  if (b.dataset.pindah) location.hash = b.dataset.pindah;
+  if ('mbEdit' in b.dataset) formBarang(b.dataset.mbEdit);
+  if (b.dataset.mbAktif) { const x = barang[$('[data-mb-klien]').value].find(r => r[0] === b.dataset.mbAktif); x[6] ^= 1; gambarBarang(); tip.hidden = true; }
+  if ('mbBatal' in b.dataset || 'mbSimpan' in b.dataset) $('#mbform').hidden = true;
+  if (b.dataset.hal) halaman(b.closest('.card').querySelector('#entries, #x-trx'), +b.dataset.hal);
+  if ('menu' in b.dataset) document.body.classList.toggle('menu');
+  if ('tugas' in b.dataset) { if (!location.hash.startsWith('#pengaturan')) location.hash = 'pengaturan:kelolauser'; $$('#kelolauser > .view').forEach(v => v.hidden = v.id !== 'kutugas'); $('[data-ku-saring]').value = b.dataset.tugas; gambarTugas(); }
   if ('open' in b.dataset) b.closest('.card').querySelectorAll('details').forEach(d => d.open = !!b.dataset.open);
-  if (b.dataset.go) { location.hash = 'input'; show($(`[data-show="${b.dataset.go}"]`)); }
+  if (b.dataset.go) location.hash = 'input:' + b.dataset.go;
   if (b.hasAttribute('data-add')) { const t = b.closest('p').previousElementSibling; t.tBodies[0].insertAdjacentHTML('beforeend', line()); }
   if (b.hasAttribute('data-del')) { const t = b.closest('table'), list = b.closest('#entries, #x-trx'); b.closest('tr').remove(); total(t); if (list) checkDup(list); }
   if (b.hasAttribute('data-save')) save(b.closest('.card'));
 });
+isiKlienBarang();
+$('[data-lap-klien]').innerHTML = klienDb.map(k => `<option value="${k[0]}">${k[0]} (${k[1]} ${k[2]})`).join('');
+gantiKlienLap();
+gambarAkun();
 route();
 
 const tip = $('#tip');
@@ -408,7 +1024,7 @@ const showTip = e => {
   const el = e.target.closest?.('[data-tip]');
   tip.hidden = !el;
   if (!el) return;
-  tip.textContent = el.dataset.tip;
+  tip.textContent = el.dataset.tip.replace(/\\n/g, '\n');
   el.setAttribute('aria-describedby', 'tip');
   const r = el.getBoundingClientRect();
   tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + 'px';
