@@ -126,10 +126,13 @@ function initImportExcel(el) {
     }).withFailureHandler(gagal).daftarKlienAktif(SESI);
   }
   muatDaftarKlien();
-  document.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah klien dibuat/diubah
+  el.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah klien dibuat/diubah
   let klienAktif = '';
   $('imKlien').onchange = function () {
-    if (DRAFTS.length && !confirm('Draft import yang belum disimpan akan dibuang. Lanjutkan?')) { this.value = klienAktif; return; }
+    if (this.value === klienAktif) return;
+    if (DRAFTS.length && !confirm('Draft import yang belum disimpan akan dibuang. Lanjutkan?')) {
+      this.value = klienAktif; this.dispatchEvent(new Event('change', { bubbles: true })); return; // kembalikan juga di tab lain
+    }
     klienAktif = this.value; buang(); isiJenisFormat(); tombol();
   };
   /** Register hanya ada di modul Dagang & Manufaktur (sama dengan sheetInput_ di server). */

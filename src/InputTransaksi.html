@@ -32,7 +32,7 @@
   fieldset { max-width: 900px; margin-top: 20px; border: 1px solid #bbb; border-radius: 4px; }
 </style>
 <script>
-function initInputTransaksi(el, bukaHalaman) {
+function initInputTransaksi(el, bukaKlien) {
   const MAKS_ANTRE = 20; // unggah banyak nota: satu file = satu nota (akurasi OCR terjaga)
   el.innerHTML =
     '<div class="it-grid">' +
@@ -112,7 +112,7 @@ function initInputTransaksi(el, bukaHalaman) {
     }).withFailureHandler(gagal).daftarKlienAktif(SESI);
   }
   muatDaftarKlien();
-  document.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah buatKlienBaru sukses
+  el.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah buatKlienBaru sukses
 
   // Klien bisa berganti dari tab Import Excel (sinkron di Index): tanya dulu bila antrean/draft nota belum disimpan.
   let klienIt = '';
@@ -142,7 +142,7 @@ function initInputTransaksi(el, bukaHalaman) {
   pasangInfo($('itInfo'), $('itInfoTeks'));
   // Opsi input: PDF / gambar lewat OCR di sini; Excel pindah ke halaman Import Excel (klien ikut terpilih).
   $('itOpsi').onchange = function () {
-    if (this.value === 'excel') { this.value = 'pdf'; $('itFile').accept = '.pdf,application/pdf'; bukaHalaman('import-excel', $('itKlien').value); return; }
+    if (this.value === 'excel') { this.value = 'pdf'; $('itFile').accept = '.pdf,application/pdf'; bukaKlien('import-excel', $('itKlien').value); return; }
     $('itFile').value = '';
     $('itFile').accept = this.value === 'pdf' ? '.pdf,application/pdf' : '.jpg,.jpeg,.png,image/jpeg,image/png';
   };

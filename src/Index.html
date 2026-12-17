@@ -30,8 +30,8 @@
     .panel + .panel { margin-top: 28px; }
     @media (max-width: 760px) {
       #app { display: block; }
-      #sidebar { position: fixed; z-index: 30; left: 0; top: 0; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px #0004; }
-      body.menu-buka #sidebar { transform: none; }
+      #sidebar { position: fixed; z-index: 30; left: 0; top: 0; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; box-shadow: 4px 0 16px #0004; }
+      body.menu-buka #sidebar { transform: none; visibility: visible; }
       #topbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; background: var(--sidebar); color: #fff; padding: 8px 12px; }
       #topbar button { background: none; border: 0; color: #fff; font-size: 22px; padding: 4px 8px; cursor: pointer; }
       #konten { padding: 14px 14px 40px; }
@@ -96,11 +96,12 @@
       <div class="app">WebApp LK · Laporan Keuangan</div><nav id="menu"></nav>
       <div class="saya"><b id="sayaNama"></b><small id="sayaRole"></small><button type="button" id="keluar" hidden>Keluar</button></div></aside>
     <div style="flex:1;min-width:0">
-      <header id="topbar"><button type="button" id="bukaMenu" aria-label="Buka menu" aria-controls="sidebar">&#9776;</button><b>WebApp LK</b></header>
+      <header id="topbar"><button type="button" id="bukaMenu" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">&#9776;</button><b>WebApp LK</b></header>
       <main id="konten"></main>
     </div>
   </div>
   <script>
+    let PENUTUP_INFO = []; // penutup tooltip (i) halaman yang sedang tampil; dikosongkan saat keluar
     let SESI = ''; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
     const nav = document.getElementById('menu'), app = document.getElementById('app');
     /** Langsung unduh isi file (base64) dari server; tidak butuh akses Drive akun Google pengguna. Lokasi simpan mengikuti setelan browser. */
@@ -117,7 +118,7 @@
       tombol.onmouseenter = function () { tampil(true); };
       tombol.onmouseleave = function () { if (!tahan) tampil(false); };
       tombol.onclick = function () { tahan = !tahan; tampil(tahan); };
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tahan = false; tampil(false); } });
+      PENUTUP_INFO.push(function () { tahan = false; tampil(false); }); // Esc: lihat pendengar keydown di bawah
     }
     const main = document.getElementById('konten');
     const simpanSesi = function (v) { try { if (v) sessionStorage.setItem('sesiLK', v); else sessionStorage.removeItem('sesiLK'); } catch (e) {} };
@@ -125,7 +126,7 @@
 
     let PIN_AWAL = null; // { email, pin } selama form ganti PIN tampil
     function tampilMasuk(pesan) {
-      nav.textContent = ''; main.textContent = ''; app.hidden = true;
+      nav.textContent = ''; main.textContent = ''; app.hidden = true; PENUTUP_INFO = []; menuHP(false);
       PIN_AWAL = null; document.getElementById('ganti').hidden = true;
       document.getElementById('masuk').hidden = false;
       document.getElementById('masukKirim').disabled = false;
@@ -179,20 +180,20 @@
       pengaturan: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
     };
     const ikon = function (n) { return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IKON[n] || '') + '</svg>'; };
-    function el(tag, sifat, html) { const e = document.createElement(tag); Object.assign(e, sifat || {}); if (html) e.innerHTML = html; return e; }
+    function buat(tag, sifat, html) { const e = document.createElement(tag); Object.assign(e, sifat || {}); if (html) e.innerHTML = html; return e; }
 
     function mulai(info) {
       SESI = info.sesi; simpanSesi(info.sesi);
       document.getElementById('masuk').hidden = true;
       document.getElementById('masukPin').value = '';
-      nav.textContent = ''; main.textContent = ''; app.hidden = false;
+      nav.textContent = ''; main.textContent = ''; app.hidden = false; PENUTUP_INFO = [];
       document.getElementById('sayaNama').textContent = info.nama;
       document.getElementById('sayaRole').textContent = info.email + ' · ' + info.role;
       document.getElementById('keluar').hidden = !!info.pemilik; // pemilik dikenali dari akun Google, Keluar tidak berguna
       const init = panelInit(info);
       info.menu.forEach(function (x) {
         if (!x.grup) return nav.appendChild(tombolMenu(x, true));
-        const d = el('details'); d.appendChild(el('summary', {}, ikon(x.ikon) + x.grup));
+        const d = buat('details'); d.appendChild(buat('summary', {}, ikon(x.ikon) + x.grup));
         x.isi.forEach(function (i) { d.appendChild(tombolMenu(i, false)); });
         nav.appendChild(d);
       });
@@ -200,31 +201,39 @@
       bukaHalaman(info.menu[0].id);
     }
     function tombolMenu(i, berIkon) {
-      const b = el('button', { type: 'button' }, (berIkon ? ikon(i.ikon) : '') + i.label);
+      const b = buat('button', { type: 'button' }, (berIkon ? ikon(i.ikon) : '') + i.label);
       b.dataset.item = i.id; b.onclick = function () { bukaHalaman(i.id); };
       return b;
     }
     /** Satu halaman (dipasang ke main): judul, tab bila ada, lalu panel-panelnya (bertumpuk bila tanpa tab). */
     function halaman(i, init) {
-      const h = el('div', { className: 'halaman' }); h.dataset.item = i.id; h.hidden = true;
+      const h = buat('div', { className: 'halaman' }); h.dataset.item = i.id; h.hidden = true;
       main.appendChild(h); // halaman lama mencari elemennya lewat document, jadi harus sudah terpasang sebelum init
-      h.appendChild(el('h1', { textContent: i.label }));
-      const bar = i.tab ? h.appendChild(el('div', { className: 'tab-bar', role: 'tablist' })) : null;
+      h.appendChild(buat('h1', { textContent: i.label }));
+      const bar = i.tab ? h.appendChild(buat('div', { className: 'tab-bar', role: 'tablist' })) : null;
       i.panel.forEach(function (id, n) {
-        const p = el('div', { className: 'panel' }); p.dataset.panel = id;
+        const p = buat('div', { className: 'panel' }); p.dataset.panel = id;
         if (bar) {
-          const t = el('button', { type: 'button', textContent: i.tab[n] }); t.setAttribute('role', 'tab'); t.dataset.tab = id;
+          const t = buat('button', { type: 'button', textContent: i.tab[n], id: 'tab-' + id }); t.setAttribute('role', 'tab'); t.dataset.tab = id;
+          t.setAttribute('aria-controls', 'panel-' + id); p.id = 'panel-' + id; p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', t.id);
           t.onclick = function () { pilihTab(h, id); };
           bar.appendChild(t); p.hidden = n > 0; t.setAttribute('aria-selected', String(n === 0));
         }
         h.appendChild(p);
-        init[id](p);
+        if (init[id]) init[id](p); else p.textContent = 'Halaman ini belum tersedia.';
       });
       // Klien sama dalam satu halaman: memilih klien di satu panel ikut memilihnya di panel lain.
       h.addEventListener('change', function (e) {
         if (!e.target.matches('select[id$="Klien"]')) return;
+        h.dataset.klien = e.target.value;
         h.querySelectorAll('select[id$="Klien"]').forEach(function (s) { pilihKlien(s, e.target.value); });
       });
+      // Daftar klien panel lain bisa baru termuat setelah klien dipilih: pilih begitu daftarnya datang.
+      new MutationObserver(function (ubah) {
+        ubah.forEach(function (u) {
+          if (u.target.matches && u.target.matches('select[id$="Klien"]') && !u.target.value && h.dataset.klien) pilihKlien(u.target, h.dataset.klien);
+        });
+      }).observe(h, { childList: true, subtree: true });
       return h;
     }
     function pilihTab(h, id) {
@@ -242,19 +251,29 @@
         if (b.dataset.item === id) { b.setAttribute('aria-current', 'page'); const d = b.closest('details'); if (d) d.open = true; }
         else b.removeAttribute('aria-current');
       });
-      document.body.classList.remove('menu-buka');
+      menuHP(false);
     }
     /** Pintasan (mis. dari Dashboard): buka halaman yang memuat panel itu, pilih tabnya, lalu pilih klien bila sudah termuat. */
     function bukaKlien(idPanel, idKlien) {
       const p = main.querySelector('.panel[data-panel="' + idPanel + '"]');
       if (!p) return;
       const h = p.closest('.halaman');
+      h.dataset.klien = idKlien; // dipakai bila daftar klien panel belum termuat
       bukaHalaman(h.dataset.item);
       if (h.querySelector('[data-tab]')) pilihTab(h, idPanel);
       const s = p.querySelector('select[id$="Klien"]');
       if (s) pilihKlien(s, idKlien);
     }
-    document.getElementById('bukaMenu').onclick = function () { document.body.classList.toggle('menu-buka'); };
+    /** Menu di layar HP: ☰ membuka/menutup; klik di luar menu atau Esc menutup. */
+    function menuHP(buka) {
+      document.body.classList.toggle('menu-buka', buka);
+      document.getElementById('bukaMenu').setAttribute('aria-expanded', String(buka));
+    }
+    document.getElementById('bukaMenu').onclick = function () { menuHP(!document.body.classList.contains('menu-buka')); };
+    main.addEventListener('click', function () { menuHP(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menuHP(false); PENUTUP_INFO.forEach(function (f) { f(); }); } });
+    /** Halaman Klien memanggil ini setelah klien dibuat/diubah: daftar klien di semua panel ikut dimuat ulang. */
+    function kabarKlienBaru() { main.querySelectorAll('.panel').forEach(function (p) { p.dispatchEvent(new CustomEvent('klienBaru')); }); }
     document.getElementById('keluar').onclick = function () { google.script.run.logout(SESI); SESI = ''; simpanSesi(''); tampilMasuk(''); };
     // Pemilik dikenali langsung; staf memulihkan sesi dari tab ini, atau melihat form masuk.
     google.script.run.withSuccessHandler(mulai).withFailureHandler(function () { simpanSesi(''); tampilMasuk(''); }).sesiSaya(ambilSesi());

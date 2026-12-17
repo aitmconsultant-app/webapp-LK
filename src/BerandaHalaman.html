@@ -80,7 +80,7 @@ function initBeranda(el, bukaKlien) {
     }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
   }
   $('brMuat').onclick = muat;
-  document.addEventListener('klienBaru', muat);
+  el.addEventListener('klienBaru', muat);
   muat();
 }
 </script>

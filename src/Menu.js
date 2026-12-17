@@ -1,7 +1,7 @@
 /**
  * Susunan menu sidebar per peran. Dikirim ke halaman saat masuk (sesiBaru_/sesiSaya); Index.html hanya menggambar.
  * Item: { id, label, ikon, panel: [id panel], tab?: [label tab] }. Grup: { grup, ikon, isi: [item] }.
- * Panel = fungsi initX lama (lihat PANEL di Index.html). Hak akses tetap dicek di server tiap fungsi.
+ * Panel = fungsi initX lama (lihat panelInit di Index.html). Hak akses tetap dicek di server tiap fungsi.
  */
 function menuUntuk_(role) {
   const sa = role === 'Super Admin';

@@ -42,8 +42,8 @@ function initKlien(el) {
     '<div class="kl-bar"><label>Cari klien <input id="klCari" type="search" placeholder="Ketik nama atau NPWP" autocomplete="off"></label>' +
     '<button type="button" class="tombol" id="klTambah">+ Tambah klien</button></div>' +
     '<div id="klPesanDaftar" class="kl-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<table class="kl-tabel"><thead><tr><th>Nama wajib pajak</th><th>NPWP</th><th>Jenis usaha</th><th>Tahun buku</th><th>Status</th></tr></thead>' +
-    '<tbody id="klIsi"><tr><td colspan="5">Memuat daftar klien...</td></tr></tbody></table>' +
+    '<div class="it-wrap"><table class="kl-tabel"><thead><tr><th>Nama wajib pajak</th><th>NPWP</th><th>Jenis usaha</th><th>Tahun buku</th><th>Status</th></tr></thead>' +
+    '<tbody id="klIsi"><tr><td colspan="5">Memuat daftar klien...</td></tr></tbody></table></div>' +
     '<p><small>Pastikan klien belum ada di daftar ini sebelum menambah klien baru.</small></p></div>' +
 
     '<div id="klProfil" hidden>' +
@@ -154,7 +154,7 @@ function initKlien(el) {
     const btn = this; btn.disabled = true; pesan('klPesanProfil', '', 'Menghapus klien...');
     google.script.run.withSuccessHandler(function (h) {
       btn.disabled = false; aktif = null;
-      muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru')); // daftar klien di halaman lain ikut diperbarui
+      muatDaftar(); kabarKlienBaru(); // daftar klien di halaman lain ikut diperbarui
       tampil('klDaftar'); pesan('klPesanDaftar', 'sukses', 'Klien "' + h.nama + '" dihapus. File & folder ada di Trash Google Drive.');
     }).withFailureHandler(function (e) { btn.disabled = false; gagalDi('klPesanProfil')(e); }).hapusKlien(SESI, aktif.id, ketik);
   };
@@ -183,12 +183,12 @@ function initKlien(el) {
     const run = google.script.run.withFailureHandler(function (err) { selesai(); gagalDi('klPesanForm')(err); });
     if (edit) {
       run.withSuccessHandler(function (h) {
-        selesai(); muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru'));
+        selesai(); muatDaftar(); kabarKlienBaru();
         bukaProfil(h.idKlien, 'Profil "' + h.nama + '" tersimpan.');
       }).simpanProfilKlien(SESI, edit.id, data);
     } else {
       run.withSuccessHandler(function (h) {
-        selesai(); muatDaftar(); document.dispatchEvent(new CustomEvent('klienBaru')); // daftar klien di Input Transaksi ikut diperbarui
+        selesai(); muatDaftar(); kabarKlienBaru(); // daftar klien di Input Transaksi ikut diperbarui
         bukaProfil(h.idKlien, 'Klien "' + h.nama + '" berhasil dibuat (ID ' + h.idKlien + ').');
       }).buatKlienBaru(SESI, data);
     }

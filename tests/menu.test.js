@@ -15,3 +15,11 @@ assert.deepStrictEqual(menuUntuk_('Super Admin').filter(x => x.grup).map(x => x.
 assert.ok(!JSON.stringify(menuUntuk_('Staff')).includes('kelola-user'));
 assert.ok(!JSON.stringify(menuUntuk_('Super Admin')).includes('"id":"proses"'));
 console.log('menu.test.js OK');
+
+// Setiap id panel di menu harus punya fungsi init di kerangka (panelInit di Index.html).
+const fs = require('fs');
+const index = fs.readFileSync(__dirname + '/../src/Index.html', 'utf8');
+const blok = index.slice(index.indexOf('function panelInit'), index.indexOf('const IKON'));
+const kunci = (blok.match(/'([a-z-]+)':/g) || []).map(k => k.slice(1, -2));
+sa.forEach(i => i.panel.forEach(id => assert.ok(kunci.includes(id), 'panel tanpa init: ' + id)));
+console.log('menu.test.js panelInit OK');

@@ -178,7 +178,7 @@ function initMasterCoa(el, superAdmin) {
   $('mcCari').oninput = gambar;
   $('mcFilter').onchange = gambar;
   $('mcMuat').onclick = function () { pesan(''); muat(); };
-  document.addEventListener('klienBaru', muatKlien); // klien dibuat/dihapus di halaman Klien
+  el.addEventListener('klienBaru', muatKlien); // klien dibuat/dihapus di halaman Klien
   muat(); muatKlien();
 }
 </script>

@@ -122,6 +122,6 @@ function initProses(el) {
     }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
   }
   muatDaftarKlien();
-  document.addEventListener('klienBaru', muatDaftarKlien);
+  el.addEventListener('klienBaru', muatDaftarKlien);
 }
 </script>
