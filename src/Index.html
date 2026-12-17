@@ -102,6 +102,7 @@
   </div>
   <script>
     let PENUTUP_INFO = []; // penutup tooltip (i) halaman yang sedang tampil; dikosongkan saat keluar
+    let SAYA = {}; // info user yang masuk (nama, email, role) dari login/sesiSaya
     let SESI = ''; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
     const nav = document.getElementById('menu'), app = document.getElementById('app');
     /** Langsung unduh isi file (base64) dari server; tidak butuh akses Drive akun Google pengguna. Lokasi simpan mengikuti setelan browser. */
@@ -183,7 +184,7 @@
     function buat(tag, sifat, html) { const e = document.createElement(tag); Object.assign(e, sifat || {}); if (html) e.innerHTML = html; return e; }
 
     function mulai(info) {
-      SESI = info.sesi; simpanSesi(info.sesi);
+      SESI = info.sesi; simpanSesi(info.sesi); SAYA = info;
       document.getElementById('masuk').hidden = true;
       document.getElementById('masukPin').value = '';
       nav.textContent = ''; main.textContent = ''; app.hidden = false; PENUTUP_INFO = [];

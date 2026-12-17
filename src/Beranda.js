@@ -14,11 +14,12 @@ function ringkasanKlien(sesi, idKlien) {
   const d = bacaDataProses_(ss);
   const cfg = bacaConfig_(ss);
   let terakhir = 0;
-  const perubahan = [];
+  const perubahan = [], periode = [];
   for (let m = 1; m <= 12; m++) {
     const pr = statusSatu_(cfg, 'PROSES', m, function () { return hasilProses_(d, m); });
     const pj = statusSatu_(cfg, 'PENYESUAIAN', m, function () { return hasilPenyesuaian_(d, m); });
     if (pr.status !== 'Belum diproses') terakhir = m;
+    periode.push(statusPeriode_(cfg, m));
     if (pr.status === 'Ada perubahan setelah diproses' || pj.status === 'Ada perubahan setelah diproses') perubahan.push(NAMA_BULAN[m - 1]);
   }
   return {
@@ -26,7 +27,31 @@ function ringkasanKlien(sesi, idKlien) {
     inputTerakhir: input.terakhir ? Utilities.formatDate(input.terakhir, tz, 'dd/MM/yyyy') : '',
     bulanInput: ym[0] === d.tahun ? ym[1] : 0,
     bulanProses: terakhir,
-    perubahan: perubahan
+    perubahan: perubahan,
+    tahun: d.tahun,
+    progres: progresPeriode_(periode),
+    bulanLewat: bulanLewat_(d.tahun, new Date())
+  };
+}
+
+/** Data dashboard di luar per-klien: PIC tiap klien dan jumlah user. Staff hanya melihat dirinya sendiri sebagai PIC. */
+function ringkasanDashboard(sesi) {
+  const u = wajibAktif_(sesi);
+  if (u.role !== 'Super Admin') {
+    const pic = {}; (u.klien || []).forEach(function (id) { pic[id] = u.nama; });
+    return { superAdmin: false, pic: pic };
+  }
+  const ma = masterAdmin_(), pemilik = emailPemilik_(ma);
+  const users = usersSheet_(ma).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
+    .map(function (r) { return cariUser_([[], r], String(r[0])); })
+    .filter(function (x) { return x.email !== pemilik; });
+  const aktif = users.filter(function (x) { return x.status === 'Aktif'; });
+  return {
+    superAdmin: true,
+    pic: picPerKlien_(users),
+    userAktif: aktif.length + 1, // + pemilik
+    staf: aktif.filter(function (x) { return x.role === 'Staff'; }).length,
+    namaPic: aktif.filter(function (x) { return (x.klien || []).length; }).map(function (x) { return x.nama; })
   };
 }
 
@@ -47,4 +72,28 @@ function ringkasInput_(tabs) {
   return { bukti: Object.keys(bukti).length, terakhir: terakhir };
 }
 
-if (typeof module !== 'undefined') module.exports = { ringkasInput_: ringkasInput_ };
+/** Jumlah bulan Final/Locked, dan bulan terakhir yang Final/Locked berurutan dari Januari. */
+function progresPeriode_(status) {
+  let final = 0, terakhir = 0, putus = false;
+  status.forEach(function (s, i) {
+    const ok = s === 'Final' || s === 'Locked';
+    if (ok) final++;
+    if (ok && !putus) terakhir = i + 1; else putus = true;
+  });
+  return { final: final, terakhir: terakhir };
+}
+
+/** Bulan tahun buku yang sudah lewat per tanggal sekarang (bulan berjalan belum dihitung). */
+function bulanLewat_(tahun, sekarang) {
+  const t = Number(tahun), y = sekarang.getFullYear();
+  return t < y ? 12 : t > y ? 0 : sekarang.getMonth();
+}
+
+/** { idKlien: nama PIC } dari daftar user (Klien_Diizinkan). */
+function picPerKlien_(users) {
+  const hasil = {};
+  users.forEach(function (x) { (x.klien || []).forEach(function (id) { hasil[id] = x.nama; }); });
+  return hasil;
+}
+
+if (typeof module !== 'undefined') module.exports = { ringkasInput_: ringkasInput_, progresPeriode_: progresPeriode_, bulanLewat_: bulanLewat_, picPerKlien_: picPerKlien_ };

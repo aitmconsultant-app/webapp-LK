@@ -1,84 +1,152 @@
 <style>
-  .br-kartu { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 20px; }
-  .br-kartu div { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 12px 18px; min-width: 160px; }
-  .br-kartu b { display: block; font-size: 28px; color: var(--navy); }
-  .br-tabel { border-collapse: collapse; width: 100%; max-width: 1100px; background: #fff; }
-  .br-tabel th, .br-tabel td { border: 1px solid #ccc; padding: 8px; text-align: left; vertical-align: middle; }
+  .br-hero { background: linear-gradient(135deg, var(--navy), var(--biru)); color: #fff; border-radius: 14px; padding: 22px 24px; margin-bottom: 16px; }
+  .br-hero .atas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+  .br-hero .sapa { font-size: 20px; font-weight: 600; margin: 0; }
+  .br-hero .chip { background: #ffffff26; border-radius: 99px; padding: 3px 12px; font-size: 13px; }
+  .br-hero p { margin: 4px 0 16px; color: #d6e3f2; }
+  .br-angka { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .br-angka > div { background: #ffffff1a; border: 1px solid #ffffff2e; border-radius: 10px; padding: 12px 14px; }
+  .br-angka .t { font-size: 13px; color: #d6e3f2; }
+  .br-angka b { display: block; font-size: 28px; line-height: 1.2; margin: 4px 0 2px; }
+  .br-angka small { color: #d6e3f2; }
+  .br-dua { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .br-dua h2, .br-tindakan h2 { font-size: 17px; margin: 0 0 12px; }
+  .br-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .br-head label { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+  .br-batang { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
+  .br-batang .jalur { background: var(--tint); border-radius: 99px; height: 10px; overflow: hidden; }
+  .br-batang .isi { background: var(--biru); height: 100%; border-radius: 99px; }
+  .br-batang .isi.penuh { background: var(--navy); }
+  .br-batang small { color: var(--redup); display: block; }
+  .br-tabel { border-collapse: collapse; width: 100%; background: #fff; }
+  .br-tabel th, .br-tabel td { border-bottom: 1px solid var(--garis); padding: 9px 8px; text-align: left; vertical-align: middle; }
   .br-tabel th { background: var(--tint); color: var(--navy); }
-  .br-tabel small { display: block; color: #555; }
-  .br-tabel .tombol-2 { font-size: 13px; padding: 5px 9px; margin: 2px 4px 2px 0; }
-  .br-st { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 13px; }
-  .br-st.ok { background: #e3f4e6; border: 1px solid #3a8a4a; }
-  .br-st.perlu { background: #fff3b0; border: 1px solid #c9a227; }
-  .br-st.kosong { background: #eee; }
+  .br-tabel small { display: block; color: var(--redup); }
 </style>
 <script>
-/** Beranda: ringkasan semua klien aktif + pintasan ke Input, Proses, Laporan. bukaKlien(idPanel, idKlien) dari Index. */
+/**
+ * Dashboard: ringkasan semua klien yang boleh dilihat user (Staff: hanya klien yang dia pegang).
+ * Angka per klien dimuat terpisah (ringkasanKlien) supaya satu klien bermasalah tidak menggagalkan yang lain.
+ * bukaKlien(idPanel, idKlien) dan bukaHalaman(id) dari Index.
+ */
 function initBeranda(el, bukaKlien) {
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   el.innerHTML =
-    '<div class="br-kartu"><div>Klien aktif<b id="brKlien">-</b></div><div>Bukti transaksi<b id="brBukti">-</b></div>' +
-    '<div>Klien perlu diproses<b id="brPerlu">-</b></div></div>' +
-    '<button type="button" class="tombol-2" id="brMuat">Muat ulang</button>' +
+    '<div class="br-hero"><div class="atas"><p class="sapa" id="brSapa"></p><span class="chip" id="brTanggal"></span></div>' +
+    '<p id="brSub"></p><div class="br-angka">' +
+    '<div><span class="t">Klien aktif</span><b id="brAktif">-</b><small id="brAktif2"></small></div>' +
+    '<div title="Klien yang 12 bulan tahun bukunya sudah Final/Locked."><span class="t">Laporan selesai 1 tahun</span><b id="brSelesai">-</b><small id="brSelesai2"></small></div>' +
+    '<div title="Bulan yang datanya berubah setelah diproses. Harus Proses ulang di Laporan."><span class="t">Perlu proses ulang</span><b id="brUlang">-</b><small id="brUlang2"></small></div>' +
+    '<div id="brUserKartu" hidden><span class="t">User aktif</span><b id="brUser">-</b><small id="brUser2"></small></div>' +
+    '</div></div>' +
     '<div id="brPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<div class="it-wrap"><table class="br-tabel" id="brTabel" hidden><thead><tr><th>Klien</th><th>Transaksi</th>' +
-    '<th>Proses bulan terakhir</th><th>Status</th><th>Buka</th></tr></thead><tbody id="brIsi"></tbody></table></div>';
+    '<div class="br-dua"><div class="kartu"><h2>Klien per bidang usaha</h2><div id="brBidang"></div></div>' +
+    '<div class="kartu"><div class="br-head"><h2>Progress laporan</h2><label id="brPicLabel" hidden>PIC <select id="brPic"></select></label></div>' +
+    '<div id="brProgres"></div></div></div>' +
+    '<div class="kartu br-tindakan"><div class="br-head"><h2>Perlu tindakan</h2><button type="button" class="tombol-2" id="brMuat">Muat ulang</button></div>' +
+    '<div class="it-wrap"><table class="br-tabel"><thead><tr><th>Klien</th><th>Masalah</th><th>PIC</th><th>Tindakan</th></tr></thead>' +
+    '<tbody id="brTindakan"></tbody></table></div></div>';
 
   const $ = function (id) { return el.querySelector('#' + id); };
-  let total = { bukti: 0, perlu: 0 };
+  let klien = [], info = { pic: {} }, hasil = {};
 
-  function tampilPesan(teks, sukses) {
-    const p = $('brPesan'); p.hidden = !teks; p.textContent = teks || '';
-    p.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal');
+  function pesan(teks, sukses) { const p = $('brPesan'); p.hidden = !teks; p.textContent = teks || ''; p.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal'); }
+  function sapaan() {
+    const j = new Date().getHours();
+    return j < 11 ? 'Selamat pagi' : j < 15 ? 'Selamat siang' : j < 19 ? 'Selamat sore' : 'Selamat malam';
   }
-  function td(tr, teks, kecil) {
-    const c = document.createElement('td'); c.textContent = teks;
-    if (kecil) { const s = document.createElement('small'); s.textContent = kecil; c.appendChild(s); }
-    tr.appendChild(c); return c;
+  function teks(tag, isi, kelas) { const e = document.createElement(tag); e.textContent = isi; if (kelas) e.className = kelas; return e; }
+
+  function batang(wadah, label, kecil, nilai, maks, kanan) {
+    const r = document.createElement('div'); r.className = 'br-batang';
+    const l = teks('span', label); if (kecil) l.appendChild(teks('small', kecil));
+    const j = document.createElement('div'); j.className = 'jalur';
+    const i = document.createElement('div'); i.className = 'isi' + (nilai >= maks && maks ? ' penuh' : '');
+    i.style.width = (maks ? Math.round(nilai / maks * 100) : 0) + '%'; j.appendChild(i);
+    r.appendChild(l); r.appendChild(j); r.appendChild(teks('span', kanan));
+    wadah.appendChild(r);
   }
-  /** Status yang dibaca user: belum ada transaksi / perlu proses (bulan apa saja) / sudah terbaru. */
-  function status(r) {
-    if (!r.bukti) return ['kosong', 'Belum ada transaksi'];
-    const bulan = r.perubahan.slice();
-    for (let m = r.bulanProses + 1; m <= r.bulanInput; m++) bulan.push(BULAN[m - 1]);
-    if (bulan.length) return ['perlu', 'Perlu diproses: ' + bulan.filter(function (b, i) { return bulan.indexOf(b) === i; }).join(', ')];
-    return ['ok', 'Sudah terbaru'];
+
+  /** Masalah satu klien (urutan = urutan tampil), dengan tombol tindakannya. */
+  function masalah(k, r) {
+    const m = [];
+    if (info.superAdmin && !info.pic[k.id]) m.push(['Belum ada PIC', 'Tugaskan PIC', function () { bukaHalaman('kelola-user'); }]);
+    if (!r) return m;
+    if (r.perubahan.length) m.push([r.perubahan.join(', ') + ' berubah setelah diproses', 'Proses ulang', function () { bukaKlien('proses', k.id); }]);
+    const tertinggal = r.bulanLewat - r.progres.terakhir;
+    if (tertinggal > 0) m.push(['Tertinggal ' + tertinggal + ' bulan (terakhir Final: ' + (r.progres.terakhir ? BULAN[r.progres.terakhir - 1] : 'belum ada') + ')',
+      'Buka Laporan', function () { bukaKlien('laporan', k.id); }]);
+    return m;
   }
-  function baris(k) {
-    const tr = document.createElement('tr');
-    td(tr, k.nama, k.jenis + ' ' + k.tahun);
-    const tTrx = td(tr, 'Memuat...'), tPr = td(tr, ''), tSt = td(tr, '');
-    const tBuka = document.createElement('td');
-    [['Input', 'input-transaksi'], ['Proses', 'proses'], ['Laporan', 'laporan']].forEach(function (x) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = x[0];
-      b.setAttribute('aria-label', x[0] + ' ' + k.nama);
-      b.onclick = function () { bukaKlien(x[1], k.id); };
-      tBuka.appendChild(b);
+
+  function gambar() {
+    const dimuat = klien.filter(function (k) { return hasil[k.id]; });
+    const r = function (k) { return hasil[k.id]; };
+    $('brAktif').textContent = klien.length;
+    const tanpa = klien.filter(function (k) { return !info.pic[k.id]; }).length;
+    $('brAktif2').textContent = info.superAdmin ? (tanpa ? tanpa + ' belum ada PIC' : 'Semua sudah ada PIC') : 'Klien yang saya pegang';
+    const selesai = dimuat.filter(function (k) { return r(k).progres.final === 12; }).length;
+    $('brSelesai').textContent = selesai; $('brSelesai2').textContent = 'dari ' + klien.length + ' klien';
+    const ulang = dimuat.filter(function (k) { return r(k).perubahan.length; });
+    $('brUlang').textContent = ulang.length;
+    $('brUlang2').textContent = ulang.map(function (k) { return k.nama + ' · ' + r(k).perubahan.map(function (b) { return b.slice(0, 3); }).join(', '); }).join('; ') || 'Tidak ada';
+
+    const bidang = $('brBidang'); bidang.textContent = '';
+    const jenis = {}; klien.forEach(function (k) { jenis[k.jenis] = (jenis[k.jenis] || 0) + 1; });
+    const maks = Math.max.apply(null, Object.keys(jenis).map(function (j) { return jenis[j]; }).concat([0]));
+    Object.keys(jenis).sort().forEach(function (j) { batang(bidang, j, '', jenis[j], maks, jenis[j] + ' klien'); });
+    if (!klien.length) bidang.appendChild(teks('p', 'Belum ada klien aktif.'));
+
+    const pic = $('brPic').value, prog = $('brProgres'); prog.textContent = '';
+    klien.filter(function (k) { return !pic || (pic === '-' ? !info.pic[k.id] : info.pic[k.id] === pic); })
+      .sort(function (a, b) { return (r(b) ? r(b).progres.final : -1) - (r(a) ? r(a).progres.final : -1); })
+      .forEach(function (k) {
+        const f = r(k) ? r(k).progres.final : 0;
+        batang(prog, k.nama, k.jenis + ' ' + k.tahun + (info.superAdmin ? ' · ' + (info.pic[k.id] || 'Belum ada PIC') : ''), f, 12, r(k) ? f + '/12' : 'Memuat...');
+      });
+
+    const isi = $('brTindakan'); isi.textContent = '';
+    klien.forEach(function (k) {
+      masalah(k, r(k)).forEach(function (m) {
+        const tr = document.createElement('tr');
+        const c = document.createElement('td'); c.appendChild(teks('span', k.nama)); c.appendChild(teks('small', k.jenis + ' ' + k.tahun)); tr.appendChild(c);
+        tr.appendChild(teks('td', m[0])); tr.appendChild(teks('td', info.pic[k.id] || '—'));
+        const t = document.createElement('td'), b = teks('button', m[1], 'tombol-2'); b.type = 'button';
+        b.setAttribute('aria-label', m[1] + ' ' + k.nama); b.onclick = m[2]; t.appendChild(b); tr.appendChild(t);
+        isi.appendChild(tr);
+      });
     });
-    tr.appendChild(tBuka);
-    google.script.run.withSuccessHandler(function (r) {
-      tTrx.textContent = r.bukti + ' bukti';
-      if (r.inputTerakhir) { const s = document.createElement('small'); s.textContent = 'Terakhir ' + r.inputTerakhir; tTrx.appendChild(s); }
-      tPr.textContent = r.bulanProses ? BULAN[r.bulanProses - 1] : '-';
-      const st = status(r), span = document.createElement('span');
-      span.className = 'br-st ' + st[0]; span.textContent = st[1]; tSt.appendChild(span);
-      total.bukti += r.bukti; if (st[0] === 'perlu') total.perlu++;
-      $('brBukti').textContent = total.bukti; $('brPerlu').textContent = total.perlu;
-    }).withFailureHandler(function (e) { tTrx.textContent = 'Gagal dimuat'; tSt.textContent = e.message; }).ringkasanKlien(SESI, k.id);
-    return tr;
+    if (!isi.children.length) {
+      const tr = document.createElement('tr'), td = teks('td', dimuat.length < klien.length ? 'Memuat...' : 'Semua beres. Tidak ada yang perlu ditindak.');
+      td.colSpan = 4; tr.appendChild(td); isi.appendChild(tr);
+    }
   }
+
   function muat() {
-    total = { bukti: 0, perlu: 0 };
-    $('brBukti').textContent = '0'; $('brPerlu').textContent = '0';
-    tampilPesan('Memuat ringkasan klien...', true);
-    google.script.run.withSuccessHandler(function (list) {
-      $('brKlien').textContent = list.length;
-      const isi = $('brIsi'); isi.innerHTML = '';
-      list.forEach(function (k) { isi.appendChild(baris(k)); });
-      $('brTabel').hidden = !list.length;
-      tampilPesan(list.length ? '' : 'Belum ada klien aktif. Buat klien baru di halaman Klien.', true);
-    }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
+    $('brSapa').textContent = sapaan() + ', ' + (SAYA.nama || '');
+    $('brTanggal').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    hasil = {}; klien = []; pesan('Memuat ringkasan klien...', true);
+    google.script.run.withSuccessHandler(function (d) {
+      info = d;
+      $('brSub').textContent = d.superAdmin ? 'Ringkasan pekerjaan laporan keuangan semua klien' : 'Ringkasan klien yang saya pegang';
+      $('brUserKartu').hidden = !d.superAdmin; $('brPicLabel').hidden = !d.superAdmin;
+      if (d.superAdmin) {
+        $('brUser').textContent = d.userAktif; $('brUser2').textContent = d.staf + ' Staff · ' + (d.userAktif - d.staf) + ' Super Admin';
+        const s = $('brPic'), lama = s.value; s.textContent = '';
+        [['', 'Semua']].concat(d.namaPic.filter(function (n, i, a) { return a.indexOf(n) === i; }).map(function (n) { return [n, n]; }), [['-', 'Belum ada PIC']])
+          .forEach(function (o) { s.appendChild(new Option(o[1], o[0])); });
+        s.value = lama;
+      }
+      google.script.run.withSuccessHandler(function (list) {
+        klien = list; pesan(list.length ? '' : 'Belum ada klien aktif. Buat klien baru di halaman Klien.', true); gambar();
+        list.forEach(function (k) {
+          google.script.run.withSuccessHandler(function (r) { hasil[k.id] = r; gambar(); })
+            .withFailureHandler(function (e) { pesan(k.nama + ': ' + e.message, false); }).ringkasanKlien(SESI, k.id);
+        });
+      }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarKlienAktif(SESI);
+    }).withFailureHandler(function (e) { pesan(e.message, false); }).ringkasanDashboard(SESI);
   }
+  $('brPic').onchange = gambar;
   $('brMuat').onclick = muat;
   el.addEventListener('klienBaru', muat);
   muat();
