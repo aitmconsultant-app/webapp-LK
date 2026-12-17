@@ -24,7 +24,7 @@
  */
 function initMasterCoa(el, superAdmin) {
   const JENIS = ['DAGANG', 'JASA', 'MANUFAKTUR', 'SEMUA'];
-  el.innerHTML = '<h2>' + (superAdmin ? 'Master COA' : 'Daftar COA') + '</h2>' +
+  el.innerHTML =
     (superAdmin ? '<p>Perubahan berlaku untuk klien yang dibuat sesudahnya. COA klien yang sudah ada tidak ikut berubah.</p>' +
       '<form id="mcForm" class="mc-form" hidden><h3 class="penuh" style="margin:0" id="mcJudul"></h3>' +
       '<label>Kode <input id="mcKode" required maxlength="20" inputmode="numeric"></label>' +
