@@ -130,6 +130,70 @@ function periksaPin_(email, pin, sesudah) {
   return u;
 }
 
+// ---------------------------------------------------------------- Lupa PIN (tanpa sesi)
+
+var RESET_DETIK = 1800;       // kode reset berlaku 30 menit
+var RESET_JEDA_DETIK = 300;   // satu email per 5 menit per alamat (menahan spam & kuota MailApp)
+var RESET_MAKS_COBA = 5;
+
+/**
+ * Kirim kode 6 digit ke email user aktif. Jawaban selalu sama walau email tidak terdaftar, supaya email terdaftar
+ * tidak bisa ditebak. Kode disimpan sebagai hash di CacheService (bukan di sheet).
+ */
+function mintaResetPin(email) {
+  email = String(email || '').trim().toLowerCase();
+  const jawab = { pesan: 'Jika email terdaftar dan aktif, kode untuk membuat PIN baru sudah dikirim. Cek kotak masuk atau folder spam. Kode berlaku 30 menit.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Isi email yang benar.');
+  const cache = CacheService.getScriptCache();
+  if (cache.get('lupaJeda:' + email)) return jawab;
+  cache.put('lupaJeda:' + email, '1', RESET_JEDA_DETIK);
+  const ma = masterAdmin_();
+  const u = cariUser_(usersSheet_(ma).getDataRange().getValues(), email);
+  if (!u || u.status !== 'Aktif') return jawab;
+  const kode = buatPin_();
+  cache.put('lupa:' + email, JSON.stringify({ hash: hashPin_(kode), sampai: Date.now() + RESET_DETIK * 1000, coba: 0 }), RESET_DETIK);
+  MailApp.sendEmail({ to: u.email, name: 'WebApp LK', subject: 'Kode membuat PIN baru WebApp LK',
+    body: 'Kode untuk membuat PIN baru WebApp LK: ' + kode + '\n\nKode berlaku 30 menit dan hanya bisa dipakai sekali. ' +
+      'Masukkan di halaman Masuk > Lupa PIN.\n\nJika Anda tidak meminta kode ini, abaikan email ini; PIN Anda tidak berubah.' });
+  ma.getSheetByName('_LOG').appendRow([new Date(), u.email, 'mintaResetPin', u.email, '', '', 'Kode reset PIN dikirim ke email']);
+  return jawab;
+}
+
+/** Kode dari email + PIN baru -> PIN diganti, hitungan salah & kunci dibuka, langsung masuk. */
+function resetPinDenganKode(email, kode, pinBaru) {
+  email = String(email || '').trim().toLowerCase();
+  kode = String(kode || '').trim();
+  pinBaru = String(pinBaru || '').trim();
+  const salah = validasiPinBaru_('', pinBaru);
+  if (salah) throw new Error(salah);
+  const cache = CacheService.getScriptCache(), kunciCache = 'lupa:' + email;
+  const simpan = cache.get(kunciCache), entri = simpan ? JSON.parse(simpan) : null;
+  const h = nilaiKodeReset_(entri, !!entri && /^\d{6}$/.test(kode) && cocokPin_(kode, entri.hash), Date.now());
+  if (h.hapus) cache.remove(kunciCache);
+  else cache.put(kunciCache, JSON.stringify(h.entri), Math.max(1, Math.floor((h.entri.sampai - Date.now()) / 1000)));
+  if (!h.ok) throw new Error(h.pesan);
+  const ma = masterAdmin_(), sh = usersSheet_(ma);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  let u;
+  try {
+    u = cariUser_(sh.getDataRange().getValues(), email);
+    if (!u || u.status !== 'Aktif') throw new Error('User tidak aktif. Hubungi Super Admin.');
+    sh.getRange(u.baris, 6, 1, 4).setValues([[hashPin_(pinBaru), 0, '', '']]);
+    sh.getRange(u.baris, 11, 1, 2).setValues([[new Date(), new Date()]]);
+    ma.getSheetByName('_LOG').appendRow([new Date(), u.email, 'resetPinEmail', u.email, '', '', 'PIN baru dibuat lewat Lupa PIN (kode email)']);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return sesiBaru_(u);
+}
+
+/** Jalankan sekali dari editor Apps Script untuk memberi izin kirim email (dipakai Lupa PIN). Hanya membaca sisa kuota. */
+function izinkanEmailLupaPin() {
+  return 'Izin email aktif. Sisa kuota email hari ini: ' + MailApp.getRemainingDailyQuota();
+}
+
 function sesiBaru_(u) {
   const sesi = Utilities.getUuid() + Utilities.getUuid();
   CacheService.getScriptCache().put('sesi:' + sesi, u.email, SESI_DETIK);
@@ -434,6 +498,17 @@ function bolehKlien_(u, idKlien) {
  * Hasil satu percobaan login. ubah = tulis gagal/kunciSampai ke USERS.
  * Email tak dikenal / nonaktif / PIN salah memberi pesan yang sama supaya tidak bisa dipakai menebak email terdaftar.
  */
+/** entri = { hash, sampai, coba } dari cache (null = tidak ada). Hasil: { ok, hapus, entri?, pesan? }. */
+function nilaiKodeReset_(entri, cocok, sekarang) {
+  const basi = 'Kode salah atau sudah kedaluwarsa. Minta kode baru.';
+  if (!entri || entri.sampai <= sekarang) return { ok: false, hapus: true, pesan: basi };
+  if (cocok) return { ok: true, hapus: true };
+  const coba = (entri.coba || 0) + 1;
+  if (coba >= RESET_MAKS_COBA) return { ok: false, hapus: true, pesan: 'Kode salah ' + RESET_MAKS_COBA + ' kali. Minta kode baru.' };
+  return { ok: false, hapus: false, entri: { hash: entri.hash, sampai: entri.sampai, coba: coba },
+    pesan: 'Kode salah. Sisa ' + (RESET_MAKS_COBA - coba) + ' percobaan.' };
+}
+
 function nilaiLogin_(u, cocok, sekarang) {
   if (!u || u.status !== 'Aktif') return { ok: false, ubah: false, pesan: PESAN_SALAH };
   if (u.kunciSampai > sekarang) {
@@ -520,6 +595,6 @@ function validasiUser_(data, idKlienValid) {
   return { role: role, status: status, klien: role === 'Super Admin' ? [] : klien, nama: nama };
 }
 
-if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
+if (typeof module !== 'undefined') module.exports = { nilaiKodeReset_: nilaiKodeReset_, cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
   nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_, bentrokKlien_: bentrokKlien_, teksKlien_: teksKlien_,
   validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_, masaTugas_: masaTugas_, validasiProfilSaya_: validasiProfilSaya_, bolehEditCoa_: bolehEditCoa_ };

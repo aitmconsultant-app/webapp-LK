@@ -42,6 +42,9 @@
     .masuk { max-width: 420px; margin: 7vh auto 0; padding: 0 16px; }
     .masuk form { display: grid; gap: 12px; background: #fff; border: 1px solid var(--garis); border-radius: 12px; padding: 24px; box-shadow: 0 16px 48px #002b4e1f; }
     .masuk form::before { content: ""; height: 52px; background: var(--logo) left center / contain no-repeat; }
+    .masuk .tautan { background: none; border: 0; padding: 4px 0; color: var(--navy); text-decoration: underline; cursor: pointer; font: inherit; justify-self: end; }
+    #formKode::before { display: none; }
+    .masuk-ok { margin-top: 12px; padding: 12px; border-radius: 4px; background: #e3f4e6; border: 1px solid #3a8a4a; }
     .masuk-pesan { margin-top: 12px; padding: 12px; border-radius: 4px; background: #fbe4e4; border: 1px solid #b33; }
     /* Judul + ikon (i): keterangan muncul saat disorot/diklik (pasangInfo) */
     .judul-info { display: flex; align-items: center; gap: 10px; position: relative; }
@@ -83,13 +86,32 @@
       <label>Email <input id="masukEmail" type="email" required autocomplete="username"></label>
       <label>PIN <input id="masukPin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="current-password"></label>
       <button class="tombol" id="masukKirim">Masuk</button>
+      <button type="button" class="tautan" id="keLupa">Lupa PIN?</button>
     </form>
     <div id="masukPesan" class="masuk-pesan" role="alert" hidden></div>
+  </div>
+  <div id="lupa" class="masuk" hidden>
+    <h2>Lupa PIN</h2>
+    <p>Masukkan email terdaftar. Kode 6 digit untuk membuat PIN baru dikirim ke email tersebut (berlaku 30 menit, sekali pakai).
+      PIN yang terkunci karena salah berulang ikut terbuka setelah PIN baru dibuat.</p>
+    <form id="formLupa">
+      <label>Email <input id="lupaEmail" type="email" required autocomplete="username"></label>
+      <button class="tombol" id="lupaKirim">Kirim kode</button>
+      <button type="button" class="tautan lupa-kembali">&larr; Kembali ke Masuk</button>
+    </form>
+    <div id="lupaOk" class="masuk-ok" role="status" hidden></div>
+    <form id="formKode" hidden style="margin-top:12px">
+      <label>Kode dari email <input id="lupaKode" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="one-time-code"></label>
+      <label>PIN baru <input id="lupaPin1" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="new-password"></label>
+      <label>Ulangi PIN baru <input id="lupaPin2" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="new-password"></label>
+      <button class="tombol" id="kodeKirim">Simpan PIN & masuk</button>
+    </form>
+    <div id="lupaPesan" class="masuk-pesan" role="alert" hidden></div>
   </div>
   <div id="ganti" class="masuk" hidden>
     <h2>Ganti PIN</h2>
     <p>PIN dari Super Admin hanya untuk masuk pertama. Buat PIN 6 digit Anda sendiri; selanjutnya masuk dengan PIN ini.
-      Jika lupa, minta Super Admin reset PIN.</p>
+      Jika lupa, pakai Lupa PIN di halaman Masuk atau minta Super Admin reset PIN.</p>
     <form id="formGanti">
       <label>PIN baru <input id="gantiPin1" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="new-password"></label>
       <label>Ulangi PIN baru <input id="gantiPin2" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="new-password"></label>
@@ -135,7 +157,7 @@
     let PIN_AWAL = null; // { email, pin } selama form ganti PIN tampil
     function tampilMasuk(pesan) {
       nav.textContent = ''; main.textContent = ''; app.hidden = true; PENUTUP_INFO = []; menuHP(false);
-      PIN_AWAL = null; document.getElementById('ganti').hidden = true;
+      PIN_AWAL = null; document.getElementById('ganti').hidden = true; document.getElementById('lupa').hidden = true;
       document.getElementById('masuk').hidden = false;
       document.getElementById('masukKirim').disabled = false;
       const p = document.getElementById('masukPesan');
@@ -151,6 +173,32 @@
         document.getElementById('masuk').hidden = true; document.getElementById('masukPin').value = '';
         document.getElementById('ganti').hidden = false; document.getElementById('gantiPin1').focus();
       }).withFailureHandler(function (e) { tampilMasuk(e.message); }).login(email, pin);
+    };
+    // ---- Lupa PIN: kirim kode ke email, lalu kode + PIN baru -> langsung masuk
+    const lupa = function (id) { return document.getElementById(id); };
+    function pesanLupa(t) { lupa('lupaPesan').hidden = !t; lupa('lupaPesan').textContent = t || ''; }
+    lupa('keLupa').onclick = function () {
+      lupa('masuk').hidden = true; lupa('lupa').hidden = false; pesanLupa('');
+      lupa('lupaEmail').value = lupa('masukEmail').value; lupa('lupaEmail').focus();
+    };
+    document.querySelector('.lupa-kembali').onclick = function () { tampilMasuk(''); };
+    lupa('formLupa').onsubmit = function (ev) {
+      ev.preventDefault(); pesanLupa(''); lupa('lupaKirim').disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        lupa('lupaKirim').disabled = false; lupa('lupaOk').hidden = false; lupa('lupaOk').textContent = '✓ ' + r.pesan;
+        lupa('formKode').hidden = false; lupa('lupaKode').focus();
+      }).withFailureHandler(function (e) { lupa('lupaKirim').disabled = false; pesanLupa(e.message); }).mintaResetPin(lupa('lupaEmail').value);
+    };
+    lupa('formKode').onsubmit = function (ev) {
+      ev.preventDefault(); pesanLupa('');
+      if (lupa('lupaPin1').value !== lupa('lupaPin2').value) return pesanLupa('PIN baru dan ulangannya tidak sama.');
+      lupa('kodeKirim').disabled = true;
+      google.script.run.withSuccessHandler(function (info) {
+        ['lupaKode', 'lupaPin1', 'lupaPin2'].forEach(function (id) { lupa(id).value = ''; });
+        lupa('kodeKirim').disabled = false; lupa('formKode').hidden = lupa('lupaOk').hidden = lupa('lupa').hidden = true;
+        mulai(info);
+      }).withFailureHandler(function (e) { lupa('kodeKirim').disabled = false; pesanLupa(e.message); })
+        .resetPinDenganKode(lupa('lupaEmail').value, lupa('lupaKode').value, lupa('lupaPin1').value);
     };
     document.getElementById('formGanti').onsubmit = function (ev) {
       ev.preventDefault();

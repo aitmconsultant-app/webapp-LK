@@ -94,3 +94,16 @@ assert.strictEqual(A.bolehEditCoa_(A.cariUser_(izin, 't@a.id')), false);
 assert.strictEqual(A.bolehEditCoa_({ role: 'Super Admin', status: 'Aktif' }), true);
 assert.strictEqual(A.bolehEditCoa_(Object.assign(A.cariUser_(izin, 's@a.id'), { status: 'Nonaktif' })), false);
 console.log('akses.test.js izin COA OK');
+
+// nilaiKodeReset_ (Lupa PIN): kode berlaku sampai waktu "sampai", sekali pakai, maks 5x salah.
+const T0 = 1000000, ENTRI = { hash: 'x', sampai: T0 + 1800000, coba: 0 };
+assert.deepStrictEqual(A.nilaiKodeReset_(ENTRI, true, T0), { ok: true, hapus: true });
+assert.deepStrictEqual(A.nilaiKodeReset_(null, true, T0).hapus, true);
+assert.match(A.nilaiKodeReset_(Object.assign({}, ENTRI, { sampai: T0 }), true, T0).pesan, /kedaluwarsa/);
+const salah1 = A.nilaiKodeReset_(ENTRI, false, T0);
+assert.deepStrictEqual([salah1.ok, salah1.hapus, salah1.entri.coba], [false, false, 1]);
+assert.match(salah1.pesan, /Sisa 4/);
+const salah5 = A.nilaiKodeReset_(Object.assign({}, ENTRI, { coba: 4 }), false, T0);
+assert.deepStrictEqual([salah5.ok, salah5.hapus], [false, true]);
+assert.match(salah5.pesan, /Minta kode baru/);
+console.log('lupa PIN OK');
