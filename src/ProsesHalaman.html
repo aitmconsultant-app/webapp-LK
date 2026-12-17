@@ -1,116 +1,137 @@
 <style>
-  .pr-tabel { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; margin-top: 12px; }
-  .pr-tabel th, .pr-tabel td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: middle; }
-  .pr-tabel th { background: var(--tint); color: var(--navy); }
-  .pr-tabel small { display: block; color: #555; }
-  .pr-st { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 13px; }
-  .pr-st.belum { background: #eee; }
-  .pr-st.sudah { background: #e3f4e6; border: 1px solid #3a8a4a; }
-  .pr-st.ubah { background: #fff3b0; border: 1px solid #c9a227; }
-  .pr-st.kunci { background: #fde2e1; border: 1px solid #b42318; }
-  .pr-tabel td button + button { margin-left: 4px; }
-  .pr-tabel .tombol-2 { font-size: 13px; padding: 6px 10px; }
+  .pr-baris { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 4px 0 14px; }
+  .pr-bulan { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+  .pr-bulan button { border: 1px solid var(--garis); background: var(--tint); color: var(--navy); border-radius: 8px; padding: 6px 10px;
+    min-width: 66px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; line-height: 1.3; }
+  .pr-bulan button b { display: block; }
+  .pr-bulan button.belum { background: #fff; border-style: dashed; color: var(--redup); }
+  .pr-bulan button.ubah { background: #fff1c2; border-color: #e4bf4a; color: var(--tinta); }
+  .pr-bulan button.final { background: #e3f4e6; border-color: #3a8a4a; color: #1d5a2a; }
+  .pr-bulan button.locked { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .pr-bulan button[aria-pressed="true"] { outline: 3px solid var(--biru); outline-offset: 1px; }
+  .pr-peringatan { background: #fff3b0; border: 1px solid #c9a227; border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+  .pr-status { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+  .pr-status small { color: var(--redup); flex-basis: 100%; }
 </style>
 <script>
-/** Halaman Proses (Tahap 1.7): per bulan, tombol Proses Bulan & Buat jurnal penyesuaian + statusnya. */
+/**
+ * Laporan › 1. Pilih & proses: Proses = Proses Bulan (posting register & stok) + jurnal penyesuaian bulan yang dipilih.
+ * Tahunan = proses berurutan semua bulan yang Belum/Berubah (bulan Locked dilewati). Status per bulan dalam chip;
+ * Final / Kunci / Buka Kembali (Super Admin) berlaku untuk bulan yang dipilih. Semua aturan dicek ulang di server.
+ */
 function initProses(el) {
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   el.innerHTML =
-    '<div class="judul-info"><h2>1. Pilih &amp; proses</h2><button type="button" class="ikon-info" id="prInfo" aria-label="Keterangan proses bulanan" aria-expanded="false" aria-controls="prInfoTeks">i</button>' +
-    '<span id="prInfoTeks" class="teks-info" role="tooltip" hidden><b>Proses Bulan</b> membuat jurnal di JM dari Register Beli/Jual (persediaan, PPN, PPh 22, kas/bank/hutang/piutang ' +
-    'sesuai cara bayar) dan menghitung Mutasi Stok + HPP dengan rata-rata tertimbang per bulan. Karena itu, pembayaran tunai/bank yang ' +
-    'sudah dicatat di register <b>jangan</b> diinput lagi di KAS/BANK; yang dicatat di KAS/BANK hanya pelunasan hutang/piutang.<br>' +
-    '<b>Jurnal penyesuaian</b> dibuat per bulan dari tab ASET_TETAP (penyusutan) dan tab PENYESUAIAN (amortisasi beban dibayar di muka ' +
-    '& akrual rutin: isi Nilai_Total dan Jumlah_Bulan, dibagi rata mulai Bulan_Mulai).<br>' +
-    'Menjalankan ulang bulan yang sama menimpa hasil lama bulan itu, tidak menumpuk.<br>' +
-    '<b>Status periode</b>: Draft &rarr; Preview &rarr; Final &rarr; Locked. Laporan bulan yang belum Final bertanda DRAFT. ' +
-    'Bulan Locked tidak bisa diubah sama sekali; hanya Super Admin yang bisa <b>Buka Kembali</b> (alasan wajib, tercatat di log).</span></div>' +
-    '<div class="it-grid"><label>Klien <select id="prKlien"><option value="">Memuat daftar klien...</option></select></label></div>' +
+    '<div class="judul-info"><h2>1. Pilih &amp; proses</h2><button type="button" class="ikon-info" id="prInfo" aria-label="Keterangan proses" aria-expanded="false" aria-controls="prInfoTeks">i</button>' +
+    '<span id="prInfoTeks" class="teks-info" role="tooltip" hidden><b>Proses</b> = posting Register Beli/Jual ke JM (persediaan, PPN, PPh 22, kas/bank/hutang/piutang ' +
+    'sesuai cara bayar), Mutasi Stok + HPP rata-rata tertimbang, lalu jurnal penyesuaian (penyusutan ASET_TETAP dan tab PENYESUAIAN). ' +
+    'Pembayaran tunai/bank yang sudah dicatat di register <b>jangan</b> diinput lagi di KAS/BANK.<br>' +
+    '<b>Tahunan</b>: menjalankan berurutan bulan yang Belum/Berubah. Menjalankan ulang bulan yang sama menimpa hasil lama, tidak menumpuk.<br>' +
+    '<b>Status</b>: Draft &rarr; Final &rarr; Locked. Laporan yang belum Final bertanda DRAFT. Bulan Locked tidak bisa diubah; ' +
+    'hanya Super Admin yang bisa <b>Buka Kembali</b> (alasan wajib, tercatat di log).</span></div>' +
+    '<div class="pr-baris"><label>Klien <select id="prKlien"><option value="">Memuat daftar klien...</option></select></label>' +
+    '<label>Bulan <select id="prBulan"><option value="0">Tahunan</option>' +
+    BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join('') + '</select></label>' +
+    '<button type="button" class="tombol" id="prProses" disabled>Proses</button></div>' +
     '<div id="prPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<div class="it-wrap"><table class="pr-tabel" id="prTabel" hidden><thead><tr><th>Bulan</th><th>Posting register & stok</th><th></th>' +
-    '<th>Jurnal penyesuaian</th><th></th><th>Status periode</th></tr></thead><tbody id="prIsi"></tbody></table></div>';
+    '<div id="prBlok" hidden><p class="pr-peringatan" id="prUbah" hidden></p>' +
+    '<b>Status per bulan</b> <span id="prTahun"></span><div class="pr-bulan" id="prChip"></div>' +
+    '<div class="pr-status" id="prStatus"></div></div>';
 
-  const pilih = el.querySelector('#prKlien'), isi = el.querySelector('#prIsi'), tabel = el.querySelector('#prTabel'), pesan = el.querySelector('#prPesan');
-  pasangInfo(el.querySelector('#prInfo'), el.querySelector('#prInfoTeks'));
-  const KELAS = { 'Belum diproses': 'belum', 'Sudah diproses': 'sudah', 'Ada perubahan setelah diproses': 'ubah' };
+  const $ = function (id) { return el.querySelector('#' + id); };
+  const pilih = $('prKlien');
+  pasangInfo($('prInfo'), $('prInfoTeks'));
+  let D = null, jalan = false;
 
-  function tampilPesan(teks, sukses) {
-    pesan.hidden = !teks; pesan.textContent = teks || '';
-    pesan.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal');
+  function tampilPesan(teks, sukses) { const p = $('prPesan'); p.hidden = !teks; p.textContent = teks || ''; p.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal'); }
+  const berubah = function (b) { return b.proses.status === 'Ada perubahan setelah diproses' || b.penyesuaian.status === 'Ada perubahan setelah diproses'; };
+  const belum = function (b) { return b.proses.status === 'Belum diproses' || b.penyesuaian.status === 'Belum diproses'; };
+  /** Label & kelas chip: Locked/Final lebih dulu, lalu Berubah, Belum, atau status periode. */
+  function chip(b) {
+    if (b.periode === 'Locked') return ['locked', 'Locked'];
+    if (berubah(b)) return ['ubah', 'Berubah'];
+    if (belum(b)) return ['belum', 'Belum'];
+    if (b.periode === 'Final') return ['final', 'Final'];
+    return ['', b.periode];
   }
-  function sel(s) {
-    const td = document.createElement('td'), span = document.createElement('span');
-    span.className = 'pr-st ' + KELAS[s.status]; span.textContent = s.status;
-    td.appendChild(span);
-    if (s.waktu || s.catatan) { const k = document.createElement('small'); k.textContent = [s.waktu ? 'Terakhir ' + s.waktu : '', s.catatan || ''].filter(String).join(' — '); td.appendChild(k); }
-    return td;
+  function gambar() {
+    const m = Number($('prBulan').value), box = $('prChip'); box.textContent = '';
+    $('prTahun').textContent = D.tahun;
+    D.bulan.forEach(function (b) {
+      const c = chip(b), t = document.createElement('button'); t.type = 'button'; t.className = c[0];
+      t.innerHTML = '<b></b><span></span>'; t.firstChild.textContent = b.nama.slice(0, 3); t.lastChild.textContent = c[1];
+      t.setAttribute('aria-pressed', String(m === b.bulan)); t.setAttribute('aria-label', b.nama + ': ' + c[1]);
+      t.title = 'Posting: ' + b.proses.status + (b.proses.waktu ? ' (' + b.proses.waktu + ')' : '') + '\nPenyesuaian: ' + b.penyesuaian.status + '\nPeriode: ' + b.periode;
+      t.onclick = function () { $('prBulan').value = b.bulan; gambar(); };
+      box.appendChild(t);
+    });
+    const ubah = D.bulan.filter(berubah).map(function (b) { return b.nama; });
+    $('prUbah').hidden = !ubah.length;
+    $('prUbah').textContent = '⚠ ' + ubah.join(', ') + ': ada perubahan setelah diproses. Klik Proses dulu supaya laporan memakai angka terbaru.';
+    gambarStatus(m);
+    $('prProses').disabled = jalan || (m && D.bulan[m - 1].periode === 'Locked');
+    $('prProses').title = m && D.bulan[m - 1].periode === 'Locked' ? 'Periode Locked' : '';
   }
-  function tombol(label, fn, b) {
-    const td = document.createElement('td'), btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'tombol-2'; btn.textContent = label;
-    btn.onclick = function () {
-      el.querySelectorAll('#prIsi button').forEach(function (x) { x.disabled = true; });
-      tampilPesan('Memproses ' + b.nama + '... (bisa sampai 1-2 menit)', true);
-      google.script.run.withSuccessHandler(function (r) {
-        tampilPesan(label + ' selesai: ' + r.jumlahJurnal + ' baris jurnal ' + r.noBukti + (r.jumlahBarang ? ', ' + r.jumlahBarang + ' barang di Mutasi Stok' : '') + '.', true);
-        muat(true);
-      }).withFailureHandler(function (e) { tampilPesan(e.message, false); muat(true); })[fn](SESI, pilih.value, b.bulan);
-    };
-    td.appendChild(btn);
-    return td;
+  /** Tombol status periode untuk bulan yang dipilih. */
+  function gambarStatus(m) {
+    const box = $('prStatus'); box.textContent = '';
+    if (!m) { const s = document.createElement('small'); s.textContent = 'Pilih satu bulan (klik chip) untuk Final, Kunci, atau Buka Kembali.'; box.appendChild(s); return; }
+    const b = D.bulan[m - 1], st = document.createElement('span');
+    st.textContent = 'Status ' + b.nama + ': ' + b.periode; box.appendChild(st);
+    const tombol = function (teks, aksi) { const t = document.createElement('button'); t.type = 'button'; t.className = 'tombol-2'; t.textContent = teks; t.disabled = jalan; t.onclick = aksi; box.appendChild(t); };
+    if (b.periode === 'Draft' || b.periode === 'Preview') tombol('Final', function () {
+      if (berubah(b) || belum(b)) { if (!confirm(b.nama + ' belum diproses dengan data terbaru. Tetap jadikan Final?')) return; }
+      ubahStatus(b, 'Final', '');
+    });
+    if (b.periode !== 'Locked') tombol('Kunci', function () {
+      if (confirm('Kunci ' + b.nama + '? Setelah Locked, data bulan ini tidak bisa diubah kecuali dibuka kembali oleh Super Admin.')) ubahStatus(b, 'Locked', '');
+    });
+    if (D.superAdmin && b.periode !== 'Draft') tombol('Buka Kembali', function () {
+      const alasan = prompt('Alasan membuka kembali ' + b.nama + ' (wajib, tercatat di log):', '');
+      if (alasan === null) return;
+      if (!alasan.trim()) { tampilPesan('Alasan membuka kembali wajib diisi.', false); return; }
+      ubahStatus(b, 'Draft', alasan);
+    });
   }
-  const URUT = ['Draft', 'Preview', 'Final', 'Locked'];
   function ubahStatus(b, baru, alasan) {
-    el.querySelectorAll('#prIsi button').forEach(function (x) { x.disabled = true; });
-    google.script.run.withSuccessHandler(function (r) {
-      tampilPesan('Status ' + b.nama + ' sekarang ' + r.status + '.', true); muat(true);
-    }).withFailureHandler(function (e) { tampilPesan(e.message, false); muat(true); }).ubahStatusPeriode(SESI, pilih.value, b.bulan, baru, alasan);
+    jalan = true; gambar();
+    google.script.run.withSuccessHandler(function (r) { jalan = false; tampilPesan('Status ' + b.nama + ' sekarang ' + r.status + '.', true); muat(true); })
+      .withFailureHandler(function (e) { jalan = false; tampilPesan(e.message, false); muat(true); }).ubahStatusPeriode(SESI, pilih.value, b.bulan, baru, alasan);
   }
-  function selPeriode(b, superAdmin) {
-    const td = document.createElement('td'), span = document.createElement('span');
-    span.className = 'pr-st ' + (b.periode === 'Locked' ? 'kunci' : b.periode === 'Final' ? 'sudah' : 'belum'); span.textContent = b.periode;
-    td.appendChild(span);
-    const lanjut = URUT[URUT.indexOf(b.periode) + 1];
-    if (lanjut) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tombol-2';
-      btn.textContent = 'Jadikan ' + lanjut; btn.setAttribute('aria-label', 'Jadikan ' + b.nama + ' ' + lanjut);
-      btn.onclick = function () {
-        if (lanjut === 'Locked' && !confirm('Kunci ' + b.nama + '? Setelah Locked, data bulan ini tidak bisa diubah kecuali dibuka kembali oleh Super Admin.')) return;
-        ubahStatus(b, lanjut, '');
-      };
-      td.appendChild(btn);
-    }
-    if (superAdmin && b.periode !== 'Draft') {
-      const buka = document.createElement('button'); buka.type = 'button'; buka.className = 'tombol-2';
-      buka.textContent = 'Buka Kembali'; buka.setAttribute('aria-label', 'Buka kembali ' + b.nama + ' ke Draft');
-      buka.onclick = function () {
-        const alasan = prompt('Alasan membuka kembali ' + b.nama + ' (wajib, tercatat di log):', '');
-        if (alasan === null) return;
-        if (!alasan.trim()) { tampilPesan('Alasan membuka kembali wajib diisi.', false); return; }
-        ubahStatus(b, 'Draft', alasan);
-      };
-      td.appendChild(buka);
-    }
-    return td;
+  /** Jalankan satu langkah server sebagai Promise. */
+  function langkah(fn, m) {
+    return new Promise(function (ok, gagal) { google.script.run.withSuccessHandler(ok).withFailureHandler(gagal)[fn](SESI, pilih.value, m); });
   }
+  $('prProses').onclick = function () {
+    const m = Number($('prBulan').value);
+    const daftar = m ? [m] : D.bulan.filter(function (b) { return b.periode !== 'Locked' && (belum(b) || berubah(b)); }).map(function (b) { return b.bulan; });
+    if (!daftar.length) { tampilPesan('Semua bulan sudah diproses dengan data terbaru.', true); return; }
+    jalan = true; gambar();
+    let jurnal = 0, i = 0;
+    const lanjut = function () {
+      if (i >= daftar.length) {
+        jalan = false;
+        tampilPesan('Proses selesai: ' + daftar.map(function (x) { return BULAN[x - 1]; }).join(', ') + ' (' + jurnal + ' baris jurnal).', true);
+        return muat(true);
+      }
+      const x = daftar[i++];
+      tampilPesan('Memproses ' + BULAN[x - 1] + (daftar.length > 1 ? ' (' + i + ' dari ' + daftar.length + ')' : '') + '... bisa sampai 1-2 menit per bulan.', true);
+      langkah('prosesBulan', x).then(function (r) { jurnal += r.jumlahJurnal || 0; return langkah('buatPenyesuaian', x); })
+        .then(function (r) { jurnal += r.jumlahJurnal || 0; lanjut(); })
+        .catch(function (e) { jalan = false; tampilPesan(BULAN[x - 1] + ': ' + e.message, false); muat(true); });
+    };
+    lanjut();
+  };
   function muat(diam) {
-    if (!pilih.value) { tabel.hidden = true; return; }
+    if (!pilih.value) { $('prBlok').hidden = true; $('prProses').disabled = true; return; }
     if (!diam) tampilPesan('Memuat status...', true);
     google.script.run.withSuccessHandler(function (d) {
       if (!diam) tampilPesan('', true);
-      isi.innerHTML = '';
-      d.bulan.forEach(function (b) {
-        const tr = document.createElement('tr'), th = document.createElement('td');
-        th.textContent = b.nama + ' ' + d.tahun; tr.appendChild(th);
-        tr.appendChild(sel(b.proses)); tr.appendChild(tombol('Proses Bulan ' + b.nama, 'prosesBulan', b));
-        tr.appendChild(sel(b.penyesuaian)); tr.appendChild(tombol('Buat jurnal penyesuaian bulan ' + b.nama, 'buatPenyesuaian', b));
-        if (b.periode === 'Locked') tr.querySelectorAll('button').forEach(function (x) { x.disabled = true; x.title = 'Periode Locked'; });
-        tr.appendChild(selPeriode(b, d.superAdmin));
-        isi.appendChild(tr);
-      });
-      tabel.hidden = false;
-    }).withFailureHandler(function (e) { tabel.hidden = true; tampilPesan(e.message, false); }).statusBulan(SESI, pilih.value);
+      D = d; $('prBlok').hidden = false; gambar();
+    }).withFailureHandler(function (e) { $('prBlok').hidden = true; tampilPesan(e.message, false); }).statusBulan(SESI, pilih.value);
   }
   pilih.onchange = function () { muat(false); };
+  $('prBulan').onchange = function () { if (D) gambar(); };
   function muatDaftarKlien() {
     google.script.run.withSuccessHandler(function (list) {
       const dipilih = pilih.value;
