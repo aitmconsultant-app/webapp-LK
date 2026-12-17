@@ -15,7 +15,8 @@ function menuUntuk_(role, editCoa) {
     { grup: 'Penyesuaian', ikon: 'penyesuaian', isi: [
       { id: 'koreksi-fiskal', label: 'Koreksi Fiskal', ikon: 'penyesuaian', panel: ['koreksi-fiskal'] }] },
     { grup: 'Pengaturan', ikon: 'pengaturan', isi: [
-      { id: 'coa', label: sa || editCoa ? 'Master COA' : 'Daftar COA', ikon: 'pengaturan', panel: ['coa'] }]
+      { id: 'coa', label: sa || editCoa ? 'Master COA' : 'Daftar COA', ikon: 'pengaturan', panel: ['coa'] },
+      { id: 'master-barang', label: 'Master Barang', ikon: 'pengaturan', panel: ['master-barang'] }]
       .concat(sa ? [{ id: 'kelola-user', label: 'Kelola User', ikon: 'pengaturan', panel: ['kelola-user'] }] : []) }
   ];
 }

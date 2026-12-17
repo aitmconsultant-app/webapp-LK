@@ -1,0 +1,128 @@
+<style>
+  .mb-baris { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 0 0 12px; }
+  .mb-kepala { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .mb-kepala h2 { font-size: 17px; margin: 0 auto 0 0; }
+  .mb-kepala small { color: var(--redup); font-weight: 400; }
+  .mb-tabel { border-collapse: collapse; width: 100%; background: #fff; }
+  .mb-tabel th, .mb-tabel td { border-bottom: 1px solid var(--garis); padding: 8px; text-align: left; vertical-align: top; }
+  .mb-tabel th { background: var(--tint); color: var(--navy); }
+  .mb-tabel .n { text-align: right; white-space: nowrap; }
+  .mb-tabel tr.nonaktif td { color: #888; background: #f6f6f6; }
+  .mb-tabel .tombol-2 { font-size: 13px; padding: 4px 9px; margin: 0 4px 4px 0; }
+  .mb-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .mb-form h3, .mb-form .penuh { grid-column: 1 / -1; margin: 0; }
+  .mb-catatan { color: var(--redup); margin: 10px 0 0; font-size: 14px; }
+  .mb-kunci { background: #fff3b0; border: 1px solid #c9a227; border-radius: 6px; padding: 10px; }
+</style>
+<script>
+/**
+ * Master Barang: barang per klien DAGANG/MANUFAKTUR (Staff: hanya klien yang dipegang; dicek di server).
+ * Tambah, edit, nonaktifkan/aktifkan; tidak ada hapus. Kode terkunci setelah dibuat. Nilai awal = rumus template.
+ */
+function initMasterBarang(el) {
+  el.innerHTML =
+    '<div class="mb-baris"><label>Klien <select id="mbKlien"><option value="">Memuat...</option></select></label></div>' +
+    '<div id="mbPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<div class="kartu" id="mbKartu" hidden><div class="mb-kepala"><h2>Master Barang <small id="mbInfo"></small></h2>' +
+    '<button type="button" class="tombol" id="mbTambah">+ Tambah barang</button>' +
+    '<button type="button" class="tombol-2" id="mbMuat">Muat ulang</button></div>' +
+    '<input id="mbCari" placeholder="Cari kode atau nama barang" aria-label="Cari barang" style="width:100%;max-width:420px;margin-bottom:10px">' +
+    '<div class="it-wrap"><table class="mb-tabel"><thead><tr><th>Kode</th><th>Nama barang</th><th>Satuan</th><th class="mb-jenis">Jenis item</th>' +
+    '<th class="n">Qty awal</th><th class="n">Harga awal</th><th class="n">Nilai awal</th><th class="n">Harga jual</th><th>Status</th><th></th></tr></thead>' +
+    '<tbody id="mbIsi"></tbody></table></div>' +
+    '<p class="mb-catatan">Barang tidak dihapus, hanya dinonaktifkan (riwayat stok tetap ada). Maks. 499 barang per klien (batas template). ' +
+    'Barang baru yang diketik di Register Beli/Jual otomatis masuk ke sini saat transaksi disimpan; data awalnya bisa dilengkapi di sini.</p></div>' +
+    '<form class="kartu mb-form" id="mbForm" hidden><h3 id="mbJudul"></h3>' +
+    '<label>Kode barang <input id="mbKode" required maxlength="30"></label>' +
+    '<label class="penuh">Nama barang <input id="mbNama" required maxlength="100"></label>' +
+    '<label>Satuan <input id="mbSatuan" required maxlength="20"></label>' +
+    '<label id="mbJenisL">Jenis item <select id="mbJenis"><option value="">Pilih</option><option>Bahan baku</option><option>Barang jadi</option></select></label>' +
+    '<label>Harga jual standar <input id="mbJual" inputmode="decimal"></label>' +
+    '<label>Qty awal <input id="mbQty" inputmode="decimal"></label>' +
+    '<label>Harga awal <input id="mbHarga" inputmode="decimal"></label>' +
+    '<label>Nilai awal <input id="mbNilai" readonly tabindex="-1" title="Qty awal × Harga awal (rumus template)"></label>' +
+    '<p class="penuh mb-kunci" id="mbKunci" hidden>Januari sudah Locked: Qty awal dan Harga awal terkunci. Minta Super Admin Buka Kembali dulu bila perlu diubah.</p>' +
+    '<p class="penuh"><button class="tombol" id="mbSimpan">Simpan</button> <button type="button" class="tombol-2" id="mbBatal">Batal</button></p></form>';
+  const $ = function (id) { return el.querySelector('#' + id); };
+  const rp = function (x) { return x === '' || x == null ? '—' : Number(x).toLocaleString('id-ID'); };
+  let D = null, edit = null;
+
+  function pesan(teks, sukses) { const p = $('mbPesan'); p.hidden = !teks; p.textContent = teks || ''; p.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal'); }
+  function gambar() {
+    const q = $('mbCari').value.trim().toLowerCase(), tb = $('mbIsi'); tb.textContent = '';
+    el.querySelectorAll('.mb-jenis').forEach(function (x) { x.hidden = !D.manufaktur; });
+    const list = D.barang.filter(function (b) { return !q || (b.kode + ' ' + b.nama).toLowerCase().indexOf(q) !== -1; });
+    if (!list.length) { const c = tb.insertRow().insertCell(); c.colSpan = 10; c.textContent = D.barang.length ? 'Tidak ada barang yang cocok.' : 'Belum ada barang. Klik + Tambah barang.'; }
+    list.forEach(function (b) {
+      const tr = tb.insertRow(); if (!b.aktif) tr.className = 'nonaktif';
+      [b.kode, b.nama, b.satuan].forEach(function (v) { tr.insertCell().textContent = v; });
+      const j = tr.insertCell(); j.textContent = b.jenisItem || '—'; j.hidden = !D.manufaktur;
+      [b.qty, b.harga, b.nilai, b.hargaJual].forEach(function (v) { const c = tr.insertCell(); c.className = 'n'; c.textContent = rp(v); });
+      tr.insertCell().textContent = b.aktif ? 'Aktif' : 'Nonaktif';
+      const a = tr.insertCell();
+      const e = buatTombol('Edit', 'Edit ' + b.kode); e.onclick = function () { bukaForm(b); }; a.appendChild(e);
+      const s = buatTombol(b.aktif ? 'Nonaktifkan' : 'Aktifkan', (b.aktif ? 'Nonaktifkan ' : 'Aktifkan ') + b.kode);
+      s.onclick = function () {
+        if (b.aktif && !confirm('Nonaktifkan ' + b.kode + ' ' + b.nama + '? Barang tidak bisa dipilih di register; riwayat stok tetap ada.')) return;
+        simpan(Object.assign({}, b, { kodeLama: b.kode, status: b.aktif ? 'Nonaktif' : 'Aktif' }), s);
+      };
+      a.appendChild(s);
+    });
+    const aktif = D.barang.filter(function (b) { return b.aktif; }).length;
+    $('mbInfo').textContent = D.jenis + ' · ' + aktif + ' aktif dari ' + D.barang.length + ' (maks. ' + D.maks + ')';
+  }
+  function buatTombol(t, aria) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = t; b.setAttribute('aria-label', aria); return b; }
+  function hitungNilai() { const q = Number($('mbQty').value) || 0, h = Number($('mbHarga').value) || 0; $('mbNilai').value = rp(Math.round(q * h)); }
+  function bukaForm(b) {
+    edit = b || null; pesan('');
+    $('mbForm').reset(); $('mbForm').hidden = false;
+    $('mbJudul').textContent = b ? 'Edit barang ' + b.kode : 'Tambah barang';
+    $('mbKode').value = b ? b.kode : ''; $('mbKode').readOnly = !!b;
+    $('mbKode').title = b ? 'Kode tidak bisa diubah karena dipakai di register.' : '';
+    $('mbNama').value = b ? b.nama : ''; $('mbSatuan').value = b ? b.satuan : '';
+    $('mbJenisL').hidden = !D.manufaktur; $('mbJenis').required = D.manufaktur; $('mbJenis').value = b ? b.jenisItem : '';
+    $('mbJual').value = b && b.hargaJual !== '' ? b.hargaJual : '';
+    $('mbQty').value = b ? b.qty : ''; $('mbHarga').value = b ? b.harga : '';
+    $('mbQty').readOnly = $('mbHarga').readOnly = D.janKunci; $('mbKunci').hidden = !D.janKunci;
+    hitungNilai(); $('mbForm').scrollIntoView({ block: 'nearest' }); (b ? $('mbNama') : $('mbKode')).focus();
+  }
+  function terima(d) { D = d; $('mbKartu').hidden = false; gambar(); }
+  function simpan(data, btn) {
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(function (d) {
+      btn.disabled = false; $('mbForm').hidden = true; edit = null; terima(d); pesan('Barang ' + data.kode + ' tersimpan.', true);
+    }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).simpanBarang(SESI, $('mbKlien').value, data);
+  }
+  function muat() {
+    const id = $('mbKlien').value;
+    $('mbKartu').hidden = $('mbForm').hidden = true; pesan(''); D = null;
+    if (!id) return;
+    pesan('Memuat barang...', true);
+    google.script.run.withSuccessHandler(function (d) { pesan(''); terima(d); })
+      .withFailureHandler(function (e) { pesan(e.message, false); }).daftarBarang(SESI, id);
+  }
+  function muatKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      const s = $('mbKlien'), lama = s.value; s.textContent = '';
+      const punya = list.filter(function (k) { return k.jenis === 'DAGANG' || k.jenis === 'MANUFAKTUR'; });
+      s.appendChild(new Option(punya.length ? 'Pilih klien' : 'Tidak ada klien DAGANG/MANUFAKTUR', ''));
+      punya.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
+      if (lama && punya.some(function (k) { return k.id === lama; })) s.value = lama;
+    }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarKlienAktif(SESI);
+  }
+  $('mbKlien').onchange = muat;
+  $('mbMuat').onclick = muat;
+  $('mbCari').oninput = function () { if (D) gambar(); };
+  $('mbTambah').onclick = function () { bukaForm(null); };
+  $('mbBatal').onclick = function () { $('mbForm').hidden = true; edit = null; pesan(''); };
+  $('mbQty').oninput = $('mbHarga').oninput = hitungNilai;
+  $('mbForm').onsubmit = function (ev) {
+    ev.preventDefault();
+    simpan({ baris: edit ? edit.baris : 0, kodeLama: edit ? edit.kode : '', kode: $('mbKode').value, nama: $('mbNama').value,
+      satuan: $('mbSatuan').value, jenisItem: $('mbJenis').value, hargaJual: $('mbJual').value, qty: $('mbQty').value,
+      harga: $('mbHarga').value, status: edit && !edit.aktif ? 'Nonaktif' : 'Aktif' }, $('mbSimpan'));
+  };
+  el.addEventListener('klienBaru', muatKlien);
+  muatKlien();
+}
+</script>
