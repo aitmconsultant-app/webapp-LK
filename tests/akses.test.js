@@ -8,7 +8,7 @@ const USERS = [['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash'
   ['lama@gmail.com', 'Lama', 'Staff', 'Nonaktif', 'KLN-1', '', 0, KUNCI]];
 const staf = A.cariUser_(USERS, ' staf@gmail.com ');
 assert.deepStrictEqual(staf, { email: 'staf@gmail.com', nama: 'Staf A', role: 'Staff', status: 'Aktif', klien: ['KLN-1', 'KLN-2'],
-  sejak: { 'KLN-1': '2026-11' }, pinHash: 'garam:hash', gagal: 2, kunciSampai: 0, gantiPin: true, baris: 2, hp: '', masuk: '', pinDiganti: '' });
+  sejak: { 'KLN-1': '2026-11' }, pinHash: 'garam:hash', gagal: 2, kunciSampai: 0, gantiPin: true, baris: 2, hp: '', masuk: '', pinDiganti: '', editCoa: false, editCoaDiubah: '' });
 assert.strictEqual(A.cariUser_(USERS, 'sa@gmail.com').gantiPin, false);
 assert.strictEqual(A.cariUser_(USERS, 'lama@gmail.com').kunciSampai, KUNCI.getTime());
 assert.strictEqual(A.cariUser_(USERS, 'asing@gmail.com'), null);
@@ -84,3 +84,13 @@ assert.strictEqual(A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: [], 
 assert.strictEqual(A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: [] }, []).nama, '');
 assert.throws(() => A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: [], nama: 'x'.repeat(101) }, []), /maksimal 100/);
 console.log('akses.test.js nama OK');
+// Izin edit Master COA per Staff: kolom ke-13 (TRUE), waktu diubah kolom ke-14.
+const izin = [[], ['s@a.id', 'S', 'Staff', 'Aktif', '', 'h', 0, '', false, '', '', '', true, new Date(2026, 11, 2)],
+  ['t@a.id', 'T', 'Staff', 'Aktif', '', 'h', 0, '', false]];
+assert.strictEqual(A.cariUser_(izin, 's@a.id').editCoa, true);
+assert.strictEqual(A.cariUser_(izin, 't@a.id').editCoa, false);
+assert.strictEqual(A.bolehEditCoa_(A.cariUser_(izin, 's@a.id')), true);
+assert.strictEqual(A.bolehEditCoa_(A.cariUser_(izin, 't@a.id')), false);
+assert.strictEqual(A.bolehEditCoa_({ role: 'Super Admin', status: 'Aktif' }), true);
+assert.strictEqual(A.bolehEditCoa_(Object.assign(A.cariUser_(izin, 's@a.id'), { status: 'Nonaktif' })), false);
+console.log('akses.test.js izin COA OK');

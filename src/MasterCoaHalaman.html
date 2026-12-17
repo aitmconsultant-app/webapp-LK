@@ -18,27 +18,40 @@
 </style>
 <script>
 /**
- * Master COA: Super Admin menambah / mengubah / menonaktifkan akun MASTER_COA; Staff hanya melihat akun aktif.
+ * Master COA: Daftar COA (semua user) dan Edit COA. Edit akun Master: Super Admin + Staff yang diberi izin (cek ulang di server).
+ * Super Admin mengatur izin edit Master COA per Staff dan akses Staff menambah akun di COA klien yang mereka pegang.
  * Kotak cari = input + datalist: klik untuk daftar, atau ketik kode / nama untuk menyaring tabel.
- * Tambah akun ke COA klien: Super Admin selalu; Staff hanya saat dibuka Super Admin (centang di blok ini).
  */
-function initMasterCoa(el, superAdmin) {
+function initMasterCoa(el) {
   const JENIS = ['DAGANG', 'JASA', 'MANUFAKTUR', 'SEMUA'];
   el.innerHTML =
-    (superAdmin ? '<p>Perubahan berlaku untuk klien yang dibuat sesudahnya. COA klien yang sudah ada tidak ikut berubah.</p>' +
-      '<form id="mcForm" class="mc-form" hidden><h3 class="penuh" style="margin:0" id="mcJudul"></h3>' +
-      '<label>Kode <input id="mcKode" required maxlength="20" inputmode="numeric"></label>' +
-      '<label class="penuh">Deskripsi <input id="mcNama" required maxlength="100"></label>' +
-      '<label>Kategori <input id="mcKategori" list="mcDaftarKategori" required maxlength="60"></label>' +
-      '<datalist id="mcDaftarKategori"></datalist>' +
-      '<label>Saldo normal <select id="mcSaldo"><option value="D">D (Debit)</option><option value="K">K (Kredit)</option></select></label>' +
-      '<fieldset class="penuh"><legend>Jenis usaha</legend>' + JENIS.map(function (j) {
-        return '<label><input type="checkbox" name="mcJenis" value="' + j + '"> ' + j + '</label>';
-      }).join('') + '</fieldset>' +
-      '<p class="penuh" style="margin:0"><button class="tombol" id="mcSimpan">Simpan</button> ' +
-      '<button type="button" class="tombol-2" id="mcBatal">Batal</button></p></form>' : '') +
+    '<div id="mcDaftarV"><div class="mc-cari"><label>Cari COA <input id="mcCari" list="mcDaftar" placeholder="Klik untuk daftar, atau ketik kode / nama akun" autocomplete="off"></label>' +
+    '<datalist id="mcDaftar"></datalist>' +
+    '<label>Jenis usaha <select id="mcFilter"><option value="">Semua</option><option>DAGANG</option><option>JASA</option><option>MANUFAKTUR</option></select></label>' +
+    '<button type="button" class="tombol-2" id="mcMuat">Muat ulang</button>' +
+    '<button type="button" class="tombol" id="mcKeEdit" hidden>Edit COA</button></div>' +
+    '<div class="it-wrap"><table class="mc-tabel"><thead><tr><th>Kode</th><th>Deskripsi</th><th>Kategori</th><th>Saldo normal</th><th>Jenis Usaha</th>' +
+    '<th class="mc-aksi" hidden></th></tr></thead><tbody id="mcIsi"><tr><td colspan="6">Memuat...</td></tr></tbody></table></div></div>' +
+    '<div id="mcEditV" hidden><p><button type="button" class="tombol-2" id="mcKembali">← Kembali ke Daftar COA</button></p>' +
+    '<section class="mc-form" id="mcIzinBlok" hidden><h3 class="penuh" style="margin:0">Izin edit Master COA</h3>' +
+    '<p class="penuh" style="margin:0">Staff yang dicentang bisa menambah, mengedit, dan menonaktifkan akun Master COA seperti Super Admin. ' +
+    'Hapus centang untuk menutup izin lagi. Perubahan izin tercatat di log.</p>' +
+    '<div class="penuh it-wrap"><table class="mc-tabel"><thead><tr><th>Staff</th><th>Boleh edit Master COA</th><th>Terakhir diubah</th></tr></thead>' +
+    '<tbody id="mcIzin"></tbody></table></div></section>' +
+    '<form id="mcForm" class="mc-form" hidden><h3 class="penuh" style="margin:0" id="mcJudul"></h3>' +
+    '<p class="penuh" style="margin:0">Perubahan berlaku untuk klien yang dibuat sesudahnya. COA klien yang sudah ada tidak ikut berubah.</p>' +
+    '<label>Kode <input id="mcKode" required maxlength="20" inputmode="numeric"></label>' +
+    '<label class="penuh">Deskripsi <input id="mcNama" required maxlength="100"></label>' +
+    '<label>Kategori <input id="mcKategori" list="mcDaftarKategori" required maxlength="60"></label>' +
+    '<datalist id="mcDaftarKategori"></datalist>' +
+    '<label>Saldo normal <select id="mcSaldo"><option value="D">D (Debit)</option><option value="K">K (Kredit)</option></select></label>' +
+    '<fieldset class="penuh"><legend>Jenis usaha</legend>' + JENIS.map(function (j) {
+      return '<label><input type="checkbox" name="mcJenis" value="' + j + '"> ' + j + '</label>';
+    }).join('') + '</fieldset>' +
+    '<p class="penuh" style="margin:0"><button class="tombol" id="mcSimpan">Simpan</button> ' +
+    '<button type="button" class="tombol-2" id="mcBatal">Batal</button></p></form>' +
     '<section class="mc-form"><h3 class="penuh" style="margin:0">Tambah akun ke COA klien</h3>' +
-    (superAdmin ? '<label class="penuh mc-centang"><input type="checkbox" id="mcAksesStaff"> Izinkan Staff menambah akun di COA klien yang mereka pegang</label>' : '') +
+    '<label class="penuh mc-centang" id="mcAksesBlok" hidden><input type="checkbox" id="mcAksesStaff"> Izinkan Staff menambah akun di COA klien yang mereka pegang</label>' +
     '<p class="penuh" id="mcTutup" style="margin:0" hidden>Akses sedang ditutup. Minta Super Admin membukanya bila perlu menambah akun.</p>' +
     '<form id="mcKlienForm" class="penuh mc-form" style="border:0;padding:0;margin:0" hidden>' +
     '<label class="penuh">Klien <select id="mckKlien" required><option value="">Memuat...</option></select></label>' +
@@ -46,17 +59,11 @@ function initMasterCoa(el, superAdmin) {
     '<label class="penuh">Nama akun <input id="mckNama" required maxlength="100"></label>' +
     '<label>Kelompok (kategori — sub-kelompok) <select id="mckKelompok" required><option value="">Pilih klien dulu</option></select></label>' +
     '<label>Saldo normal <select id="mckSaldo"><option value="D">D (Debit)</option><option value="K">K (Kredit)</option></select></label>' +
-    '<p class="penuh" style="margin:0"><button class="tombol" id="mckSimpan">Tambah ke COA klien</button></p></form></section>' +
-    '<div id="mcPesan" class="mc-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<div class="mc-cari"><label>Cari COA <input id="mcCari" list="mcDaftar" placeholder="Klik untuk daftar, atau ketik kode / nama akun" autocomplete="off"></label>' +
-    '<datalist id="mcDaftar"></datalist>' +
-    '<label>Jenis usaha <select id="mcFilter"><option value="">Semua</option><option>DAGANG</option><option>JASA</option><option>MANUFAKTUR</option></select></label>' +
-    '<button type="button" class="tombol-2" id="mcMuat">Muat ulang</button>' +
-    (superAdmin ? ' <button type="button" class="tombol" id="mcTambah">Tambah COA</button>' : '') + '</div>' +
-    '<div class="it-wrap"><table class="mc-tabel"><thead><tr><th>Kode</th><th>Deskripsi</th><th>Jenis Usaha</th>' +
-    (superAdmin ? '<th></th>' : '') + '</tr></thead><tbody id="mcIsi"><tr><td colspan="4">Memuat...</td></tr></tbody></table></div>';
+    '<p class="penuh" style="margin:0"><button class="tombol" id="mckSimpan">Tambah ke COA klien</button></p></form></section></div>' +
+    '<div id="mcPesan" class="mc-pesan" role="status" aria-live="polite" hidden></div>';
   const $ = function (id) { return el.querySelector('#' + id); };
-  let COA = [], edit = null;
+  let COA = [], edit = null, INFO = {};
+  function tampil(id) { $('mcDaftarV').hidden = id !== 'daftar'; $('mcEditV').hidden = id !== 'edit'; }
   const label = function (c) { return c.kode + ' — ' + c.nama; };
 
   function pesan(teks, sukses) {
@@ -73,14 +80,15 @@ function initMasterCoa(el, superAdmin) {
     const tampil = COA.filter(function (c) {
       return (!q || label(c).toLowerCase().indexOf(q) !== -1) && (!f || c.jenis.indexOf(f) !== -1 || c.jenis.indexOf('SEMUA') !== -1);
     });
-    if (!tampil.length) { tb.insertRow().insertCell().textContent = 'Tidak ada COA yang cocok.'; tb.rows[0].cells[0].colSpan = 4; return; }
+    if (!tampil.length) { tb.insertRow().insertCell().textContent = 'Tidak ada COA yang cocok.'; tb.rows[0].cells[0].colSpan = 6; return; }
     tampil.forEach(function (c) {
       const tr = tb.insertRow(); if (!c.aktif) tr.className = 'nonaktif';
       tr.insertCell().textContent = c.kode;
       const td = tr.insertCell(); td.textContent = c.nama;
       if (!c.aktif) { const s = document.createElement('small'); s.textContent = 'Nonaktif'; td.appendChild(s); }
+      tr.insertCell().textContent = c.kategori; tr.insertCell().textContent = c.saldoNormal;
       tr.insertCell().textContent = c.jenis.join(', ');
-      if (!superAdmin) return;
+      if (!INFO.bolehEdit) return;
       const aksi = tr.insertCell();
       aksi.appendChild(tombol('Edit', 'Edit ' + c.kode, function () { bukaForm(c); }));
       aksi.appendChild(document.createTextNode(' '));
@@ -93,17 +101,41 @@ function initMasterCoa(el, superAdmin) {
   function isiDaftar() {
     const dl = $('mcDaftar'); dl.textContent = '';
     COA.forEach(function (c) { const o = document.createElement('option'); o.value = label(c); dl.appendChild(o); });
-    if (!superAdmin) return;
     const dk = $('mcDaftarKategori'); dk.textContent = '';
     COA.map(function (c) { return c.kategori; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; }).sort()
       .forEach(function (k) { const o = document.createElement('option'); o.value = k; dk.appendChild(o); });
   }
   let KEL = [];
   function terima(d) {
-    COA = d.coa; isiDaftar(); gambar();
-    const boleh = superAdmin || d.staffBolehTambah;
+    INFO = d; COA = d.coa; isiDaftar(); gambar();
+    const boleh = d.superAdmin || d.staffBolehTambah;
     $('mcKlienForm').hidden = !boleh; $('mcTutup').hidden = boleh;
-    if (superAdmin) $('mcAksesStaff').checked = !!d.staffBolehTambah;
+    $('mcAksesBlok').hidden = !d.superAdmin; $('mcAksesStaff').checked = !!d.staffBolehTambah;
+    el.querySelector('.mc-aksi').hidden = !d.bolehEdit;
+    $('mcKeEdit').hidden = !(d.bolehEdit || boleh); // Edit COA juga tempat menambah akun ke COA klien
+    $('mcIzinBlok').hidden = !d.superAdmin;
+    if (d.superAdmin) gambarIzin(d.izin || []);
+  }
+  /** Tabel izin edit Master COA per Staff (Super Admin). */
+  function gambarIzin(list) {
+    const tb = $('mcIzin'); tb.textContent = '';
+    if (!list.length) { const c = tb.insertRow().insertCell(); c.colSpan = 3; c.textContent = 'Belum ada Staff aktif.'; return; }
+    list.forEach(function (x) {
+      const tr = tb.insertRow(), n = tr.insertCell(); n.textContent = x.nama;
+      const s = document.createElement('small'); s.style.color = 'var(--redup)'; s.textContent = x.email; n.appendChild(s);
+      const l = document.createElement('label'); l.className = 'mc-centang';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = x.boleh;
+      l.appendChild(cb); l.appendChild(document.createTextNode(x.boleh ? 'Diizinkan' : 'Tidak diizinkan'));
+      tr.insertCell().appendChild(l); tr.insertCell().textContent = x.diubah || '—';
+      cb.onchange = function () {
+        if (!confirm((cb.checked ? 'Izinkan ' : 'Cabut izin ') + x.nama + ' mengedit Master COA?' +
+          ' Berlaku saat ' + x.nama + ' masuk berikutnya (menu) dan langsung untuk penyimpanan.')) { cb.checked = !cb.checked; return; }
+        cb.disabled = true;
+        google.script.run.withSuccessHandler(function (d) { terima(d); pesan('Izin edit Master COA ' + x.nama + (cb.checked ? ' diberikan.' : ' dicabut.'), true); })
+          .withFailureHandler(function (e) { cb.disabled = false; cb.checked = !cb.checked; pesan(e.message, false); })
+          .aturIzinEditCoa(SESI, x.email, cb.checked);
+      };
+    });
   }
   function opsi(sel, daftar, kosong) {
     sel.textContent = '';
@@ -126,7 +158,7 @@ function initMasterCoa(el, superAdmin) {
   }
 
   function bukaForm(c) {
-    edit = c || null; pesan('');
+    edit = c || null; pesan(''); tampil('edit');
     $('mcForm').reset(); $('mcForm').hidden = false;
     $('mcJudul').textContent = c ? 'Edit COA ' + c.kode : 'Tambah COA';
     $('mcKode').value = c ? c.kode : ''; $('mcNama').value = c ? c.nama : '';
@@ -137,14 +169,15 @@ function initMasterCoa(el, superAdmin) {
   function simpan(data, btn) {
     btn.disabled = true;
     google.script.run.withSuccessHandler(function (d) {
-      btn.disabled = false; $('mcForm').hidden = true; edit = null;
-      pesan('COA ' + data.kode + ' tersimpan.', true); terima(d);
+      btn.disabled = false; edit = null;
+      pesan('COA ' + data.kode + ' tersimpan.', true); terima(d); tampil('daftar');
     }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).simpanCoa(SESI, data);
   }
 
-  if (superAdmin) {
-    $('mcTambah').onclick = function () { bukaForm(null); };
-    $('mcBatal').onclick = function () { $('mcForm').hidden = true; edit = null; pesan(''); };
+  $('mcKeEdit').onclick = function () { pesan(''); if (INFO.bolehEdit) bukaForm(null); else { $('mcForm').hidden = true; tampil('edit'); } };
+  $('mcKembali').onclick = function () { pesan(''); edit = null; tampil('daftar'); };
+  {
+    $('mcBatal').onclick = function () { edit = null; pesan(''); tampil('daftar'); };
     $('mcForm').onsubmit = function (ev) {
       ev.preventDefault();
       simpan({ baris: edit ? edit.baris : 0, kodeLama: edit ? edit.kode : '', kode: $('mcKode').value, nama: $('mcNama').value,
@@ -153,7 +186,7 @@ function initMasterCoa(el, superAdmin) {
           .map(function (x) { return x.value; }) }, $('mcSimpan'));
     };
   }
-  if (superAdmin) $('mcAksesStaff').onchange = function () {
+  $('mcAksesStaff').onchange = function () {
     const cb = this; cb.disabled = true;
     google.script.run.withSuccessHandler(function (d) {
       cb.disabled = false; terima(d); pesan('Akses Staff tambah akun COA klien ' + (d.staffBolehTambah ? 'DIBUKA.' : 'DITUTUP.'), true);

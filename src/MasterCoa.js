@@ -1,6 +1,6 @@
 /**
- * Master COA (tab MASTER_COA di MASTER_ADMIN): semua user aktif boleh melihat, hanya Super Admin yang menambah/mengubah/
- * menonaktifkan. Tidak ada hapus: kode bisa sudah dipakai di transaksi klien. Perubahan hanya berlaku untuk klien yang
+ * Master COA (tab MASTER_COA di MASTER_ADMIN): semua user aktif boleh melihat; Super Admin dan Staff yang diberi izin
+ * (USERS Edit_Master_COA, diatur Super Admin per Staff, tercatat di _LOG) yang menambah/mengubah/menonaktifkan. Tidak ada hapus: kode bisa sudah dipakai di transaksi klien. Perubahan hanya berlaku untuk klien yang
  * dibuat sesudahnya (isiCoaDariMaster_ di ProvisionKlien.js); COA klien yang sudah ada tidak ikut berubah.
  * Kolom: Kode, Nama_Akun, Kategori, Saldo_Normal, Jenis_Usaha_Relevan, Status.
  * COA klien: Super Admin selalu boleh menambah akun; Staff hanya saat dibuka Super Admin (CONFIG STAFF_TAMBAH_COA_KLIEN = Ya)
@@ -9,18 +9,39 @@
 var KUNCI_STAFF_COA = 'STAFF_TAMBAH_COA_KLIEN';
 var JENIS_USAHA_COA = ['DAGANG', 'JASA', 'MANUFAKTUR', 'SEMUA'];
 
-/** Staff hanya menerima akun aktif. */
+/** User tanpa izin edit hanya menerima akun aktif. Super Admin juga menerima daftar izin edit per Staff. */
 function daftarCoa(sesi) {
   const u = wajibAktif_(sesi);
-  const sa = u.role === 'Super Admin';
+  const sa = u.role === 'Super Admin', edit = bolehEditCoa_(u);
   const ma = masterAdmin_();
   const coa = barisKeCoa_(masterCoaSheet_(ma).getDataRange().getValues().slice(1));
-  return { superAdmin: sa, staffBolehTambah: aksesStaffCoa_(ma), coa: sa ? coa : coa.filter(function (c) { return c.aktif; }) };
+  const hasil = { superAdmin: sa, bolehEdit: edit, staffBolehTambah: aksesStaffCoa_(ma), coa: edit ? coa : coa.filter(function (c) { return c.aktif; }) };
+  if (sa) {
+    const tz = Session.getScriptTimeZone();
+    hasil.izin = usersSheet_(ma).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
+      .map(function (r) { return cariUser_([[], r], String(r[0])); })
+      .filter(function (x) { return x.role === 'Staff' && x.status === 'Aktif'; })
+      .map(function (x) { return { email: x.email, nama: x.nama, boleh: x.editCoa,
+        diubah: x.editCoaDiubah instanceof Date ? Utilities.formatDate(x.editCoaDiubah, tz, 'dd/MM/yyyy HH.mm') : '' }; });
+  }
+  return hasil;
+}
+
+/** Super Admin memberi (boleh = true) atau mencabut izin edit Master COA satu Staff. Tercatat di _LOG. */
+function aturIzinEditCoa(sesi, emailStaff, boleh) {
+  const oleh = wajibRole(sesi, 'Super Admin');
+  ubahUser_(oleh, emailStaff, 'aturIzinEditCoa', function (sh, u) {
+    if (u.role !== 'Staff') throw new Error('Izin edit Master COA hanya untuk Staff. Super Admin sudah otomatis boleh.');
+    sh.getRange(u.baris, 13, 1, 2).setValues([[!!boleh, new Date()]]);
+    return { lama: { editCoa: u.editCoa }, baru: { editCoa: !!boleh }, alasan: boleh ? 'Izin edit Master COA diberikan' : 'Izin edit Master COA dicabut' };
+  });
+  return daftarCoa(sesi);
 }
 
 /** Tambah (data.baris kosong) atau ubah satu akun, termasuk aktif/nonaktif. Mengembalikan daftar terbaru. */
 function simpanCoa(sesi, data) {
-  const oleh = wajibRole(sesi, 'Super Admin');
+  const u = wajibAktif_(sesi), oleh = u.email;
+  if (!bolehEditCoa_(u)) throw new Error('Akses ditolak: Anda belum diberi izin edit Master COA. Minta Super Admin di halaman Master COA.');
   data = data || {};
   const ma = masterAdmin_();
   const sh = masterCoaSheet_(ma);

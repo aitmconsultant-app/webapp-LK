@@ -11,7 +11,7 @@ var STATUS_USER_VALID = ['Aktif', 'Nonaktif'];
 // Klien_Diizinkan: "ID@yyyy-MM" dipisah koma (bulan mulai ditugaskan; ID tanpa @ = data lama). Wajib_Ganti_PIN: TRUE setelah
 //   PIN dibuat/direset Super Admin, sampai user menggantinya sendiri. Kolom baru selalu ditambah di ujung kanan.
 var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai', 'Wajib_Ganti_PIN',
-  'No_HP', 'Masuk_Terakhir', 'PIN_Diganti'];
+  'No_HP', 'Masuk_Terakhir', 'PIN_Diganti', 'Edit_Master_COA', 'Edit_Master_COA_Diubah'];
 var NAMA_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 // RIWAYAT_PIC: satu baris per masa tugas (klien x PIC). Selesai kosong = masih memegang.
 var HEADER_RIWAYAT = ['ID_Klien', 'Email_PIC', 'Mulai', 'Selesai', 'Oleh'];
@@ -133,13 +133,13 @@ function periksaPin_(email, pin, sesudah) {
 function sesiBaru_(u) {
   const sesi = Utilities.getUuid() + Utilities.getUuid();
   CacheService.getScriptCache().put('sesi:' + sesi, u.email, SESI_DETIK);
-  return { sesi: sesi, email: u.email, nama: u.nama, role: u.role, pemilik: false, menu: menuUntuk_(u.role) };
+  return { sesi: sesi, email: u.email, nama: u.nama, role: u.role, pemilik: false, menu: menuUntuk_(u.role, u.editCoa) };
 }
 
 /** Saat halaman dibuka: pulihkan sesi (atau kenali pemilik). Gagal = tampilkan form masuk. */
 function sesiSaya(sesi) {
   const u = wajibAktif_(sesi);
-  return { sesi: u.pemilik ? '' : sesi, email: u.email, nama: u.nama, role: u.role, pemilik: !!u.pemilik, menu: menuUntuk_(u.role) };
+  return { sesi: u.pemilik ? '' : sesi, email: u.email, nama: u.nama, role: u.role, pemilik: !!u.pemilik, menu: menuUntuk_(u.role, u.editCoa) };
 }
 
 function logout(sesi) {
@@ -415,9 +415,15 @@ function cariUser_(rows, email) {
     return { email: email, nama: String(r[1]).replace(/^'/, ''), role: String(r[2]).trim(), status: String(r[3]).trim(),
       klien: klien, sejak: sejak, pinHash: String(r[5] || ''), gagal: Number(r[6]) || 0, kunciSampai: kunci,
       gantiPin: r[8] === true || String(r[8]).trim().toUpperCase() === 'TRUE', baris: i + 1,
-      hp: String(r[9] || '').replace(/^'/, ''), masuk: r[10] || '', pinDiganti: r[11] || '' };
+      hp: String(r[9] || '').replace(/^'/, ''), masuk: r[10] || '', pinDiganti: r[11] || '',
+      editCoa: r[12] === true || String(r[12]).trim().toUpperCase() === 'TRUE', editCoaDiubah: r[13] || '' };
   }
   return null;
+}
+
+/** Boleh menambah/mengubah/menonaktifkan akun Master COA: Super Admin, atau Staff yang diberi izin. */
+function bolehEditCoa_(u) {
+  return !!u && u.status === 'Aktif' && (u.role === 'Super Admin' || (u.role === 'Staff' && !!u.editCoa));
 }
 
 function bolehKlien_(u, idKlien) {
@@ -516,4 +522,4 @@ function validasiUser_(data, idKlienValid) {
 
 if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
   nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_, bentrokKlien_: bentrokKlien_, teksKlien_: teksKlien_,
-  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_, masaTugas_: masaTugas_, validasiProfil_: validasiProfil_ };
+  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_, masaTugas_: masaTugas_, validasiProfil_: validasiProfil_, bolehEditCoa_: bolehEditCoa_ };

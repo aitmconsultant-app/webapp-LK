@@ -23,3 +23,6 @@ const blok = index.slice(index.indexOf('function panelInit'), index.indexOf('con
 const kunci = (blok.match(/'([a-z-]+)':/g) || []).map(k => k.slice(1, -2));
 sa.forEach(i => i.panel.forEach(id => assert.ok(kunci.includes(id), 'panel tanpa init: ' + id)));
 console.log('menu.test.js panelInit OK');
+// Staff yang diberi izin edit Master COA melihat menu "Master COA".
+assert.strictEqual(ratakan(menuUntuk_('Staff', true)).find(i => i.id === 'coa').label, 'Master COA');
+console.log('menu.test.js izin COA OK');

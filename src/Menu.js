@@ -3,7 +3,8 @@
  * Item: { id, label, ikon, panel: [id panel], tab?: [label tab] }. Grup: { grup, ikon, isi: [item] }.
  * Panel = fungsi initX lama (lihat panelInit di Index.html). Hak akses tetap dicek di server tiap fungsi.
  */
-function menuUntuk_(role) {
+/** editCoa: Staff yang diberi izin edit Master COA oleh Super Admin (kolom USERS Edit_Master_COA). */
+function menuUntuk_(role, editCoa) {
   const sa = role === 'Super Admin';
   return [
     { id: 'beranda', label: 'Dashboard', ikon: 'dashboard', panel: ['beranda'] },
@@ -14,7 +15,7 @@ function menuUntuk_(role) {
     { grup: 'Penyesuaian', ikon: 'penyesuaian', isi: [
       { id: 'koreksi-fiskal', label: 'Koreksi Fiskal', ikon: 'penyesuaian', panel: ['koreksi-fiskal'] }] },
     { grup: 'Pengaturan', ikon: 'pengaturan', isi: [
-      { id: 'coa', label: sa ? 'Master COA' : 'Daftar COA', ikon: 'pengaturan', panel: ['coa'] }]
+      { id: 'coa', label: sa || editCoa ? 'Master COA' : 'Daftar COA', ikon: 'pengaturan', panel: ['coa'] }]
       .concat(sa ? [{ id: 'kelola-user', label: 'Kelola User', ikon: 'pengaturan', panel: ['kelola-user'] }] : []) }
   ];
 }
