@@ -40,3 +40,6 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   tertimpa versi Transaksi). Diperbaiki + tes namaGlobal.test.js supaya tidak terulang.
 - Master Barang: kode terkunci setelah dibuat (dipakai rumus register). Jenis item MANUFAKTUR: "Bahan baku"/"Barang jadi".
   Import Excel & Unduh format Master Barang belum dibuat.
+- Lupa PIN (disetujui pemilik): kode 6 digit lewat email, bukan link seperti di prototipe. Link akan membuka URL /exec
+  (versi lama) saat diuji di /dev; kode juga aman dari pemindai link email. Kode berlaku 30 menit, sekali pakai, maks 5x salah,
+  jeda 5 menit per email, pesan sama walau email tidak terdaftar. Pemilik (tanpa baris USERS) tetap masuk dengan akun Google.
