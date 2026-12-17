@@ -44,3 +44,20 @@ assert.throws(function () { M.validasiAkunKlien_(Object.assign({}, akun, { sub: 
 assert.throws(function () { M.validasiAkunKlien_(Object.assign({}, akun, { kategori: 'Beban Baru', sub: '' }), ISI); }, /kelompok/);
 
 console.log('masterCoa.test.js OK');
+
+// barisImportCoa_: judul kolom bebas huruf/spasi, baris kosong dilewati, D/Debit/K/Kredit, jenis dipisah koma.
+const imp = M.barisImportCoa_([['Kode', 'Deskripsi', 'Kategori', 'Saldo normal', 'Jenis usaha'],
+  [1103, 'Kas Bank', 'Aset Lancar', 'Debit', 'dagang, jasa'], ['', '', '', '', ''], ['4102', 'Retur', 'Pendapatan', 'kredit', 'SEMUA']]);
+assert.deepStrictEqual(imp, [{ no: 2, kode: '1103', nama: 'Kas Bank', kategori: 'Aset Lancar', saldoNormal: 'D', jenis: ['DAGANG', 'JASA'] },
+  { no: 4, kode: '4102', nama: 'Retur', kategori: 'Pendapatan', saldoNormal: 'K', jenis: ['SEMUA'] }]);
+assert.throws(function () { M.barisImportCoa_([['Nama', 'Kategori'], ['x', 'y']]); }, /Kode.*Deskripsi/);
+assert.throws(function () { M.barisImportCoa_([['Kode', 'Deskripsi']]); }, /tidak ada baris/);
+
+// validasiCoaMassal_: semua lolos -> nilai sheet; kode kembar dengan master atau di dalam daftar -> ditolak semua dengan nomor baris.
+const massal = M.validasiCoaMassal_(imp, ROWS);
+assert.deepStrictEqual(massal.map(function (v) { return v[0]; }), ["'1103", "'4102"]);
+assert.throws(function () { M.validasiCoaMassal_([imp[0], Object.assign({}, imp[1], { kode: '1101' })], ROWS); }, /Baris 4.*1101 sudah ada/);
+assert.throws(function () { M.validasiCoaMassal_([imp[0], Object.assign({}, imp[1], { kode: '1103' })], ROWS); }, /1103 sudah ada/);
+assert.throws(function () { M.validasiCoaMassal_([], ROWS); }, /Tidak ada akun/);
+assert.throws(function () { M.validasiCoaMassal_(new Array(501).fill(imp[0]), ROWS); }, /maksimal 500/);
+console.log('import COA OK');

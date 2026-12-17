@@ -40,8 +40,7 @@ function aturIzinEditCoa(sesi, emailStaff, boleh) {
 
 /** Tambah (data.baris kosong) atau ubah satu akun, termasuk aktif/nonaktif. Mengembalikan daftar terbaru. */
 function simpanCoa(sesi, data) {
-  const u = wajibAktif_(sesi), oleh = u.email;
-  if (!bolehEditCoa_(u)) throw new Error('Akses ditolak: Anda belum diberi izin edit Master COA. Minta Super Admin di halaman Master COA.');
+  const oleh = wajibEditCoa_(sesi).email;
   data = data || {};
   const ma = masterAdmin_();
   const sh = masterCoaSheet_(ma);
@@ -65,6 +64,79 @@ function simpanCoa(sesi, data) {
     lock.releaseLock();
   }
   return daftarCoa(sesi);
+}
+
+// ---------------------------------------------------------------- upload massal
+
+var COA_MASSAL_MAKS = 500;
+
+/** Upload massal tahap 1: file .xlsx (dikonversi lewat Drive, file sementara dibuang) atau .csv -> baris untuk Periksa Input COA. Belum menyimpan. */
+function bacaImportCoa(sesi, file) {
+  wajibEditCoa_(sesi);
+  file = file || {};
+  const nama = String(file.nama || ''), bytes = Utilities.base64Decode(String(file.base64 || ''));
+  if (!bytes.length) throw new Error('File kosong. Pilih ulang file.');
+  if (bytes.length > IMPORT_MAKS_BYTE) throw new Error('Ukuran file melebihi 10 MB.');
+  let rows;
+  if (/\.csv$/i.test(nama)) {
+    const teks = Utilities.newBlob(bytes).getDataAsString(), baris1 = teks.split(/\r?\n/)[0];
+    rows = Utilities.parseCsv(teks, baris1.indexOf(';') !== -1 && baris1.indexOf(',') === -1 ? ';' : ','); // Excel lokal Indonesia memakai ;
+  } else if (/\.xlsx$/i.test(nama)) {
+    const induk = DriveApp.getFileById(masterAdmin_().getId()).getParents();
+    if (!induk.hasNext()) throw new Error('Folder MASTER_ADMIN tidak ditemukan.');
+    const tabs = bacaXlsx_(bytes, induk.next().getId(), Session.getScriptTimeZone());
+    rows = tabs.COA || tabs[Object.keys(tabs)[0]];
+  } else throw new Error('Hanya file Excel .xlsx atau .csv yang diterima.');
+  return barisImportCoa_(rows || []);
+}
+
+/** Upload massal tahap 2: simpan baris yang dicentang. Semua atau tidak sama sekali; tercatat satu baris di _LOG. */
+function simpanCoaMassal(sesi, list) {
+  const u = wajibEditCoa_(sesi);
+  const ma = masterAdmin_(), sh = masterCoaSheet_(ma);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
+  try {
+    const rows = sh.getDataRange().getValues();
+    const nilai = validasiCoaMassal_(Array.isArray(list) ? list : [], rows);
+    sh.getRange(rows.length + 1, 1, nilai.length, 6).setValues(nilai);
+    ma.getSheetByName('_LOG').appendRow([new Date(), u.email, 'tambahCoaMassal', nilai.length + ' akun', '',
+      nilai.map(function (v) { return String(v[0]).replace(/^'/, ''); }).join(', ').slice(0, 40000), 'MASTER_COA']);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return daftarCoa(sesi);
+}
+
+/** Unduh format upload massal (.xlsx): tab PETUNJUK + tab COA berisi judul kolom. File sementara dibuang, tidak disimpan di Drive. */
+function formatCoa(sesi) {
+  wajibEditCoa_(sesi);
+  const temp = SpreadsheetApp.create('_TEMP_Format_Upload_COA');
+  try {
+    temp.getSheets()[0].setName('PETUNJUK').getRange(1, 1, 5, 1).setValues([
+      ['Petunjuk upload massal Master COA'],
+      ['1. Isi tab COA mulai baris 2. Judul kolom (baris 1) jangan diubah.'],
+      ['2. Kode: angka (boleh titik/strip). Saldo normal: D atau K. Jenis usaha: DAGANG, JASA, MANUFAKTUR, atau SEMUA (boleh beberapa, pisahkan koma).'],
+      ['3. Kode yang sudah ada di Master COA ditandai merah saat diperiksa dan tidak disimpan.'],
+      ['4. Setelah Import, data tampil di Periksa Input COA dan BELUM tersimpan sampai klik Simpan yang dicentang.']]);
+    temp.insertSheet('COA').getRange(1, 1, 1, 5).setValues([['Kode', 'Deskripsi', 'Kategori', 'Saldo normal', 'Jenis usaha']])
+      .setFontWeight('bold').setBackground('#D9E2F3');
+    SpreadsheetApp.flush();
+    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Format gagal dibuat (kode ' + res.getResponseCode() + '). Coba lagi.');
+    return { nama: 'Format_Upload_COA.xlsx', isi: Utilities.base64Encode(res.getBlob().getBytes()),
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  } finally {
+    DriveApp.getFileById(temp.getId()).setTrashed(true);
+  }
+}
+
+function wajibEditCoa_(sesi) {
+  const u = wajibAktif_(sesi);
+  if (!bolehEditCoa_(u)) throw new Error('Akses ditolak: Anda belum diberi izin edit Master COA. Minta Super Admin di halaman Master COA.');
+  return u;
 }
 
 function aksesStaffCoa_(ma) {
@@ -190,5 +262,41 @@ function validasiCoa_(data, rows, baris) {
   return ["'" + kode, nama, kategori, saldo, jenis.join(', '), status];
 }
 
-if (typeof module !== 'undefined') module.exports = { barisKeCoa_: barisKeCoa_, validasiCoa_: validasiCoa_, validasiAkunKlien_: validasiAkunKlien_,
+/** Baris file upload (baris 1 = judul, nama kolom bebas huruf/spasi) -> akun; no = nomor baris di file. */
+function barisImportCoa_(rows) {
+  const kunci = function (x) { return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  const judul = (rows[0] || []).map(kunci);
+  const kolom = function (nama) { return nama.map(function (n) { return judul.indexOf(n); }).filter(function (i) { return i !== -1; }).concat(-1)[0]; };
+  const c = { kode: kolom(['kode', 'kodeakun']), nama: kolom(['deskripsi', 'namaakun', 'nama']), kategori: kolom(['kategori']),
+    saldo: kolom(['saldonormal', 'saldo']), jenis: kolom(['jenisusaha', 'jenisusaharelevan', 'jenis']) };
+  if (c.kode === -1 || c.nama === -1) throw new Error('Kolom Kode dan Deskripsi tidak ditemukan di baris pertama file. Pakai Unduh format.');
+  const sel = function (r, i) { return i === -1 || r[i] == null ? '' : String(r[i]).trim(); };
+  const hasil = [];
+  rows.slice(1).forEach(function (r, i) {
+    if (!r.some(function (x) { return String(x == null ? '' : x).trim(); })) return;
+    hasil.push({ no: i + 2, kode: sel(r, c.kode).replace(/^'/, ''), nama: sel(r, c.nama), kategori: sel(r, c.kategori),
+      saldoNormal: sel(r, c.saldo).charAt(0).toUpperCase(), jenis: sel(r, c.jenis).toUpperCase().split(/[,;\/\s]+/).filter(Boolean) });
+  });
+  if (!hasil.length) throw new Error('File tidak ada baris akun di bawah judul kolom.');
+  return hasil;
+}
+
+/** Daftar akun -> nilai 6 kolom. Kode kembar dengan Master COA atau sesama daftar ditolak; satu salah = tidak ada yang disimpan. */
+function validasiCoaMassal_(list, rows) {
+  if (!list.length) throw new Error('Tidak ada akun yang dicentang untuk disimpan.');
+  if (list.length > COA_MASSAL_MAKS) throw new Error('Sekali simpan maksimal ' + COA_MASSAL_MAKS + ' akun. Pecah filenya.');
+  const semua = rows.slice(), hasil = [], salah = [];
+  list.forEach(function (d, i) {
+    try {
+      const v = validasiCoa_(Object.assign({}, d, { status: 'Aktif' }), semua, 0);
+      hasil.push(v); semua.push(v);
+    } catch (e) {
+      salah.push('Baris ' + (d.no || i + 1) + ' (' + String(d.kode || '').trim() + '): ' + e.message);
+    }
+  });
+  if (salah.length) throw new Error(salah.length + ' baris belum benar, belum ada yang disimpan. ' + salah.slice(0, 10).join(' ') + (salah.length > 10 ? ' …' : ''));
+  return hasil;
+}
+
+if (typeof module !== 'undefined') module.exports = { barisImportCoa_: barisImportCoa_, validasiCoaMassal_: validasiCoaMassal_, barisKeCoa_: barisKeCoa_, validasiCoa_: validasiCoa_, validasiAkunKlien_: validasiAkunKlien_,
   kelompokCoa_: kelompokCoa_, barisTerakhirCoa_: barisTerakhirCoa_ };
