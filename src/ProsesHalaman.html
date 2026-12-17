@@ -62,7 +62,7 @@ function initProses(el) {
       t.innerHTML = '<b></b><span></span>'; t.firstChild.textContent = b.nama.slice(0, 3); t.lastChild.textContent = c[1];
       t.setAttribute('aria-pressed', String(m === b.bulan)); t.setAttribute('aria-label', b.nama + ': ' + c[1]);
       t.title = 'Posting: ' + b.proses.status + (b.proses.waktu ? ' (' + b.proses.waktu + ')' : '') + '\nPenyesuaian: ' + b.penyesuaian.status + '\nPeriode: ' + b.periode;
-      t.onclick = function () { $('prBulan').value = b.bulan; gambar(); };
+      t.onclick = function () { $('prBulan').value = b.bulan; $('prBulan').dispatchEvent(new Event('change', { bubbles: true })); }; // Laporan ikut bulan ini
       box.appendChild(t);
     });
     const ubah = D.bulan.filter(berubah).map(function (b) { return b.nama; });

@@ -7,6 +7,8 @@
   .lp-lampu.merah { background: #c62828; }
   .lp-detail { margin: 24px 0 8px; max-width: 900px; }
   .lp-detail summary { cursor: pointer; display: inline-block; padding: 6px 12px; border: 1px solid var(--navy); border-radius: 4px; color: var(--navy); background: #fff; }
+  .lp-detail.merah summary { border-color: #c62828; color: #c62828; font-weight: 600; }
+  .lp-ikut { color: var(--redup); margin: 0 0 10px; }
   .lp-tab { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
   .lp-tab button[aria-pressed="true"], .lp-tab button[aria-pressed="true"]:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
   .lp-lap { background: #fff; padding: 12px; max-width: 1100px; border: 1px solid #ccc; }
@@ -22,10 +24,10 @@
 function initLaporan(el) {
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   el.innerHTML =
-    '<h2>2. Tampilkan Laporan</h2>' +
+    '<h2>2. Tampilkan Laporan</h2><p class="lp-ikut" id="lpIkut" hidden></p>' +
     '<div class="it-grid">' +
-    '<label>Klien <select id="lpKlien"><option value="">Memuat daftar klien...</option></select></label>' +
-    '<label>Periode <select id="lpPeriode"><option value="Tahunan">Tahunan</option>' +
+    '<label id="lpKlienL">Klien <select id="lpKlien"><option value="">Memuat daftar klien...</option></select></label>' +
+    '<label id="lpPeriodeL">Periode <select id="lpPeriode"><option value="Tahunan">Tahunan</option>' +
     BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join('') + '</select></label>' +
     '<label>Format <select id="lpFormat"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
     '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
@@ -33,17 +35,17 @@ function initLaporan(el) {
     '<p><small>Mengubah periode/format juga mengubah tampilan di spreadsheet klien. CALK hanya disertakan pada laporan tahunan.</small></p>' +
     '<div id="lpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div id="lpHasil" hidden>' +
+    '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div>' +
+    // Untuk operator: memastikan rumus antar-laporan cocok. Judulnya merah bila ada yang tidak OK.
+    '<details class="lp-detail" id="lpDetailCek"><summary id="lpCekJudul">Cek kesehatan laporan</summary>' +
+    '<div class="it-wrap"><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
+    '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table></div></details>' +
     '<p id="lpExport" hidden>Unduh laporan yang sedang ditampilkan: ' +
-    '<button type="button" class="tombol-2" data-jenis="xlsx">Excel (.xlsx)</button> ' +
-    '<button type="button" class="tombol-2" data-jenis="pdf">PDF</button><br>' +
+    '<button type="button" class="tombol-2" data-jenis="xlsx">Export Excel</button> ' +
+    '<button type="button" class="tombol-2" data-jenis="pdf">Export PDF</button><br>' +
     'Tampilan akhir (siap cetak/kirim ke klien, hanya angka tanpa rumus): ' +
     '<button type="button" class="tombol" data-jenis="pdf" data-akhir="1">PDF tampilan akhir</button> ' +
-    '<button type="button" class="tombol-2" data-jenis="xlsx" data-akhir="1">Excel tampilan akhir</button></p>' +
-    '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div>' +
-    // Untuk operator: memastikan rumus antar-laporan cocok. Disembunyikan supaya tidak membingungkan pembaca laporan.
-    '<details class="lp-detail" id="lpDetailCek"><summary>Indikator kesehatan laporan (untuk operator)</summary>' +
-    '<div class="it-wrap"><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
-    '<th>Nilai A</th><th>Nilai B</th><th>Status</th></tr></thead><tbody id="lpCek"></tbody></table></div></details></div>';
+    '<button type="button" class="tombol-2" data-jenis="xlsx" data-akhir="1">Excel tampilan akhir</button></p></div>';
 
   const $ = function (id) { return el.querySelector('#' + id); };
   const pesan = $('lpPesan'), tombol = $('lpTampil');
@@ -85,8 +87,10 @@ function initLaporan(el) {
       td.appendChild(s); tr.appendChild(td); cek.appendChild(tr);
     });
     const merah = d.cek.filter(function (c) { return !c.ok; }).length;
+    $('lpCekJudul').textContent = merah ? 'Cek kesehatan: ' + merah + ' tidak OK' : 'Cek kesehatan: semua OK (' + d.cek.length + ')';
+    $('lpDetailCek').classList.toggle('merah', !!merah);
     tampilPesan((d.draft ? 'DRAFT: periode belum Final, laporan & file export bertanda DRAFT (jangan dikirim ke klien sebagai angka final). ' : '') +
-      (merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai (lihat Indikator kesehatan laporan di bagian bawah).' : ''), !merah && !d.draft);
+      (merah ? merah + ' pemeriksaan MERAH: periksa data sumber sebelum laporan dipakai (lihat Cek kesehatan di bawah laporan).' : ''), !merah && !d.draft);
     const tab = $('lpTab'); tab.innerHTML = '';
     const btns = d.laporan.map(function (l, i) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = l.nama;
@@ -129,6 +133,21 @@ function initLaporan(el) {
       });
       pilih.value = dipilih;
     }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).daftarKlienAktif(SESI);
+  }
+  // Satu halaman dengan "1. Pilih & proses": klien & bulan mengikuti pilihan di atas (klien disinkronkan Index).
+  const prBulan = el.closest('.halaman') && el.closest('.halaman').querySelector('#prBulan');
+  function ikut() {
+    $('lpPeriode').value = prBulan.value === '0' ? 'Tahunan' : prBulan.value; $('lpPeriode').onchange();
+    const k = $('lpKlien').selectedOptions[0];
+    $('lpIkut').textContent = 'Klien & bulan mengikuti pilihan di atas: ' + (k && k.value ? k.textContent : 'belum dipilih') + ' · ' +
+      $('lpPeriode').selectedOptions[0].textContent + '.';
+    $('lpHasil').hidden = true; tampil = null;
+  }
+  if (prBulan) {
+    $('lpKlienL').hidden = $('lpPeriodeL').hidden = true; $('lpIkut').hidden = false;
+    prBulan.addEventListener('change', ikut);
+    $('lpKlien').addEventListener('change', ikut);
+    ikut();
   }
   muatDaftarKlien();
   el.addEventListener('klienBaru', muatDaftarKlien);
