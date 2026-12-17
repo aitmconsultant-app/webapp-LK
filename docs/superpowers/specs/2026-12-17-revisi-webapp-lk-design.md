@@ -1,7 +1,7 @@
 # Revisi WebApp LK — spesifikasi (17 Des 2026)
 
-Status: **draf, menunggu persetujuan pemilik.** Menggantikan `2026-12-13-revisi-webapp-lk-design.md`.
-Acuan tampilan: `wireframe-revisi/index.html`. Catatan lengkap tiap layar ada di tooltip wireframe dan berlaku sebagai
+Status: **disetujui pemilik (17 Des 2026).** Menggantikan `2026-12-13-revisi-webapp-lk-design.md`.
+Acuan tampilan dan warna: `wireframe-revisi/hifi.html` (alur dan aturan sama dengan `wireframe-revisi/index.html`). Catatan lengkap tiap layar ada di tooltip wireframe dan berlaku sebagai
 aturan; dokumen ini tidak mengulang semuanya. Angka dan nama di wireframe adalah contoh.
 
 ## Tujuan
@@ -78,11 +78,13 @@ tidak bisa terbit setengah-setengah, `/exec` baru diterbitkan setelah tahap 2 se
 - `/dev` memakai data yang sama dengan versi staf: uji hanya dengan klien dummy.
 - Perlu dari pemilik: contoh Excel, PDF, dan foto asli.
 
-## Belum diputuskan (perlu jawaban pemilik)
-1. **Simpan di Tax Plan** mengunci apa: seluruh 12 bulan (usul: ya, sama dengan Final lalu Kunci setahun) atau hanya
-   bulan yang berubah?
-2. **Terbit bertahap:** setelah tahap 2 staf menerima tampilan baru, fitur yang belum jadi disembunyikan (usul), atau
-   tunggu semua selesai?
+## Keputusan pemilik (17 Des 2026)
+1. **Simpan di Tax Plan** mengunci seluruh 12 bulan tahun itu (sama dengan Final lalu Kunci setahun).
+2. **Terbit bertahap:** setelah tahap 2 staf menerima tampilan baru; fitur yang belum jadi disembunyikan.
+
+## Warna (dari logo TM Consultant)
+Navy `#003C6B`, biru tengah `#004D85` (tombol utama), biru `#114FA2`, silver `#B2B5B8`, latar `#F2F5F8`,
+sidebar `#002B4E` dengan logo putih. Huruf IBM Plex Sans. Kuning = ada perubahan, merah = dobel, hijau = cocok.
 
 ## Diserahkan ke pembangun
 Nama file, bentuk routing, tata letak penyimpanan token reset PIN, angka "sebelum" dan log perubahan.
