@@ -1,0 +1,206 @@
+<style>
+  .dd-baris { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 0 0 12px; }
+  .dd-tab { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+  .dd-tab button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .dd-tabel { border-collapse: collapse; width: 100%; background: #fff; }
+  .dd-tabel th, .dd-tabel td { border-bottom: 1px solid var(--garis); padding: 7px 8px; text-align: left; vertical-align: top; }
+  .dd-tabel th { background: var(--tint); color: var(--navy); }
+  .dd-tabel .n { text-align: right; white-space: nowrap; }
+  .dd-tabel input.n { width: 150px; padding: 5px; }
+  .dd-tabel tr.nonaktif td { color: #888; background: #f6f6f6; }
+  .dd-tabel tr.ubah td { background: #fff8d6; }
+  .dd-tabel .tombol-2 { font-size: 13px; padding: 4px 9px; }
+  .dd-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 14px; }
+  .dd-form h3, .dd-form .penuh { grid-column: 1 / -1; margin: 0; }
+  .dd-kunci { background: #fff3b0; border: 1px solid #c9a227; border-radius: 6px; padding: 10px; margin: 0 0 12px; }
+  .dd-catatan { color: var(--redup); font-size: 14px; }
+</style>
+<script>
+/**
+ * Input › Data Dasar: Saldo Awal, Aset Tetap, Jadwal Penyesuaian (Master Barang ada di Pengaturan).
+ * Semua aturan (akses, bulan Locked, kolom rumus, log) dicek di server: DataDasar.js.
+ */
+function initDataDasar(el) {
+  el.innerHTML =
+    '<div class="dd-baris"><label>Klien <select id="ddKlien"><option value="">Memuat...</option></select></label><b id="ddTahun"></b>' +
+    '<button type="button" class="tombol-2" id="ddMuat">Muat ulang</button></div>' +
+    '<p class="dd-catatan">Semua perubahan tercatat di log. Perubahan yang mengenai bulan Locked ditolak; bulan yang sudah diproses ' +
+    'menjadi "Berubah" dan perlu Proses ulang di Laporan. Kolom rumus template tidak pernah ditimpa.</p>' +
+    '<div class="dd-tab" role="group" aria-label="Data dasar">' +
+    '<button type="button" class="tombol-2" data-tab="saldo">Saldo Awal</button>' +
+    '<button type="button" class="tombol-2" id="ddKeBarang" title="Ada di Pengaturan → Master Barang">Master Barang ↗</button>' +
+    '<button type="button" class="tombol-2" data-tab="aset">Aset Tetap</button>' +
+    '<button type="button" class="tombol-2" data-tab="jadwal">Jadwal Penyesuaian</button></div>' +
+    '<div id="ddPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<div id="ddIsi" hidden>' +
+    // Saldo awal
+    '<div class="kartu" data-panel="saldo"><p class="dd-kunci" id="ddSaldoKunci" hidden>Januari sudah Locked: Saldo Awal terkunci. Minta Super Admin Buka Kembali dulu.</p>' +
+    '<div class="dd-baris"><input id="ddSaldoCari" placeholder="Cari kode atau nama akun" aria-label="Cari akun" style="flex:1;max-width:380px">' +
+    '<span id="ddSaldoTotal"></span></div>' +
+    '<div class="it-wrap"><table class="dd-tabel"><thead><tr><th>Kode</th><th>Nama akun</th><th>Kategori</th><th>Saldo normal</th><th class="n">Saldo awal</th></tr></thead>' +
+    '<tbody id="ddSaldo"></tbody></table></div>' +
+    '<p><button type="button" class="tombol" id="ddSaldoSimpan">Simpan saldo awal</button> <span class="dd-catatan" id="ddSaldoUbah"></span></p></div>' +
+    // Aset tetap
+    '<div class="kartu" data-panel="aset"><p><button type="button" class="tombol" id="ddAsetTambah">+ Tambah aset</button></p>' +
+    '<div class="it-wrap"><table class="dd-tabel"><thead><tr><th>Kode</th><th>Nama aset</th><th>Kelompok</th><th>Tgl perolehan</th><th class="n">Harga perolehan</th>' +
+    '<th class="n">Tarif/th</th><th class="n">Akum. awal</th><th>Akun akum. / beban</th><th></th></tr></thead><tbody id="ddAset"></tbody></table></div>' +
+    '<p class="dd-catatan">Penyusutan garis lurus: per bulan = harga × tarif ÷ 12, mulai bulan perolehan. Aset tidak bisa dihapus/dinonaktifkan di sini ' +
+    '(template tidak punya kolom status); pelepasan aset dicatat lewat jurnal.</p>' +
+    '<form class="dd-form" id="ddAsetForm" hidden><h3 id="ddAsetJudul"></h3>' +
+    '<label class="penuh">Nama aset <input name="nama" required maxlength="100"></label>' +
+    '<label>Kelompok <input name="kelompok" list="ddKelompok" required maxlength="40"></label><datalist id="ddKelompok"></datalist>' +
+    '<label>Kode aset <small>(opsional)</small> <input name="kode" maxlength="20"></label>' +
+    '<label>Tgl perolehan <input name="tgl" type="date" required></label>' +
+    '<label>Harga perolehan <input name="harga" inputmode="decimal" required></label>' +
+    '<label>Tarif penyusutan per tahun (%) <input name="tarifPersen" inputmode="decimal" required placeholder="25"></label>' +
+    '<label>Akum. penyusutan awal <input name="akumAwal" inputmode="decimal" placeholder="0"></label>' +
+    '<label>Akun akumulasi <input name="akum" list="ddAkun" required></label>' +
+    '<label>Akun beban penyusutan <input name="beban" list="ddAkun" required></label>' +
+    '<label class="penuh dd-alasan">Alasan perubahan <input name="alasan" maxlength="200"></label>' +
+    '<p class="penuh"><button class="tombol">Simpan</button> <button type="button" class="tombol-2 dd-batal">Batal</button></p></form></div>' +
+    // Jadwal penyesuaian
+    '<div class="kartu" data-panel="jadwal"><p><button type="button" class="tombol" id="ddJadwalTambah">+ Tambah jadwal</button></p>' +
+    '<div class="it-wrap"><table class="dd-tabel"><thead><tr><th>Jenis</th><th>Uraian</th><th>Debet / Kredit</th><th>Mulai</th><th class="n">Bulan</th>' +
+    '<th class="n">Nilai total</th><th>Status</th><th></th></tr></thead><tbody id="ddJadwal"></tbody></table></div>' +
+    '<p class="dd-catatan">Amortisasi beban dibayar di muka & akrual rutin: Nilai total dibagi rata sejumlah bulan mulai bulan mulai; sisa pembulatan di bulan terakhir.</p>' +
+    '<form class="dd-form" id="ddJadwalForm" hidden><h3 id="ddJadwalJudul"></h3>' +
+    '<label>Jenis <input name="jenis" list="ddJenis" required maxlength="30"></label>' +
+    '<datalist id="ddJenis"><option value="Amortisasi"><option value="Akrual"></datalist>' +
+    '<label class="penuh">Uraian <input name="uraian" required maxlength="100"></label>' +
+    '<label>Akun debet <input name="debet" list="ddAkun" required></label>' +
+    '<label>Akun kredit <input name="kredit" list="ddAkun" required></label>' +
+    '<label>Bulan mulai <input name="mulai" type="month" required></label>' +
+    '<label>Jumlah bulan <input name="jumlahBulan" inputmode="numeric" required></label>' +
+    '<label>Nilai total <input name="nilai" inputmode="decimal" required></label>' +
+    '<label>Status <select name="status"><option>Aktif</option><option>Nonaktif</option></select></label>' +
+    '<label class="penuh dd-alasan">Alasan perubahan <input name="alasan" maxlength="200"></label>' +
+    '<p class="penuh"><button class="tombol">Simpan</button> <button type="button" class="tombol-2 dd-batal">Batal</button></p></form></div>' +
+    '<datalist id="ddAkun"></datalist></div>';
+
+  const $ = function (id) { return el.querySelector('#' + id); };
+  const rp = function (x) { return Number(x || 0).toLocaleString('id-ID'); };
+  const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const tglId = function (s) { const t = String(s).split('-'); return t.length === 3 ? t[2] + '/' + t[1] + '/' + t[0] : s; };
+  let D = null, tab = 'saldo', ubahSaldo = {};
+
+  function pesan(teks, sukses) { const p = $('ddPesan'); p.hidden = !teks; p.textContent = teks || ''; p.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal'); }
+  function tombol(teks, aria, aksi) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tombol-2'; b.textContent = teks; b.setAttribute('aria-label', aria); b.onclick = aksi; return b; }
+  function pilihTabDD(t) {
+    tab = t;
+    el.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tab === t)); });
+    el.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== t; });
+  }
+  // ---- saldo awal
+  function gambarSaldo() {
+    const q = $('ddSaldoCari').value.trim().toLowerCase(), tb = $('ddSaldo'); tb.textContent = '';
+    D.saldo.filter(function (a) { return !q || (a.kode + ' ' + a.nama).toLowerCase().indexOf(q) !== -1; }).forEach(function (a) {
+      const tr = tb.insertRow(); if (a.kode in ubahSaldo) tr.className = 'ubah';
+      [a.kode, a.nama, a.kategori, a.saldoNormal].forEach(function (v) { tr.insertCell().textContent = v; });
+      const td = tr.insertCell(); td.className = 'n';
+      const i = document.createElement('input'); i.className = 'n'; i.inputMode = 'decimal'; i.setAttribute('aria-label', 'Saldo awal ' + a.kode);
+      i.value = a.kode in ubahSaldo ? ubahSaldo[a.kode] : (a.saldoAwal || ''); i.disabled = D.janKunci;
+      i.oninput = function () {
+        const v = i.value.trim();
+        if ((Number(v) || 0) === a.saldoAwal && v !== 'x') delete ubahSaldo[a.kode]; else ubahSaldo[a.kode] = v;
+        tr.className = a.kode in ubahSaldo ? 'ubah' : ''; totalSaldo();
+      };
+      td.appendChild(i);
+    });
+    totalSaldo();
+  }
+  function totalSaldo() {
+    let d = 0, k = 0;
+    D.saldo.forEach(function (a) { const v = Number(a.kode in ubahSaldo ? ubahSaldo[a.kode] : a.saldoAwal) || 0; if (a.saldoNormal === 'K') k += v; else d += v; });
+    $('ddSaldoTotal').textContent = 'Total saldo normal D ' + rp(d) + ' · K ' + rp(k) + (d === k ? ' (seimbang)' : ' (selisih ' + rp(Math.abs(d - k)) + ')');
+    const n = Object.keys(ubahSaldo).length;
+    $('ddSaldoUbah').textContent = n ? n + ' akun diubah, belum disimpan.' : '';
+    $('ddSaldoSimpan').disabled = D.janKunci || !n;
+  }
+  // ---- aset & jadwal
+  function gambarAset() {
+    const tb = $('ddAset'); tb.textContent = '';
+    if (!D.aset.length) { const c = tb.insertRow().insertCell(); c.colSpan = 9; c.textContent = 'Belum ada aset tetap. Klik + Tambah aset.'; }
+    D.aset.forEach(function (a) {
+      const tr = tb.insertRow();
+      [a.kode || '—', a.nama, a.kelompok, tglId(a.tgl)].forEach(function (v) { tr.insertCell().textContent = v; });
+      [rp(a.harga), (Math.round(a.tarif * 10000) / 100).toLocaleString('id-ID') + '%', rp(a.akumAwal)].forEach(function (v) { const c = tr.insertCell(); c.className = 'n'; c.textContent = v; });
+      tr.insertCell().textContent = a.akum + ' / ' + a.beban;
+      tr.insertCell().appendChild(tombol('Edit', 'Edit aset ' + a.nama, function () { bukaForm('Aset', a); }));
+    });
+  }
+  function gambarJadwal() {
+    const tb = $('ddJadwal'); tb.textContent = '';
+    if (!D.jadwal.length) { const c = tb.insertRow().insertCell(); c.colSpan = 8; c.textContent = 'Belum ada jadwal penyesuaian. Klik + Tambah jadwal.'; }
+    D.jadwal.forEach(function (j) {
+      const tr = tb.insertRow(); if (j.status === 'Nonaktif') tr.className = 'nonaktif';
+      const t = j.mulai.split('-');
+      [j.jenis, j.uraian, j.debet + ' / ' + j.kredit, t.length > 1 ? BLN[+t[1] - 1] + ' ' + t[0] : j.mulai].forEach(function (v) { tr.insertCell().textContent = v; });
+      [j.jumlahBulan, rp(j.nilai)].forEach(function (v) { const c = tr.insertCell(); c.className = 'n'; c.textContent = v; });
+      tr.insertCell().textContent = j.status;
+      tr.insertCell().appendChild(tombol('Edit', 'Edit jadwal ' + j.uraian, function () { bukaForm('Jadwal', j); }));
+    });
+  }
+  /** jenis = 'Aset' | 'Jadwal'; x = baris yang diedit (null = tambah). */
+  function bukaForm(jenis, x) {
+    const f = $('dd' + jenis + 'Form'); f.reset(); f.hidden = false; f.dataset.baris = x ? x.baris : ''; f.dataset.lama = x ? (x.nama || x.uraian) : '';
+    $('dd' + jenis + 'Judul').textContent = (x ? 'Edit ' : 'Tambah ') + (jenis === 'Aset' ? 'aset' + (x ? ' ' + x.nama : '') : 'jadwal penyesuaian');
+    f.querySelector('.dd-alasan').hidden = !x; f.elements.alasan.required = !!x;
+    if (x) Object.keys(x).forEach(function (k) { if (f.elements[k]) f.elements[k].value = x[k]; });
+    if (x && jenis === 'Aset') f.elements.tarifPersen.value = Math.round(x.tarif * 10000) / 100;
+    if (x && jenis === 'Jadwal') f.elements.mulai.value = x.mulai.slice(0, 7);
+    f.scrollIntoView({ block: 'nearest' }); f.elements[0].focus(); pesan('');
+  }
+  function kirimForm(jenis, fn, ev) {
+    ev.preventDefault();
+    const f = $('dd' + jenis + 'Form'), data = {}, btn = f.querySelector('.tombol');
+    Array.prototype.forEach.call(f.elements, function (i) { if (i.name) data[i.name] = i.value; });
+    data.baris = Number(f.dataset.baris) || 0; data[jenis === 'Aset' ? 'namaLama' : 'uraianLama'] = f.dataset.lama;
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(function (d) { btn.disabled = false; f.hidden = true; terima(d); pesan('Tersimpan.', true); })
+      .withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); })[fn](SESI, $('ddKlien').value, data);
+  }
+  function terima(d) {
+    D = d; ubahSaldo = {};
+    $('ddTahun').textContent = 'Tahun buku ' + d.tahun; $('ddIsi').hidden = false; $('ddSaldoKunci').hidden = !d.janKunci;
+    const dl = $('ddAkun'); dl.textContent = '';
+    d.akun.forEach(function (a) { const o = document.createElement('option'); o.value = a.kode; o.label = a.kode + ' ' + a.nama; dl.appendChild(o); });
+    const kl = $('ddKelompok'); kl.textContent = '';
+    d.kelompokAset.concat(d.aset.map(function (a) { return a.kelompok; })).filter(function (k, i, a) { return k && a.indexOf(k) === i; })
+      .forEach(function (k) { const o = document.createElement('option'); o.value = k; kl.appendChild(o); });
+    gambarSaldo(); gambarAset(); gambarJadwal(); pilihTabDD(tab);
+  }
+  function muat() {
+    $('ddIsi').hidden = true; D = null; pesan('');
+    if (!$('ddKlien').value) return;
+    pesan('Memuat data dasar...', true);
+    google.script.run.withSuccessHandler(function (d) { pesan(''); terima(d); })
+      .withFailureHandler(function (e) { pesan(e.message, false); }).dataDasar(SESI, $('ddKlien').value);
+  }
+  function muatKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      const s = $('ddKlien'), lama = s.value; s.textContent = '';
+      s.appendChild(new Option('Pilih klien', ''));
+      list.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
+      if (lama) s.value = lama;
+    }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarKlienAktif(SESI);
+  }
+  el.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { pilihTabDD(b.dataset.tab); }; });
+  el.querySelectorAll('.dd-batal').forEach(function (b) { b.onclick = function () { b.closest('form').hidden = true; pesan(''); }; });
+  $('ddKeBarang').onclick = function () { bukaHalaman('master-barang'); };
+  $('ddKlien').onchange = muat; $('ddMuat').onclick = muat;
+  $('ddSaldoCari').oninput = function () { if (D) gambarSaldo(); };
+  $('ddSaldoSimpan').onclick = function () {
+    const btn = this, list = Object.keys(ubahSaldo).map(function (k) { return { kode: k, saldo: ubahSaldo[k] }; });
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(function (d) { terima(d); pesan(list.length + ' saldo awal tersimpan.', true); })
+      .withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).simpanSaldoAwal(SESI, $('ddKlien').value, list);
+  };
+  $('ddAsetTambah').onclick = function () { bukaForm('Aset', null); };
+  $('ddJadwalTambah').onclick = function () { bukaForm('Jadwal', null); };
+  $('ddAsetForm').onsubmit = function (ev) { kirimForm('Aset', 'simpanAset', ev); };
+  $('ddJadwalForm').onsubmit = function (ev) { kirimForm('Jadwal', 'simpanJadwal', ev); };
+  el.addEventListener('klienBaru', muatKlien);
+  pilihTabDD('saldo');
+  muatKlien();
+}
+</script>
