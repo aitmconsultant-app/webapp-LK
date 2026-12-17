@@ -4,15 +4,41 @@
   <meta charset="utf-8">
   <base target="_top">
   <style>
-    nav { display: flex; flex-wrap: wrap; background: var(--navy); }
-    nav button { background: none; border: 0; color: #fff; padding: 14px 16px; font-size: 15px; cursor: pointer; }
-    nav button[aria-current="page"] { background: var(--biru-tengah); font-weight: bold; }
-    main { padding: 24px 16px; }
-    section[hidden] { display: none; }
-    label { display: grid; gap: 4px; font-weight: bold; }
-    input, select { padding: 8px; font-size: 15px; border: 1px solid #aaa; border-radius: 4px; }
-    .masuk { max-width: 420px; margin: 40px auto; padding: 0 16px; }
-    .masuk form { display: grid; gap: 12px; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 16px; }
+    [hidden] { display: none !important; }
+    label { display: grid; gap: 4px; font-weight: 500; }
+    /* Kerangka: sidebar kiri, halaman di kanan. Di HP sidebar disembunyikan dan dibuka lewat tombol menu. */
+    #app { display: flex; min-height: 100vh; }
+    #sidebar { width: 244px; flex: none; position: sticky; top: 0; height: 100vh; overflow: auto; box-sizing: border-box;
+      background: var(--sidebar); color: #cfdced; display: flex; flex-direction: column; padding: 20px 14px; }
+    #sidebar .logo { height: 46px; margin: 0 6px 14px; background: var(--logo-putih) left center / contain no-repeat; }
+    #sidebar .app { font-size: 12px; color: #a9c0d8; padding: 0 8px 14px; margin-bottom: 12px; border-bottom: 1px solid #ffffff1f; }
+    #sidebar button, #sidebar summary { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; background: none;
+      border: 0; color: inherit; font: inherit; text-align: left; padding: 10px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; }
+    #sidebar button:hover, #sidebar summary:hover { background: #ffffff14; }
+    #sidebar button[aria-current="page"] { background: #fff; color: var(--navy); font-weight: 600; }
+    #sidebar details button { padding-left: 38px; font-size: 14px; }
+    #sidebar summary { list-style: none; } #sidebar summary::-webkit-details-marker { display: none; }
+    #sidebar summary::after { content: "\25BE"; margin-left: auto; font-size: 11px; }
+    #sidebar details:not([open]) summary::after { transform: rotate(-90deg); }
+    #sidebar svg { flex: none; }
+    #sidebar .saya { margin-top: auto; border-top: 1px solid #ffffff1f; padding: 12px 10px 0; }
+    #sidebar .saya b { display: block; color: #fff; } #sidebar .saya small { color: #a9c0d8; }
+    #sidebar .saya button { padding: 6px 0; margin-top: 6px; color: #fff; text-decoration: underline; }
+    #topbar { display: none; }
+    #konten { flex: 1; min-width: 0; max-width: 1140px; padding: 24px 36px 56px; box-sizing: border-box; }
+    #konten > .halaman > h1 { font-size: 26px; margin: 0 0 18px; }
+    .panel + .panel { margin-top: 28px; }
+    @media (max-width: 760px) {
+      #app { display: block; }
+      #sidebar { position: fixed; z-index: 30; left: 0; top: 0; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px #0004; }
+      body.menu-buka #sidebar { transform: none; }
+      #topbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; background: var(--sidebar); color: #fff; padding: 8px 12px; }
+      #topbar button { background: none; border: 0; color: #fff; font-size: 22px; padding: 4px 8px; cursor: pointer; }
+      #konten { padding: 14px 14px 40px; }
+    }
+    .masuk { max-width: 420px; margin: 7vh auto 0; padding: 0 16px; }
+    .masuk form { display: grid; gap: 12px; background: #fff; border: 1px solid var(--garis); border-radius: 12px; padding: 24px; box-shadow: 0 16px 48px #002b4e1f; }
+    .masuk form::before { content: ""; height: 52px; background: var(--logo) left center / contain no-repeat; }
     .masuk-pesan { margin-top: 12px; padding: 12px; border-radius: 4px; background: #fbe4e4; border: 1px solid #b33; }
     /* Judul + ikon (i): keterangan muncul saat disorot/diklik (pasangInfo) */
     .judul-info { display: flex; align-items: center; gap: 10px; position: relative; }
@@ -30,7 +56,6 @@
     .form-baris .tombol, .form-baris .tombol-2 { min-width: 160px; }
     .kotak-file { max-width: 900px; margin: 16px 0; padding: 4px 20px 14px; border: 1px solid #222; background: #fff; }
     @media (max-width: 640px) { .form-baris { grid-template-columns: 1fr; gap: 6px; } }
-    nav .siapa { margin-left: auto; color: #dbe6f3; padding: 14px 8px; font-size: 14px; align-self: center; }
   </style>
   <?!= include_('Logo') ?>
   <?!= include_('Tema') ?>
@@ -66,12 +91,18 @@
     </form>
     <div id="gantiPesan" class="masuk-pesan" role="alert" hidden></div>
   </div>
-  <nav id="menu"></nav>
-  <main id="konten"></main>
+  <div id="app" hidden>
+    <aside id="sidebar" aria-label="Menu utama"><div class="logo" role="img" aria-label="TM Consultant, Tax &amp; Management"></div>
+      <div class="app">WebApp LK · Laporan Keuangan</div><nav id="menu"></nav>
+      <div class="saya"><b id="sayaNama"></b><small id="sayaRole"></small><button type="button" id="keluar" hidden>Keluar</button></div></aside>
+    <div style="flex:1;min-width:0">
+      <header id="topbar"><button type="button" id="bukaMenu" aria-label="Buka menu" aria-controls="sidebar">&#9776;</button><b>WebApp LK</b></header>
+      <main id="konten"></main>
+    </div>
+  </div>
   <script>
-    let SESI = '';
-    let MENU = []; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
-    const nav = document.getElementById('menu');
+    let SESI = ''; // token sesi dari login(); ikut di setiap google.script.run (cek izin di server)
+    const nav = document.getElementById('menu'), app = document.getElementById('app');
     /** Langsung unduh isi file (base64) dari server; tidak butuh akses Drive akun Google pengguna. Lokasi simpan mengikuti setelan browser. */
     function unduhFile(r) {
       const bytes = Uint8Array.from(atob(r.isi), function (c) { return c.charCodeAt(0); });
@@ -94,7 +125,7 @@
 
     let PIN_AWAL = null; // { email, pin } selama form ganti PIN tampil
     function tampilMasuk(pesan) {
-      nav.textContent = ''; main.textContent = '';
+      nav.textContent = ''; main.textContent = ''; app.hidden = true;
       PIN_AWAL = null; document.getElementById('ganti').hidden = true;
       document.getElementById('masuk').hidden = false;
       document.getElementById('masukKirim').disabled = false;
@@ -125,56 +156,106 @@
       }).withFailureHandler(function (e) { gagal(e.message); }).gantiPin(PIN_AWAL.email, PIN_AWAL.pin, p1.value);
     };
 
+    /** Panel = halaman lama (fungsi initX). Kunci sama dengan id panel di menuUntuk_ (src/Menu.js). */
+    function panelInit(info) {
+      return {
+        'beranda': function (el) { initBeranda(el, bukaKlien); },
+        'klien': initKlien,
+        'input-transaksi': function (el) { initInputTransaksi(el, bukaKlien); },
+        'import-excel': initImportExcel,
+        'proses': initProses,
+        'laporan': initLaporan,
+        'koreksi-fiskal': initKoreksi,
+        'coa': function (el) { initMasterCoa(el, info.role === 'Super Admin'); },
+        'kelola-user': initKelolaUser
+      };
+    }
+    const IKON = {
+      dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+      klien: '<path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6"/>',
+      input: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+      laporan: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+      penyesuaian: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+      pengaturan: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+    };
+    const ikon = function (n) { return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IKON[n] || '') + '</svg>'; };
+    function el(tag, sifat, html) { const e = document.createElement(tag); Object.assign(e, sifat || {}); if (html) e.innerHTML = html; return e; }
+
     function mulai(info) {
       SESI = info.sesi; simpanSesi(info.sesi);
       document.getElementById('masuk').hidden = true;
       document.getElementById('masukPin').value = '';
-      nav.textContent = ''; main.textContent = '';
-      MENU = ['Beranda', 'Klien', 'Input Transaksi', 'Import Excel', 'Proses', 'Koreksi Fiskal', 'Laporan', info.role === 'Super Admin' ? 'Master COA' : 'Daftar COA'].concat(info.role === 'Super Admin' ? ['Kelola User'] : []);
-      MENU.forEach(function (nama, i) {
-        const btn = document.createElement('button');
-        btn.textContent = nama;
-        btn.onclick = function () { buka(i); };
-        if (nama === 'Import Excel') btn.hidden = true; // dibuka dari Input Transaksi > Opsi input: Excel
-        nav.appendChild(btn);
-        main.appendChild(document.createElement('section'));
+      nav.textContent = ''; main.textContent = ''; app.hidden = false;
+      document.getElementById('sayaNama').textContent = info.nama;
+      document.getElementById('sayaRole').textContent = info.email + ' · ' + info.role;
+      document.getElementById('keluar').hidden = !!info.pemilik; // pemilik dikenali dari akun Google, Keluar tidak berguna
+      const init = panelInit(info);
+      info.menu.forEach(function (x) {
+        if (!x.grup) return nav.appendChild(tombolMenu(x, true));
+        const d = el('details'); d.appendChild(el('summary', {}, ikon(x.ikon) + x.grup));
+        x.isi.forEach(function (i) { d.appendChild(tombolMenu(i, false)); });
+        nav.appendChild(d);
       });
-      const siapa = document.createElement('span'); siapa.className = 'siapa';
-      siapa.textContent = info.nama + ' (' + info.role + ')';
-      nav.appendChild(siapa);
-      if (!info.pemilik) {
-        const keluar = document.createElement('button'); keluar.textContent = 'Keluar';
-        keluar.onclick = function () { google.script.run.logout(SESI); SESI = ''; simpanSesi(''); tampilMasuk(''); };
-        nav.appendChild(keluar);
-      }
-      initBeranda(main.children[0], bukaKlien);
-      initKlien(main.children[1]);
-      initInputTransaksi(main.children[2], bukaKlien);
-      initImportExcel(main.children[3]);
-      initProses(main.children[4]);
-      initKoreksi(main.children[5]);
-      initLaporan(main.children[6]);
-      initMasterCoa(main.children[7], info.role === 'Super Admin');
-      if (info.role === 'Super Admin') initKelolaUser(main.children[8]);
-      buka(0);
+      info.menu.forEach(function (x) { (x.isi || [x]).forEach(function (i) { halaman(i, init); }); });
+      bukaHalaman(info.menu[0].id);
     }
-    function buka(idx) {
-      nav.querySelectorAll('button').forEach(function (b, i) {
-        if (i === (MENU[idx] === 'Import Excel' ? MENU.indexOf('Input Transaksi') : idx)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    function tombolMenu(i, berIkon) {
+      const b = el('button', { type: 'button' }, (berIkon ? ikon(i.ikon) : '') + i.label);
+      b.dataset.item = i.id; b.onclick = function () { bukaHalaman(i.id); };
+      return b;
+    }
+    /** Satu halaman (dipasang ke main): judul, tab bila ada, lalu panel-panelnya (bertumpuk bila tanpa tab). */
+    function halaman(i, init) {
+      const h = el('div', { className: 'halaman' }); h.dataset.item = i.id; h.hidden = true;
+      main.appendChild(h); // halaman lama mencari elemennya lewat document, jadi harus sudah terpasang sebelum init
+      h.appendChild(el('h1', { textContent: i.label }));
+      const bar = i.tab ? h.appendChild(el('div', { className: 'tab-bar', role: 'tablist' })) : null;
+      i.panel.forEach(function (id, n) {
+        const p = el('div', { className: 'panel' }); p.dataset.panel = id;
+        if (bar) {
+          const t = el('button', { type: 'button', textContent: i.tab[n] }); t.setAttribute('role', 'tab'); t.dataset.tab = id;
+          t.onclick = function () { pilihTab(h, id); };
+          bar.appendChild(t); p.hidden = n > 0; t.setAttribute('aria-selected', String(n === 0));
+        }
+        h.appendChild(p);
+        init[id](p);
       });
-      // Hanya section halaman (anak langsung main): halaman boleh memakai <section> di dalamnya.
-      Array.prototype.forEach.call(main.children, function (s, i) { s.hidden = i !== idx; });
+      // Klien sama dalam satu halaman: memilih klien di satu panel ikut memilihnya di panel lain.
+      h.addEventListener('change', function (e) {
+        if (!e.target.matches('select[id$="Klien"]')) return;
+        h.querySelectorAll('select[id$="Klien"]').forEach(function (s) { pilihKlien(s, e.target.value); });
+      });
+      return h;
     }
-    /** Pintasan dari Beranda (nama halaman, bukan nomor urut): buka halaman lalu pilih klien di dropdown-nya bila sudah termuat. */
-    function bukaKlien(namaHalaman, idKlien) {
-      const idx = MENU.indexOf(namaHalaman);
-      if (idx === -1) return;
-      buka(idx);
-      const pilih = main.children[idx].querySelector('select[id$="Klien"]');
-      if (!pilih || !Array.prototype.some.call(pilih.options, function (o) { return o.value === idKlien; })) return;
-      pilih.value = idKlien;
-      pilih.dispatchEvent(new Event('change'));
+    function pilihTab(h, id) {
+      h.querySelectorAll('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.tab === id)); });
+      h.querySelectorAll(':scope > .panel').forEach(function (p) { p.hidden = p.dataset.panel !== id; });
     }
+    function pilihKlien(s, idKlien) {
+      if (s.value === idKlien || !Array.prototype.some.call(s.options, function (o) { return o.value === idKlien; })) return;
+      s.value = idKlien; s.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function bukaHalaman(id) {
+      // Hanya wadah halaman (anak langsung main): halaman boleh memakai <section> di dalamnya.
+      main.querySelectorAll(':scope > .halaman').forEach(function (h) { h.hidden = h.dataset.item !== id; });
+      nav.querySelectorAll('button').forEach(function (b) {
+        if (b.dataset.item === id) { b.setAttribute('aria-current', 'page'); const d = b.closest('details'); if (d) d.open = true; }
+        else b.removeAttribute('aria-current');
+      });
+      document.body.classList.remove('menu-buka');
+    }
+    /** Pintasan (mis. dari Dashboard): buka halaman yang memuat panel itu, pilih tabnya, lalu pilih klien bila sudah termuat. */
+    function bukaKlien(idPanel, idKlien) {
+      const p = main.querySelector('.panel[data-panel="' + idPanel + '"]');
+      if (!p) return;
+      const h = p.closest('.halaman');
+      bukaHalaman(h.dataset.item);
+      if (h.querySelector('[data-tab]')) pilihTab(h, idPanel);
+      const s = p.querySelector('select[id$="Klien"]');
+      if (s) pilihKlien(s, idKlien);
+    }
+    document.getElementById('bukaMenu').onclick = function () { document.body.classList.toggle('menu-buka'); };
+    document.getElementById('keluar').onclick = function () { google.script.run.logout(SESI); SESI = ''; simpanSesi(''); tampilMasuk(''); };
     // Pemilik dikenali langsung; staf memulihkan sesi dari tab ini, atau melihat form masuk.
     google.script.run.withSuccessHandler(mulai).withFailureHandler(function () { simpanSesi(''); tampilMasuk(''); }).sesiSaya(ambilSesi());
   </script>
