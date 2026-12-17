@@ -114,7 +114,15 @@ function initInputTransaksi(el, bukaHalaman) {
   muatDaftarKlien();
   document.addEventListener('klienBaru', muatDaftarKlien); // dikirim halaman Klien setelah buatKlienBaru sukses
 
-  $('itKlien').onchange = function () { muat(true); };
+  // Klien bisa berganti dari tab Import Excel (sinkron di Index): tanya dulu bila antrean/draft nota belum disimpan.
+  let klienIt = '';
+  $('itKlien').onchange = function () {
+    if (this.value === klienIt) return;
+    if ((ANTRE.length || OCR) && !confirm('Antrean/draft nota yang belum disimpan akan dibuang. Lanjutkan?')) {
+      this.value = klienIt; this.dispatchEvent(new Event('change', { bubbles: true })); return; // kembalikan juga di tab lain
+    }
+    klienIt = this.value; muat(true);
+  };
   function muat(gantiKlien) {
     const id = $('itKlien').value;
     if (gantiKlien) { DATA = null; resetAntre(); buangDraft(); f.hidden = true; $('itCari').hidden = true; $('itOcr').hidden = true; $('itJenis').disabled = true; pesan(); }
