@@ -28,4 +28,15 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
    setelah 1–7, masing-masing dengan rencana kecil sendiri.
 
 ## Catatan keputusan
-(diisi tiap langkah)
+- Dashboard: "Tertinggal" = bulan yang sudah lewat (bulan berjalan tidak dihitung) dikurangi bulan Final/Locked berurutan dari Januari.
+  Perlu proses ulang = bulan berstatus "Ada perubahan setelah diproses". Staff: tanpa User aktif & saringan PIC.
+- Profil Saya: dibuka dari kartu profil (sidebar) / avatar (HP), tidak ada di menu. Pemilik tidak punya baris USERS:
+  profilnya hanya lihat, tanpa Ganti PIN. Ganti PIN memakai gantiPin lama (PIN lama wajib) dan memberi sesi baru.
+- Riwayat PIC: "Lama" menghitung bulan mulai dan bulan selesai. Staff melihat nama PIC sebelumnya (tanpa email).
+- Kelola User: Super Admin bisa ubah nama user; Nonaktifkan/Aktifkan dari Daftar user (simpanUser yang sama).
+- Izin edit Master COA per Staff disimpan di USERS kolom 13–14 (ujung kanan), tercatat di _LOG. Tombol Edit COA juga
+  tampil untuk Staff bila akses "tambah akun ke COA klien" dibuka, karena kartu itu ada di halaman Edit COA.
+- Temuan saat bekerja: nama fungsi global bentrok (validasiProfil_ baru vs profil klien; angka_ lama di LaporanAkhir
+  tertimpa versi Transaksi). Diperbaiki + tes namaGlobal.test.js supaya tidak terulang.
+- Master Barang: kode terkunci setelah dibuat (dipakai rumus register). Jenis item MANUFAKTUR: "Bahan baku"/"Barang jadi".
+  Import Excel & Unduh format Master Barang belum dibuat.
