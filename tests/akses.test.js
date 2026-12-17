@@ -41,7 +41,7 @@ assert.strictEqual(A.nilaiLogin_(Object.assign({}, staf, { gagal: 0, kunciSampai
 assert.strictEqual(A.validasiEmail_(' Staf.Baru@Gmail.COM '), 'staf.baru@gmail.com');
 ['', 'staf', 'a@b', 'a b@c.com', 'a@b.com,c@d.com'].forEach((e) => assert.throws(() => A.validasiEmail_(e), /Format email/));
 const valid = ['KLN-1', 'KLN-2'];
-assert.deepStrictEqual(A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: ['KLN-1', 'KLN-1'] }, valid), { role: 'Staff', status: 'Aktif', klien: ['KLN-1'] });
+assert.deepStrictEqual(A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: ['KLN-1', 'KLN-1'] }, valid), { role: 'Staff', status: 'Aktif', klien: ['KLN-1'], nama: '' });
 assert.deepStrictEqual(A.validasiUser_({ role: 'Super Admin', status: 'Aktif', klien: ['KLN-1'] }, valid).klien, []);
 assert.throws(() => A.validasiUser_({ role: 'Admin', status: 'Aktif' }, valid), /Role harus/);
 assert.throws(() => A.validasiUser_({ role: 'Staff', status: 'Pending' }, valid), /Status harus/);
@@ -79,3 +79,8 @@ const ext = [[], ['x@a.id', 'X', 'Staff', 'Aktif', '', 'h', 0, '', false, '0812'
 assert.strictEqual(A.cariUser_(ext, 'x@a.id').hp, '0812');
 assert.strictEqual(A.cariUser_(ext, 'x@a.id').pinDiganti.getDate(), 3);
 console.log('akses.test.js profil OK');
+// Super Admin boleh ubah nama user lewat simpanUser: nama ikut divalidasi (opsional, kosong = tidak diubah).
+assert.strictEqual(A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: [], nama: '  Admin   B ' }, []).nama, 'Admin B');
+assert.strictEqual(A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: [] }, []).nama, '');
+assert.throws(() => A.validasiUser_({ role: 'Staff', status: 'Aktif', klien: [], nama: 'x'.repeat(101) }, []), /maksimal 100/);
+console.log('akses.test.js nama OK');

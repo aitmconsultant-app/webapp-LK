@@ -242,8 +242,9 @@ function simpanUser(sesi, emailUser, data) {
   return ubahUser_(oleh, emailUser, 'simpanUser', function (sh, u, rows, ma) {
     cekBentrok_(rows, u.email, baru.klien);
     sh.getRange(u.baris, 3, 1, 3).setValues([[baru.role, baru.status, teksKlien_(baru.klien, u.sejak, bulanIni_())]]);
+    if (baru.nama && baru.nama !== u.nama) sh.getRange(u.baris, 2).setValue(teksAman_(baru.nama)); // kosong = nama tidak diubah
     catatRiwayat_(ma, u.email, u.klien, u.sejak, baru.klien, oleh);
-    return { lama: { role: u.role, status: u.status, klien: u.klien }, baru: baru, alasan: 'Role/status/klien diubah' };
+    return { lama: { nama: u.nama, role: u.role, status: u.status, klien: u.klien }, baru: baru, alasan: 'Nama/role/status/klien diubah' };
   });
 }
 
@@ -508,7 +509,9 @@ function validasiUser_(data, idKlienValid) {
     .filter(function (x, i, a) { return a.indexOf(x) === i; });
   const asing = klien.filter(function (x) { return idKlienValid.indexOf(x) === -1; });
   if (asing.length) throw new Error('Klien tidak dikenal: ' + asing.join(', ') + '. Muat ulang halaman.');
-  return { role: role, status: status, klien: role === 'Super Admin' ? [] : klien };
+  const nama = String(data.nama || '').trim().replace(/\s+/g, ' ');
+  if (nama.length > 100) throw new Error('Nama maksimal 100 karakter.');
+  return { role: role, status: status, klien: role === 'Super Admin' ? [] : klien, nama: nama };
 }
 
 if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
