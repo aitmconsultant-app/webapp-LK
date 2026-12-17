@@ -137,7 +137,7 @@ function kolomAkhir_(tab, p) {
   return [3, 4].filter(function (c) { return k[c]; }).map(function (c) { return c - 1; });
 }
 
-function angka_(x) { return typeof x === 'number' && isFinite(x) ? x : (x === '' || x == null ? null : (isFinite(Number(x)) && String(x).trim() !== '' ? Number(x) : null)); }
+function angkaSel_(x) { return typeof x === 'number' && isFinite(x) ? x : (x === '' || x == null ? null : (isFinite(Number(x)) && String(x).trim() !== '' ? Number(x) : null)); }
 
 /**
  * Baris laporan biasa (judul baris 1-3, header baris 5, isi baris 6+): kolom B = uraian, kolom angka = kolom.
@@ -149,7 +149,7 @@ function barisAkhir_(v, b, kolom, awal, akhir) {
   for (let r = awal == null ? 5 : awal; r < (akhir == null ? v.length : akhir); r++) {
     const teks = String(v[r][1] == null ? '' : v[r][1]).trim(), tebal = !!(b[r] && b[r][1]);
     if (/KONTROL/i.test(teks)) continue;
-    const nilai = kolom.map(function (c) { return angka_(v[r][c]); });
+    const nilai = kolom.map(function (c) { return angkaSel_(v[r][c]); });
     const adaAngka = nilai.some(function (n) { return n !== null; }), nol = nilai.every(function (n) { return !n; });
     if (!teks) { if (out.length && out[out.length - 1].gaya !== 'kosong') out.push({ gaya: 'kosong' }); continue; }
     let gaya = !adaAngka ? (tebal ? 'kepala' : 'teks') : !tebal ? 'rinci' : /^(JUMLAH|TOTAL BEBAN|BARANG TERSEDIA|JUMLAH YANG|HARGA PEROLEHAN)/i.test(teks) ? 'jumlah' : 'total';
@@ -300,7 +300,7 @@ function halamanAset_(v, p, profil) {
   sel.pop();
   tinggi.push([sel.length, 42]);
   sel.push(kepala.map(function (k) { return { v: k, b: true, al: 'center', wrap: true, bg: '#D9D9D9', kotak: true }; }));
-  const jumlah = function (rows) { return kolomAngka.map(function (c) { return rows.reduce(function (s, r) { return s + (angka_(r[c]) || 0); }, 0); }); };
+  const jumlah = function (rows) { return kolomAngka.map(function (c) { return rows.reduce(function (s, r) { return s + (angkaSel_(r[c]) || 0); }, 0); }); };
   const barisTotal = function (teks, n) {
     return [{ v: teks, b: true, al: 'center', gabung: 4, kotak: true, bt: 'tipis', bb: 'ganda' }, null, null, null]
       .concat(n.map(function (x) { return { v: x, rp: true, b: true, kotak: true, bb: 'ganda' }; }));
@@ -310,8 +310,8 @@ function halamanAset_(v, p, profil) {
       const tgl = /^(\d{4})-(\d{2})/.exec(String(r[6] || ''));
       sel.push([{ v: i + 1, al: 'center', kotak: true }, { v: String(r[5]).toUpperCase(), kotak: true },
         { v: tgl ? AKHIR_BLN3[Number(tgl[2]) - 1] + '-' + tgl[1].slice(2) : '', al: 'center', kotak: true },
-        { v: angka_(r[7]) == null ? '' : angka_(r[7]), pct: true, al: 'center', kotak: true }]
-        .concat(kolomAngka.map(function (c) { return { v: angka_(r[c]) == null ? 0 : angka_(r[c]), rp: true, kotak: true }; })));
+        { v: angkaSel_(r[7]) == null ? '' : angkaSel_(r[7]), pct: true, al: 'center', kotak: true }]
+        .concat(kolomAngka.map(function (c) { return { v: angkaSel_(r[c]) == null ? 0 : angkaSel_(r[c]), rp: true, kotak: true }; })));
     });
     sel.push(barisTotal('TOTAL ' + g, jumlah(per[g])));
   });
@@ -324,7 +324,7 @@ function halamanAset_(v, p, profil) {
  * Angsuran dibulatkan ke atas ke ratusan rupiah, seperti contoh (1.702.608 -> 1.702.700).
  */
 function halamanPph25_(v, profil) {
-  const cari = function (pola) { for (let r = 0; r < v.length; r++) if (pola.test(String(v[r][1] || ''))) return angka_(v[r][2]) || 0; return null; };
+  const cari = function (pola) { for (let r = 0; r < v.length; r++) if (pola.test(String(v[r][1] || ''))) return angkaSel_(v[r][2]) || 0; return null; };
   const laba = cari(/^Laba Kena Pajak Pembulatan/i), terutang = cari(/^PPh Badan Terutang/i), dasar = cari(/^Dasar PPh Terutang/i);
   if (laba === null || terutang === null || dasar === null) return null;
   const k22 = cari(/^Kredit Pajak PPh Pasal 22/i) || 0, k23 = cari(/^Kredit Pajak PPh Pasal 23/i) || 0;
@@ -355,7 +355,7 @@ function halamanCalk_(v, b, periode, profil) {
   const sel = [], tinggi = [], lebar = 4;
   kopAkhir_(sel, tinggi, '', (profil.draft ? TANDA_DRAFT : '') + 'CATATAN ATAS LAPORAN KEUANGAN', periode, lebar);
   for (let r = 5; r < v.length; r++) {
-    const no = String(v[r][0] || '').trim(), teks = String(v[r][1] == null ? '' : v[r][1]).trim(), n = angka_(v[r][2]), tebal = !!(b[r] && b[r][1]);
+    const no = String(v[r][0] || '').trim(), teks = String(v[r][1] == null ? '' : v[r][1]).trim(), n = angkaSel_(v[r][2]), tebal = !!(b[r] && b[r][1]);
     if (!teks) continue;
     if (tebal) {
       if (sel.length > 4) sel.push([]);

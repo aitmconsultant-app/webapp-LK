@@ -70,10 +70,10 @@ assert.deepStrictEqual(A.masaTugas_(new Date(2025, 9, 1), '', kini), { dari: 'Ok
 assert.deepStrictEqual(A.masaTugas_(new Date(2025, 11, 1), new Date(2026, 10, 30), kini), { dari: 'Des 2025', sampai: 'Nov 2026', lama: '1 tahun' });
 assert.deepStrictEqual(A.masaTugas_('', new Date(2026, 1, 1), kini), { dari: '?', sampai: 'Feb 2026', lama: '—' });
 // Profil: nama wajib (maks 100), No. HP opsional hanya angka, spasi, +, -.
-assert.deepStrictEqual(A.validasiProfil_({ nama: '  Admin   A ', hp: ' 0812-3456 7890 ' }), { nama: 'Admin A', hp: '0812-3456 7890' });
-assert.deepStrictEqual(A.validasiProfil_({ nama: 'B', hp: '' }), { nama: 'B', hp: '' });
-assert.throws(() => A.validasiProfil_({ nama: ' ', hp: '' }), /Nama wajib/);
-assert.throws(() => A.validasiProfil_({ nama: 'B', hp: '=HYPERLINK("x")' }), /No. HP/);
+assert.deepStrictEqual(A.validasiProfilSaya_({ nama: '  Admin   A ', hp: ' 0812-3456 7890 ' }), { nama: 'Admin A', hp: '0812-3456 7890' });
+assert.deepStrictEqual(A.validasiProfilSaya_({ nama: 'B', hp: '' }), { nama: 'B', hp: '' });
+assert.throws(() => A.validasiProfilSaya_({ nama: ' ', hp: '' }), /Nama wajib/);
+assert.throws(() => A.validasiProfilSaya_({ nama: 'B', hp: '=HYPERLINK("x")' }), /No. HP/);
 // Kolom baru USERS di ujung kanan: No HP, masuk terakhir, PIN diganti.
 const ext = [[], ['x@a.id', 'X', 'Staff', 'Aktif', '', 'h', 0, '', false, '0812', new Date(2026, 11, 1, 8, 5), new Date(2026, 10, 3)]];
 assert.strictEqual(A.cariUser_(ext, 'x@a.id').hp, '0812');

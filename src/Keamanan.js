@@ -197,7 +197,7 @@ function profilSaya(sesi) {
 function simpanProfilSaya(sesi, data) {
   const u = wajibAktif_(sesi);
   if (u.pemilik) throw new Error('Profil pemilik tidak disimpan di daftar user, jadi tidak bisa diubah di sini.');
-  const v = validasiProfil_(data);
+  const v = validasiProfilSaya_(data);
   return ubahUser_(u.email, u.email, 'simpanProfilSaya', function (sh, x) {
     sh.getRange(x.baris, 2).setValue(teksAman_(v.nama));
     sh.getRange(x.baris, 10).setValue(v.hp ? "'" + v.hp : ''); // ' supaya 0 di depan tidak hilang
@@ -490,7 +490,7 @@ function masaTugas_(mulai, selesai, kini) {
   return { dari: bln(mulai) || '?', sampai: selesai instanceof Date ? bln(selesai) : 'sekarang', lama: lama };
 }
 
-function validasiProfil_(data) {
+function validasiProfilSaya_(data) {
   data = data || {};
   const nama = String(data.nama || '').trim().replace(/\s+/g, ' ');
   const hp = String(data.hp || '').trim().replace(/\s+/g, ' ');
@@ -522,4 +522,4 @@ function validasiUser_(data, idKlienValid) {
 
 if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
   nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_, bentrokKlien_: bentrokKlien_, teksKlien_: teksKlien_,
-  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_, masaTugas_: masaTugas_, validasiProfil_: validasiProfil_, bolehEditCoa_: bolehEditCoa_ };
+  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_, masaTugas_: masaTugas_, validasiProfilSaya_: validasiProfilSaya_, bolehEditCoa_: bolehEditCoa_ };
