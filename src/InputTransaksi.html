@@ -135,7 +135,7 @@ function initInputTransaksi(el, bukaHalaman) {
   pasangInfo($('itInfo'), $('itInfoTeks'));
   // Opsi input: PDF / gambar lewat OCR di sini; Excel pindah ke halaman Import Excel (klien ikut terpilih).
   $('itOpsi').onchange = function () {
-    if (this.value === 'excel') { this.value = 'pdf'; $('itFile').accept = '.pdf,application/pdf'; bukaHalaman('Import Excel', $('itKlien').value); return; }
+    if (this.value === 'excel') { this.value = 'pdf'; $('itFile').accept = '.pdf,application/pdf'; bukaHalaman('import-excel', $('itKlien').value); return; }
     $('itFile').value = '';
     $('itFile').accept = this.value === 'pdf' ? '.pdf,application/pdf' : '.jpg,.jpeg,.png,image/jpeg,image/png';
   };
