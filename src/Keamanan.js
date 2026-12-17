@@ -9,8 +9,10 @@
 var ROLE_VALID = ['Super Admin', 'Staff'];
 var STATUS_USER_VALID = ['Aktif', 'Nonaktif'];
 // Klien_Diizinkan: "ID@yyyy-MM" dipisah koma (bulan mulai ditugaskan; ID tanpa @ = data lama). Wajib_Ganti_PIN: TRUE setelah
-//   PIN dibuat/direset Super Admin, sampai user menggantinya sendiri.
-var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai', 'Wajib_Ganti_PIN'];
+//   PIN dibuat/direset Super Admin, sampai user menggantinya sendiri. Kolom baru selalu ditambah di ujung kanan.
+var HEADER_USERS = ['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash', 'Gagal_Login', 'Terkunci_Sampai', 'Wajib_Ganti_PIN',
+  'No_HP', 'Masuk_Terakhir', 'PIN_Diganti'];
+var NAMA_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 // RIWAYAT_PIC: satu baris per masa tugas (klien x PIC). Selesai kosong = masih memegang.
 var HEADER_RIWAYAT = ['ID_Klien', 'Email_PIC', 'Mulai', 'Selesai', 'Oleh'];
 var SESI_DETIK = 21600;       // 6 jam (batas maksimum CacheService)
@@ -84,7 +86,7 @@ function emailPemilik_(ma) {
 
 /** PIN dari Super Admin harus diganti dulu: belum ada sesi, browser menampilkan form ganti PIN. */
 function login(email, pin) {
-  const u = periksaPin_(email, pin);
+  const u = periksaPin_(email, pin, function (sh, ma, u) { sh.getRange(u.baris, 11).setValue(new Date()); });
   if (u.gantiPin) return { gantiPin: true, email: u.email };
   return sesiBaru_(u);
 }
@@ -96,6 +98,7 @@ function gantiPin(email, pinLama, pinBaru) {
   if (salah) throw new Error(salah);
   const u = periksaPin_(email, pinLama, function (sh, ma, u) {
     sh.getRange(u.baris, 6, 1, 4).setValues([[hashPin_(pinBaru), 0, '', '']]);
+    sh.getRange(u.baris, 11, 1, 2).setValues([[new Date(), new Date()]]); // masuk terakhir, PIN terakhir diganti
     ma.getSheetByName('_LOG').appendRow([new Date(), u.email, 'gantiPin', u.email, '', '', 'PIN diganti oleh user']);
   });
   return sesiBaru_(u);
@@ -158,8 +161,48 @@ function daftarUser(sesi) {
     klien: klienRows_().filter(function (r) { return String(r[0]).trim(); })
       .map(function (r) { return { id: String(r[0]), nama: String(r[1]).replace(/^'/, ''), tahun: String(r[4]) }; }),
     riwayat: riwayatSheet_(ma).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); })
-      .map(function (r) { return { id: String(r[0]), email: String(r[1]).trim().toLowerCase(), mulai: tgl_(r[2]), selesai: tgl_(r[3]), oleh: String(r[4]) }; })
+      .map(function (r) { return { id: String(r[0]), email: String(r[1]).trim().toLowerCase(), mulai: tgl_(r[2]), selesai: tgl_(r[3]), oleh: String(r[4]),
+        masa: masaTugas_(r[2], r[3], new Date()) }; })
   };
+}
+
+// ---------------------------------------------------------------- Profil Saya (semua user)
+
+/** Profil user yang masuk. Staff: klien yang dipegang + riwayat PIC klien itu (nama PIC saja, tanpa email). */
+function profilSaya(sesi) {
+  const u = wajibAktif_(sesi);
+  const tz = Session.getScriptTimeZone();
+  const jam = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'dd/MM/yyyy HH.mm') : ''; };
+  const hasil = { nama: u.nama, email: u.email, role: u.role, pemilik: !!u.pemilik, hp: u.hp || '',
+    masuk: jam(u.masuk), pinDiganti: tgl_(u.pinDiganti), klien: [] };
+  if (u.role !== 'Staff' || !u.klien.length) return hasil;
+  const ma = masterAdmin_(), nama = {};
+  usersSheet_(ma).getDataRange().getValues().slice(1).forEach(function (r) { nama[String(r[0]).trim().toLowerCase()] = String(r[1]).replace(/^'/, ''); });
+  const riwayat = riwayatSheet_(ma).getDataRange().getValues().slice(1);
+  const kini = new Date();
+  klienRows_().forEach(function (r) {
+    const id = String(r[0]);
+    if (u.klien.indexOf(id) === -1) return;
+    const p = String(u.sejak[id] || '').split('-');
+    hasil.klien.push({ id: id, nama: String(r[1]).replace(/^'/, ''), jenis: String(r[3]), tahun: String(r[4]),
+      sejak: p.length === 2 ? NAMA_BLN[+p[1] - 1] + ' ' + p[0] : '—',
+      riwayat: riwayat.filter(function (x) { return String(x[0]) === id; }).map(function (x) {
+        return Object.assign({ pic: nama[String(x[1]).trim().toLowerCase()] || 'User terhapus' }, masaTugas_(x[2], x[3], kini));
+      }) });
+  });
+  return hasil;
+}
+
+/** User mengubah nama dan No. HP sendiri. Email tidak bisa diubah (dipakai untuk masuk). Pemilik tidak punya baris USERS. */
+function simpanProfilSaya(sesi, data) {
+  const u = wajibAktif_(sesi);
+  if (u.pemilik) throw new Error('Profil pemilik tidak disimpan di daftar user, jadi tidak bisa diubah di sini.');
+  const v = validasiProfil_(data);
+  return ubahUser_(u.email, u.email, 'simpanProfilSaya', function (sh, x) {
+    sh.getRange(x.baris, 2).setValue(teksAman_(v.nama));
+    sh.getRange(x.baris, 10).setValue(v.hp ? "'" + v.hp : ''); // ' supaya 0 di depan tidak hilang
+    return { lama: { nama: x.nama, hp: x.hp }, baru: v, alasan: 'Profil diubah oleh user sendiri' };
+  });
 }
 
 /** Daftarkan email baru (status Aktif) dan buat PIN. PIN hanya ditampilkan sekali ke Super Admin. */
@@ -370,7 +413,8 @@ function cariUser_(rows, email) {
     });
     return { email: email, nama: String(r[1]).replace(/^'/, ''), role: String(r[2]).trim(), status: String(r[3]).trim(),
       klien: klien, sejak: sejak, pinHash: String(r[5] || ''), gagal: Number(r[6]) || 0, kunciSampai: kunci,
-      gantiPin: r[8] === true || String(r[8]).trim().toUpperCase() === 'TRUE', baris: i + 1 };
+      gantiPin: r[8] === true || String(r[8]).trim().toUpperCase() === 'TRUE', baris: i + 1,
+      hp: String(r[9] || '').replace(/^'/, ''), masuk: r[10] || '', pinDiganti: r[11] || '' };
   }
   return null;
 }
@@ -419,11 +463,34 @@ function teksKlien_(klien, sejakLama, bulanIni) {
 /** null bila PIN baru boleh dipakai; selain itu pesan kesalahannya. */
 function validasiPinBaru_(pinLama, pinBaru) {
   if (!/^\d{6}$/.test(pinBaru)) return 'PIN baru harus 6 digit angka.';
-  if (pinBaru === pinLama) return 'PIN baru tidak boleh sama dengan PIN dari Super Admin.';
+  if (pinBaru === pinLama) return 'PIN baru tidak boleh sama dengan PIN lama.';
   if (/^(\d)\1{5}$/.test(pinBaru) || '0123456789'.indexOf(pinBaru) !== -1 || '9876543210'.indexOf(pinBaru) !== -1) {
     return 'PIN terlalu mudah ditebak (angka sama atau berurutan). Pilih PIN lain.';
   }
   return null;
+}
+
+/** Bulan-tahun mulai–sampai dan lamanya satu masa tugas PIC. Bulan mulai dan bulan selesai sama-sama dihitung. */
+function masaTugas_(mulai, selesai, kini) {
+  const bln = function (d) { return d instanceof Date ? NAMA_BLN[d.getMonth()] + ' ' + d.getFullYear() : ''; };
+  const akhir = selesai instanceof Date ? selesai : kini;
+  let lama = '—';
+  if (mulai instanceof Date) {
+    const n = (akhir.getFullYear() - mulai.getFullYear()) * 12 + akhir.getMonth() - mulai.getMonth() + 1;
+    const t = Math.floor(n / 12), b = n % 12;
+    lama = [t ? t + ' tahun' : '', b ? b + ' bulan' : ''].filter(Boolean).join(' ') || '—';
+  }
+  return { dari: bln(mulai) || '?', sampai: selesai instanceof Date ? bln(selesai) : 'sekarang', lama: lama };
+}
+
+function validasiProfil_(data) {
+  data = data || {};
+  const nama = String(data.nama || '').trim().replace(/\s+/g, ' ');
+  const hp = String(data.hp || '').trim().replace(/\s+/g, ' ');
+  if (!nama) throw new Error('Nama wajib diisi.');
+  if (nama.length > 100) throw new Error('Nama maksimal 100 karakter.');
+  if (hp && !/^\+?[0-9][0-9 \-]{5,19}$/.test(hp)) throw new Error('No. HP hanya boleh angka, spasi, tanda - dan + di depan (6–20 karakter).');
+  return { nama: nama, hp: hp };
 }
 
 function validasiEmail_(email) {
@@ -446,4 +513,4 @@ function validasiUser_(data, idKlienValid) {
 
 if (typeof module !== 'undefined') module.exports = { cariUser_: cariUser_, bolehKlien_: bolehKlien_, validasiUser_: validasiUser_,
   nilaiLogin_: nilaiLogin_, validasiEmail_: validasiEmail_, bentrokKlien_: bentrokKlien_, teksKlien_: teksKlien_,
-  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_ };
+  validasiPinBaru_: validasiPinBaru_, perubahanPic_: perubahanPic_, masaTugas_: masaTugas_, validasiProfil_: validasiProfil_ };

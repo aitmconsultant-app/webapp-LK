@@ -21,9 +21,11 @@
     #sidebar summary::after { content: "\25BE"; margin-left: auto; font-size: 11px; }
     #sidebar details:not([open]) summary::after { transform: rotate(-90deg); }
     #sidebar svg { flex: none; }
-    #sidebar .saya { margin-top: auto; border-top: 1px solid #ffffff1f; padding: 12px 10px 0; }
-    #sidebar .saya b { display: block; color: #fff; } #sidebar .saya small { color: #a9c0d8; }
-    #sidebar .saya button { padding: 6px 0; margin-top: 6px; color: #fff; text-decoration: underline; }
+    #sidebar .saya { margin-top: auto; border-top: 1px solid #ffffff1f; padding: 12px 0 0; }
+    #sidebar .saya #profil { align-items: center; gap: 10px; padding: 8px; }
+    #sidebar .saya #profil span:last-child { min-width: 0; overflow-wrap: anywhere; }
+    #sidebar .saya b { display: block; color: #fff; } #sidebar .saya small { color: #a9c0d8; font-size: 12px; }
+    #sidebar .saya #keluar { padding: 6px 8px; margin-top: 4px; color: #fff; text-decoration: underline; }
     #topbar { display: none; }
     #konten { flex: 1; min-width: 0; max-width: 1140px; padding: 24px 36px 56px; box-sizing: border-box; }
     #konten > .halaman > h1 { font-size: 26px; margin: 0 0 18px; }
@@ -34,6 +36,7 @@
       body.menu-buka #sidebar { transform: none; visibility: visible; }
       #topbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; background: var(--sidebar); color: #fff; padding: 8px 12px; }
       #topbar button { background: none; border: 0; color: #fff; font-size: 22px; padding: 4px 8px; cursor: pointer; }
+      #topbar #profilHP { margin-left: auto; width: 30px; height: 30px; padding: 0; font-size: 14px; background: #fff; color: var(--navy); }
       #konten { padding: 14px 14px 40px; }
     }
     .masuk { max-width: 420px; margin: 7vh auto 0; padding: 0 16px; }
@@ -68,6 +71,7 @@
   <?!= include_('LaporanHalaman') ?>
   <?!= include_('KelolaUser') ?>
   <?!= include_('MasterCoaHalaman') ?>
+  <?!= include_('ProfilHalaman') ?>
 </head>
 <body>
   <div id="masuk" class="masuk" hidden>
@@ -94,9 +98,10 @@
   <div id="app" hidden>
     <aside id="sidebar" aria-label="Menu utama"><div class="logo" role="img" aria-label="TM Consultant, Tax &amp; Management"></div>
       <div class="app">WebApp LK · Laporan Keuangan</div><nav id="menu"></nav>
-      <div class="saya"><b id="sayaNama"></b><small id="sayaRole"></small><button type="button" id="keluar" hidden>Keluar</button></div></aside>
+      <div class="saya"><button type="button" id="profil" aria-label="Profil saya"><span class="av" id="sayaAv"></span><span><b id="sayaNama"></b><small id="sayaRole"></small></span></button>
+        <button type="button" id="keluar" hidden>Keluar</button></div></aside>
     <div style="flex:1;min-width:0">
-      <header id="topbar"><button type="button" id="bukaMenu" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">&#9776;</button><b>WebApp LK</b></header>
+      <header id="topbar"><button type="button" id="bukaMenu" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">&#9776;</button><b>WebApp LK</b><button type="button" class="av" id="profilHP" aria-label="Profil saya"></button></header>
       <main id="konten"></main>
     </div>
   </div>
@@ -169,7 +174,8 @@
         'laporan': initLaporan,
         'koreksi-fiskal': initKoreksi,
         'coa': function (el) { initMasterCoa(el, info.role === 'Super Admin'); },
-        'kelola-user': initKelolaUser
+        'kelola-user': initKelolaUser,
+        'profil': initProfil
       };
     }
     const IKON = {
@@ -188,8 +194,7 @@
       document.getElementById('masuk').hidden = true;
       document.getElementById('masukPin').value = '';
       nav.textContent = ''; main.textContent = ''; app.hidden = false; PENUTUP_INFO = [];
-      document.getElementById('sayaNama').textContent = info.nama;
-      document.getElementById('sayaRole').textContent = info.email + ' · ' + info.role;
+      tampilSaya();
       document.getElementById('keluar').hidden = !!info.pemilik; // pemilik dikenali dari akun Google, Keluar tidak berguna
       const init = panelInit(info);
       info.menu.forEach(function (x) {
@@ -199,8 +204,17 @@
         nav.appendChild(d);
       });
       info.menu.forEach(function (x) { (x.isi || [x]).forEach(function (i) { halaman(i, init); }); });
+      halaman({ id: 'profil', label: 'Profil Saya', panel: ['profil'] }, init); // dibuka dari kartu profil, tidak ada di menu
       bukaHalaman(info.menu[0].id);
     }
+    /** Kartu profil di sidebar dan avatar di topbar HP. */
+    function tampilSaya() {
+      const huruf = String(SAYA.nama || '?').trim().charAt(0).toUpperCase();
+      document.getElementById('sayaAv').textContent = document.getElementById('profilHP').textContent = huruf;
+      document.getElementById('sayaNama').textContent = SAYA.nama;
+      document.getElementById('sayaRole').textContent = SAYA.email + ' · ' + SAYA.role;
+    }
+    document.getElementById('profil').onclick = document.getElementById('profilHP').onclick = function () { bukaHalaman('profil'); };
     function tombolMenu(i, berIkon) {
       const b = buat('button', { type: 'button' }, (berIkon ? ikon(i.ikon) : '') + i.label);
       b.dataset.item = i.id; b.onclick = function () { bukaHalaman(i.id); };

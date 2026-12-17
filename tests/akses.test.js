@@ -8,7 +8,7 @@ const USERS = [['Email', 'Nama', 'Role', 'Status', 'Klien_Diizinkan', 'PIN_Hash'
   ['lama@gmail.com', 'Lama', 'Staff', 'Nonaktif', 'KLN-1', '', 0, KUNCI]];
 const staf = A.cariUser_(USERS, ' staf@gmail.com ');
 assert.deepStrictEqual(staf, { email: 'staf@gmail.com', nama: 'Staf A', role: 'Staff', status: 'Aktif', klien: ['KLN-1', 'KLN-2'],
-  sejak: { 'KLN-1': '2026-11' }, pinHash: 'garam:hash', gagal: 2, kunciSampai: 0, gantiPin: true, baris: 2 });
+  sejak: { 'KLN-1': '2026-11' }, pinHash: 'garam:hash', gagal: 2, kunciSampai: 0, gantiPin: true, baris: 2, hp: '', masuk: '', pinDiganti: '' });
 assert.strictEqual(A.cariUser_(USERS, 'sa@gmail.com').gantiPin, false);
 assert.strictEqual(A.cariUser_(USERS, 'lama@gmail.com').kunciSampai, KUNCI.getTime());
 assert.strictEqual(A.cariUser_(USERS, 'asing@gmail.com'), null);
@@ -62,3 +62,20 @@ assert.match(A.validasiPinBaru_('111222', '12345'), /6 digit/);
 assert.match(A.validasiPinBaru_('583920', '583920'), /tidak boleh sama/);
 ['000000', '123456', '987654', '345678'].forEach((p) => assert.match(A.validasiPinBaru_('111222', p), /mudah ditebak/));
 console.log('akses.test.js: semua lulus');
+
+// Masa tugas PIC: bulan-tahun mulai–sampai + lamanya (bulan mulai dan selesai ikut dihitung).
+const kini = new Date(2026, 11, 18);
+assert.deepStrictEqual(A.masaTugas_(new Date(2026, 0, 5), new Date(2026, 2, 20), kini), { dari: 'Jan 2026', sampai: 'Mar 2026', lama: '3 bulan' });
+assert.deepStrictEqual(A.masaTugas_(new Date(2025, 9, 1), '', kini), { dari: 'Okt 2025', sampai: 'sekarang', lama: '1 tahun 3 bulan' });
+assert.deepStrictEqual(A.masaTugas_(new Date(2025, 11, 1), new Date(2026, 10, 30), kini), { dari: 'Des 2025', sampai: 'Nov 2026', lama: '1 tahun' });
+assert.deepStrictEqual(A.masaTugas_('', new Date(2026, 1, 1), kini), { dari: '?', sampai: 'Feb 2026', lama: '—' });
+// Profil: nama wajib (maks 100), No. HP opsional hanya angka, spasi, +, -.
+assert.deepStrictEqual(A.validasiProfil_({ nama: '  Admin   A ', hp: ' 0812-3456 7890 ' }), { nama: 'Admin A', hp: '0812-3456 7890' });
+assert.deepStrictEqual(A.validasiProfil_({ nama: 'B', hp: '' }), { nama: 'B', hp: '' });
+assert.throws(() => A.validasiProfil_({ nama: ' ', hp: '' }), /Nama wajib/);
+assert.throws(() => A.validasiProfil_({ nama: 'B', hp: '=HYPERLINK("x")' }), /No. HP/);
+// Kolom baru USERS di ujung kanan: No HP, masuk terakhir, PIN diganti.
+const ext = [[], ['x@a.id', 'X', 'Staff', 'Aktif', '', 'h', 0, '', false, '0812', new Date(2026, 11, 1, 8, 5), new Date(2026, 10, 3)]];
+assert.strictEqual(A.cariUser_(ext, 'x@a.id').hp, '0812');
+assert.strictEqual(A.cariUser_(ext, 'x@a.id').pinDiganti.getDate(), 3);
+console.log('akses.test.js profil OK');
