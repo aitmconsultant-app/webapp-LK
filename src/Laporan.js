@@ -13,6 +13,7 @@ var URUTAN_LAPORAN = [['HPP', 'HPP'], ['HPP_PRODUKSI', 'HPP Produksi'], ['LABA_R
 
 function muatLaporan(sesi, idKlien, periode, format) {
   wajibAkses(sesi, idKlien);
+  const u = wajibAktif_(sesi);
   const p = validasiPeriode_(periode, format);
   const ss = bukaKlien_(idKlien);
   return denganKunciKlien_(idKlien, function () {
@@ -32,7 +33,40 @@ function muatLaporan(sesi, idKlien, periode, format) {
     if (draft) laporan.forEach(function (l) { l.judul = judulDraft_(l.judul); });
     const cek = ss.getSheetByName('CEK_KESEHATAN');
     const adaInput = Object.keys(LAYOUT).some(function (n) { const sh = ss.getSheetByName(n); return sh && bacaIsi_(sh).length > 0; });
-    return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [], adaInput: adaInput, draft: draft };
+    return { periode: p.periode, format: p.format, laporan: laporan, cek: cek ? bacaCek_(cek) : [], adaInput: adaInput, draft: draft,
+      tahun: tahunBuku_(ss), pembanding: pilihanPembanding_(klienRows_(), idKlien, function (id) { return bolehKlien_(u, id); }) };
+  });
+}
+
+/**
+ * Pembanding tahun (hanya tampil di web, tidak ikut Export): Laba Rugi tahunan klien NPWP sama tahun sebelumnya.
+ * idLain wajib ada di pilihanPembanding_ untuk user ini. Periode file tahun lain dikembalikan seperti semula setelah dibaca.
+ */
+function muatPembanding(sesi, idKlien, idLain) {
+  wajibAkses(sesi, idKlien);
+  const u = wajibAktif_(sesi);
+  const pilih = pilihanPembanding_(klienRows_(), idKlien, function (id) { return bolehKlien_(u, id); })
+    .filter(function (x) { return x.id === String(idLain); })[0];
+  if (!pilih) throw new Error('Tahun pembanding tidak tersedia untuk klien ini.');
+  const ss = bukaKlien_(pilih.id);
+  return { id: pilih.id, tahun: pilih.tahun, nilai: bacaTahunan_(pilih.id, ss, function () {
+    const sh = ss.getSheetByName('LABA_RUGI');
+    return sh ? ringkasLR_(sh.getDataRange().getValues()) : {};
+  }) };
+}
+
+/** Baca angka tahunan: isi PROFIL!B16:B17 = Tahunan/Dua Kolom, baca(), lalu kembalikan isi semula. Dipakai juga TaxPlan.js. */
+function bacaTahunan_(idKlien, ss, baca) {
+  return denganKunciKlien_(idKlien, function () {
+    const rg = ss.getSheetByName('PROFIL').getRange('B16:B17'), lama = rg.getValues();
+    rg.setValues([['Tahunan'], ['Dua Kolom']]);
+    SpreadsheetApp.flush();
+    try {
+      return baca();
+    } finally {
+      rg.setValues(lama);
+      SpreadsheetApp.flush();
+    }
   });
 }
 
@@ -209,10 +243,32 @@ function judulDraft_(judul) {
   return judul.map(function (t, j) { return j === i ? TANDA_DRAFT + t : t; });
 }
 
+/** Klien NPWP sama dengan tahun buku lebih awal yang boleh dibuka user -> [{id, tahun}] urut tahun terdekat. */
+function pilihanPembanding_(rows, idIni, boleh) {
+  const npwp = function (r) { return String(r[2]).replace(/\D/g, ''); };
+  const ini = rows.filter(function (r) { return String(r[0]) === String(idIni); })[0];
+  if (!ini || !npwp(ini)) return [];
+  const sudah = {};
+  return rows.filter(function (r) { return npwp(r) === npwp(ini) && Number(r[4]) < Number(ini[4]) && boleh(String(r[0])); })
+    .sort(function (a, b) { return Number(b[4]) - Number(a[4]); })
+    .filter(function (r) { const t = Number(r[4]); if (sudah[t]) return false; sudah[t] = true; return true; })
+    .map(function (r) { return { id: String(r[0]), tahun: Number(r[4]) }; });
+}
+
+/** Isi tab LABA_RUGI (getValues) -> { 'kode|URAIAN': akumulasi kolom D } untuk baris 6 dst. */
+function ringkasLR_(isi) {
+  const hasil = {};
+  isi.slice(5).forEach(function (r) {
+    const uraian = String(r[1] || '').trim().toUpperCase();
+    if (uraian) hasil[String(r[0] || '').trim() + '|' + uraian] = Number(r[3]) || 0;
+  });
+  return hasil;
+}
+
 function adaIsi_(r) {
   return r.some(function (v) { return String(v).trim() !== ''; });
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { denganKunciKlien_: denganKunciKlien_, validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_, judulDraft_: judulDraft_ };
+  module.exports = { pilihanPembanding_: pilihanPembanding_, ringkasLR_: ringkasLR_, denganKunciKlien_: denganKunciKlien_, validasiPeriode_: validasiPeriode_, namaFileExport_: namaFileExport_, kolomTampil_: kolomTampil_, adaIsi_: adaIsi_, judulDraft_: judulDraft_ };
 }

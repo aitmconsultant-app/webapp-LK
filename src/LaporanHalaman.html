@@ -9,6 +9,8 @@
   .lp-detail summary { cursor: pointer; display: inline-block; padding: 6px 12px; border: 1px solid var(--navy); border-radius: 4px; color: var(--navy); background: #fff; }
   .lp-detail.merah summary { border-color: #c62828; color: #c62828; font-weight: 600; }
   .lp-ikut { color: var(--redup); margin: 0 0 10px; }
+  .lp-tabel th.n { text-align: right; }
+  .lp-tabel td.pct, .lp-tabel th.pct { color: var(--redup); font-size: 13px; }
   .lp-tab { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
   .lp-tab button[aria-pressed="true"], .lp-tab button[aria-pressed="true"]:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
   .lp-lap { background: #fff; padding: 12px; max-width: 1100px; border: 1px solid #ccc; }
@@ -31,6 +33,10 @@ function initLaporan(el) {
     BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join('') + '</select></label>' +
     '<label>Format <select id="lpFormat"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
     '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
+    '<label title="Tidak / 1 / 2 / 3 tahun. Isi awal = tahun terdekat; tiap kolom bisa diganti tahun lain (NPWP sama). Hanya untuk laporan Tahunan.">' +
+    'Pembanding <select id="lpBanding"><option value="0">Tidak ada</option><option value="1">1 tahun</option><option value="2">2 tahun</option>' +
+    '<option value="3">3 tahun</option></select></label>' +
+    [1, 2, 3].map(function (i) { return '<label class="lp-th" hidden>Tahun ke-' + i + ' <select data-th="' + i + '"></select></label>'; }).join('') +
     '</div><button type="button" class="tombol" id="lpTampil">Tampilkan laporan</button>' +
     '<p><small>Mengubah periode/format juga mengubah tampilan di spreadsheet klien. CALK hanya disertakan pada laporan tahunan.</small></p>' +
     '<div id="lpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
@@ -56,12 +62,95 @@ function initLaporan(el) {
   function sel(tr, teks, kelas) { const td = document.createElement('td'); td.textContent = teks; if (kelas) td.className = kelas; tr.appendChild(td); return td; }
   const angka = function (v) { return /^[\s(\-]*[\d.,]+\)?%?$|^-$/.test(String(v).trim()); };
 
+  // ---- pembanding tahun: Laba Rugi tahunan klien NPWP sama tahun lain (hanya di web, tidak ikut Export)
+  const BANDING = {}; // id klien tahun lain -> { tahun, nilai }
+  let aktif = null;
+  const angkaTeks = function (t) {
+    const s = String(t || '').trim();
+    if (!s || s === '-') return 0;
+    const n = Number(s.replace(/[()\-\s.]/g, '').replace(',', '.')) || 0;
+    return /^\(|^-/.test(s) ? -n : n;
+  };
+  const persen = function (v, dasar) { return dasar ? (v / dasar * 100).toFixed(2).replace('.', ',') : ''; };
+  function tahunDipilih() {
+    if (!tampil || tampil.periode !== 'Tahunan') return [];
+    const n = Number($('lpBanding').value), out = [];
+    el.querySelectorAll('[data-th]').forEach(function (s, i) { if (i < n && s.value && out.indexOf(s.value) === -1) out.push(s.value); });
+    return out;
+  }
+  function isiTahun(list, awal) {
+    const sel = el.querySelectorAll('[data-th]');
+    sel.forEach(function (s, i) {
+      const lama = s.value; s.textContent = '';
+      list.forEach(function (x) { s.appendChild(new Option(String(x.tahun), x.id)); });
+      s.value = list.some(function (x) { return x.id === lama; }) ? lama : (list[i] || list[list.length - 1] || {}).id || '';
+    });
+    $('lpBanding').disabled = !list.length || $('lpPeriode').value !== 'Tahunan';
+    $('lpBanding').title = !list.length ? 'Belum ada tahun lain dengan NPWP sama di aplikasi.' : $('lpBanding').disabled ? 'Pembanding hanya untuk laporan Tahunan.' : '';
+    if ($('lpBanding').disabled) $('lpBanding').value = '0';
+    else if (awal) $('lpBanding').value = String(Math.min(3, list.length));
+    aturTahun();
+  }
+  function aturTahun() {
+    const n = $('lpBanding').disabled ? 0 : Number($('lpBanding').value);
+    el.querySelectorAll('.lp-th').forEach(function (l, i) { l.hidden = i >= n; });
+  }
+  /** Tabel Laba Rugi dengan kolom tahun ini + tahun pembanding, masing-masing dengan % terhadap penjualan/pendapatan bersih. */
+  function tabelBanding(l, ids) {
+    const kunci = function (r) { return String(r[0] || '').trim() + '|' + String(r[1] || '').trim().toUpperCase(); };
+    const dasarDari = function (nilaiDari) {
+      const r = l.baris.filter(function (x) { return /^(PENJUALAN BERSIH|PENDAPATAN JASA BERSIH)/.test(String(x[1]).trim().toUpperCase()); })[0];
+      return r ? nilaiDari(r) : 0;
+    };
+    const kolom = [{ judul: String(tampil.tahun), nilai: function (r) { return angkaTeks(r[2]); } }].concat(ids.map(function (id) {
+      return { judul: String(BANDING[id].tahun), nilai: function (r) { return BANDING[id].nilai[kunci(r)] || 0; } };
+    }));
+    kolom.forEach(function (k) { k.dasar = dasarDari(k.nilai); });
+    const tb = document.createElement('table'); tb.className = 'lp-tabel';
+    const h = tb.createTHead().insertRow();
+    ['Kode', 'Uraian'].forEach(function (t) { h.appendChild(document.createElement('th')).textContent = t; });
+    kolom.forEach(function (k) {
+      const a = h.appendChild(document.createElement('th')); a.className = 'n'; a.textContent = k.judul;
+      const b = h.appendChild(document.createElement('th')); b.className = 'n pct'; b.textContent = '%';
+    });
+    const body = tb.createTBody();
+    l.baris.forEach(function (r) {
+      const tr = body.insertRow(), uraian = String(r[1] || '');
+      if (uraian && uraian === uraian.toUpperCase() && /[A-Z]/.test(uraian)) tr.className = 'tebal';
+      sel(tr, r[0]); sel(tr, uraian);
+      kolom.forEach(function (k) {
+        const v = k.nilai(r);
+        sel(tr, v < 0 ? '(' + Math.abs(v).toLocaleString('id-ID') + ')' : v.toLocaleString('id-ID'), 'angka');
+        sel(tr, persen(v, k.dasar), 'angka pct');
+      });
+    });
+    return tb;
+  }
   function tampilLaporan(l, btns, i) {
+    aktif = { l: l, btns: btns, i: i };
     btns.forEach(function (b, j) { b.setAttribute('aria-pressed', String(i === j)); });
     const box = $('lpLap'); box.innerHTML = '';
     const h = document.createElement('h3'); h.textContent = l.judul[1] || l.nama; box.appendChild(h);
     l.judul.filter(function (_, j) { return j !== 1; }).forEach(function (t) { const p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
     const wrap = document.createElement('div'); wrap.className = 'it-wrap';
+    const ids = l.tab === 'LABA_RUGI' ? tahunDipilih() : [];
+    const kurang = ids.filter(function (id) { return !BANDING[id]; });
+    if (kurang.length) {
+      const p = document.createElement('p'); p.textContent = 'Memuat tahun pembanding...'; box.appendChild(p);
+      Promise.all(kurang.map(function (id) {
+        return new Promise(function (ok, gagal) { google.script.run.withSuccessHandler(ok).withFailureHandler(gagal).muatPembanding(SESI, tampil.idKlien, id); });
+      })).then(function (hasil) {
+        hasil.forEach(function (h, j) { BANDING[kurang[j]] = h; }); // kunci = id yang diminta, supaya tidak memuat berulang
+        if (aktif && aktif.l === l) tampilLaporan(l, btns, i);
+      }).catch(function (e) { p.textContent = 'Tahun pembanding gagal dimuat: ' + e.message; });
+      return;
+    }
+    if (ids.length) {
+      wrap.appendChild(tabelBanding(l, ids)); box.appendChild(wrap);
+      const c = document.createElement('p'); c.className = 'lp-ikut'; c.textContent = 'Kolom tahun pembanding dan % hanya tampil di web, tidak ikut Export.';
+      box.appendChild(c);
+      return;
+    }
     const tb = document.createElement('table'); tb.className = 'lp-tabel';
     const tr0 = document.createElement('tr');
     l.header.forEach(function (x) { const th = document.createElement('th'); th.textContent = x; tr0.appendChild(th); });
@@ -97,13 +186,18 @@ function initLaporan(el) {
       b.onclick = function () { tampilLaporan(l, btns, i); };
       tab.appendChild(b); return b;
     });
-    if (d.laporan.length) tampilLaporan(d.laporan[0], btns, 0);
+    const awal = !tampil;
     tampil = d;
+    isiTahun(d.pembanding || [], awal);
+    if (d.laporan.length) tampilLaporan(d.laporan[0], btns, 0);
     $('lpExport').hidden = !d.adaInput; // laporan tanpa transaksi belum layak diunduh
     $('lpHasil').hidden = false;
   }
 
   $('lpPeriode').onchange = function () { $('lpFormat').disabled = this.value === 'Tahunan'; };
+  const gambarUlang = function () { aturTahun(); if (aktif && tampil) tampilLaporan(aktif.l, aktif.btns, aktif.i); };
+  $('lpBanding').onchange = gambarUlang;
+  el.querySelectorAll('[data-th]').forEach(function (s) { s.onchange = gambarUlang; });
   $('lpFormat').disabled = true;
   tombol.onclick = function () {
     if (!$('lpKlien').value) { tampilPesan('Pilih klien dulu.', false); return; }

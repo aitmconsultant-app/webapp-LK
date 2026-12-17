@@ -37,3 +37,16 @@ assert.throws(() => L.denganKunciKlien_('K1', () => L.denganKunciKlien_('K1', ()
 assert.deepStrictEqual(isi, {});
 Date.now = asliNow;
 console.log('laporan.test.js kunci OK');
+
+// pilihanPembanding_: NPWP sama (abaikan titik/strip), tahun lebih awal, hanya klien yang boleh dibuka, urut tahun terdekat.
+const KR = [['KL-1', 'Mentari', "'01.234.567.8-901.000", 'DAGANG', 2026], ['KL-2', 'Mentari', '012345678901000', 'DAGANG', 2025],
+  ['KL-3', 'Mentari', '01.234.567.8-901.000', 'DAGANG', 2023], ['KL-4', 'Lain', '99.999.999.9-999.000', 'DAGANG', 2024],
+  ['KL-5', 'Mentari', '01.234.567.8-901.000', 'DAGANG', 2027], ['KL-6', 'Mentari', '01.234.567.8-901.000', 'DAGANG', 2024]];
+assert.deepStrictEqual(L.pilihanPembanding_(KR, 'KL-1', function (id) { return id !== 'KL-6'; }), [{ id: 'KL-2', tahun: 2025 }, { id: 'KL-3', tahun: 2023 }]);
+assert.deepStrictEqual(L.pilihanPembanding_(KR, 'KL-9', function () { return true; }), []);
+
+// ringkasLR_: baris 6+ (indeks 5), kunci kode|URAIAN, nilai kolom D (akumulasi).
+const LR = [['PT'], ['LAPORAN LABA RUGI'], ['2025'], [], ['Kode', 'Uraian', 'Bulan_Ini', 'Akumulasi'],
+  ['5501', 'Hasil Penjualan', 10, 1200], ['', 'PENJUALAN BERSIH', 10, 1000], ['', '', '', ''], ['', 'LABA KOTOR', '', '']];
+assert.deepStrictEqual(L.ringkasLR_(LR), { '5501|HASIL PENJUALAN': 1200, '|PENJUALAN BERSIH': 1000, '|LABA KOTOR': 0 });
+console.log('pembanding OK');
