@@ -94,6 +94,9 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;font-weight:700;pa
 button.link{border:0;padding:0;background:none;color:#1f4fbf;text-decoration:underline;font-weight:400}
 .dobmsg,[data-msg].err{color:#a32015;font-weight:700}
 [hidden]{display:none!important}
+body.staf .sa-only{display:none!important}
+#nav .peran{margin-top:auto;padding:10px 10px 0;font-size:11px;font-weight:400;color:#bbb;gap:4px}#nav .peran select{font-size:12px;padding:6px 8px}#nav .peran+.me{margin-top:12px}
+tr.hist>td{background:#f6f6f6;padding:10px 12px}tr.hist table{background:#fff;margin-top:6px}
 
 /* ===== Tema TM Consultant: warna diambil dari logo ===== */
 :root{--navy:#003c6b;--blue:#114fa2;--mid:#004d85;--silver:#b2b5b8;--mist:#f2f5f8;--line:#dbe2ea;--ink:#13202e;--soft:#5b6875;--tint:#e8eff8;
@@ -175,8 +178,9 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
   <details><summary><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Penyesuaian</summary>
     <a href="#penyesuaian:taxplan">Penyesuaian Tax Plan</a><a href="#penyesuaian:fiskal">Koreksi Fiskal</a></details>
   <details><summary><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Pengaturan</summary>
-    <a href="#pengaturan:mastercoa">Master COA</a><a href="#pengaturan:masterbarang">Master Barang</a><a href="#pengaturan:kelolauser">Kelola User</a></details>
-  <div class="me"><a href="#akun" class="prof" data-tip="Profil saya"><span class="av" data-akun-av>P</span><span><b data-akun-nama>Pemilik</b><small>pemilik@contoh.id · Super Admin</small></span></a><a href="#masuk" data-tip="Keluar tampil untuk semua user, termasuk Super Admin. Setelah Keluar kembali ke halaman Masuk.">Keluar</a></div>
+    <a href="#pengaturan:mastercoa">Master COA</a><a href="#pengaturan:masterbarang">Master Barang</a><a href="#pengaturan:kelolauser" class="sa-only">Kelola User</a></details>
+  <label class="peran" data-tip="Hanya di prototipe, untuk membandingkan tampilan Super Admin dan Staff. Tidak ada di aplikasi.">Lihat sebagai (prototipe)<select data-peran><option value="2">Pemilik (Super Admin)</option><option value="0">Admin A (Staff)</option><option value="1">Admin B (Staff)</option></select></label>
+  <div class="me"><a href="#akun" class="prof" data-tip="Profil saya"><span class="av" data-akun-av>P</span><span><b data-akun-nama>Pemilik</b><small><span data-akun-email>pemilik@contoh.id</span> · <span data-akun-role>Super Admin</span></small></span></a><a href="#masuk" data-tip="Keluar tampil untuk semua user, termasuk Super Admin. Setelah Keluar kembali ke halaman Masuk.">Keluar</a></div>
 </aside>
 <div style="flex:1;min-width:0">
 <div class="topbar" id="topbar"><button data-menu aria-label="Buka menu">☰</button><b>WebApp LK</b><a href="#akun" class="av" data-akun-av aria-label="Profil saya">P</a></div>
@@ -217,14 +221,14 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
 
 <!-- ============ BERANDA ============ -->
 <section id="dashboard">
-<h1>Dashboard<span class="i" tabindex="0" data-tip="Tampilan Super Admin. Semua angka dihitung dari data klien yang sama dengan halaman lain (5 klien, 2 PIC). Dashboard untuk Staff menyusul.">i</span></h1>
+<h1>Dashboard<span class="i" tabindex="0" data-tip="Tampilan Super Admin. Semua angka dihitung dari data klien yang sama dengan halaman lain (5 klien, 2 PIC).\n\nStaff melihat dashboard yang sama, tetapi hanya untuk klien yang dia pegang, tanpa User aktif dan tanpa saringan PIC.">i</span></h1>
 <div class="hero">
   <div class="hero-top"><p class="sapa"><span data-sapa>Selamat datang</span>, <span data-akun-nama>Pemilik</span></p><span class="chip" data-tanggal></span></div>
-  <p>Ringkasan pekerjaan laporan keuangan semua klien</p>
+  <p data-d-sub>Ringkasan pekerjaan laporan keuangan semua klien</p>
   <div class="hero-stats">
     <div class="hs"><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Klien aktif</div><b data-d-aktif></b><small data-d-tanpa></small></div>
     <div class="hs" data-tip="Klien yang 12 bulan tahun bukunya sudah Final/Locked."><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span>Laporan selesai 1 tahun</div><b data-d-selesai></b><small data-d-dari></small></div>
-    <div class="hs" data-tip="Bulan yang datanya berubah setelah diproses. Harus Proses ulang di Laporan."><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span>Perlu proses ulang</div><b>1</b><small>Mentari Terbit · Nov</small></div>
+    <div class="hs" data-tip="Bulan yang datanya berubah setelah diproses. Harus Proses ulang di Laporan."><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span>Perlu proses ulang</div><b data-d-ulang>1</b><small data-d-ulang2>Mentari Terbit · Nov</small></div>
     <div class="hs"><div class="t"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg></span>User aktif</div><b data-d-user></b><small data-d-user2></small></div>
   </div>
 </div>
@@ -240,7 +244,7 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
 </div>
 <div class="card">
   <h2>Perlu tindakan<span class="i" tabindex="0" data-tip="Pengganti tabel klien lama. Hanya muncul klien yang butuh tindakan, langsung dengan tombolnya:\n• Belum ada PIC → Tugaskan PIC\n• Data berubah setelah diproses → Proses ulang\n• Tertinggal: bulan yang sudah lewat belum Final\n\nKosong = semua beres.">i</span></h2>
-  <table><tr><th>Klien<th>Masalah<th>PIC<th>Tindakan
+  <table id="d-tindakan"><tr><th>Klien<th>Masalah<th>PIC<th>Tindakan
     <tr><td>Mentari Terbit<br><span class="muted">DAGANG 2025</span><td>November berubah setelah diproses<td>Admin A<td><a class="btn" href="#laporan">Proses ulang</a>
     <tr><td>Toko Makmur<br><span class="muted">DAGANG 2026</span><td>Tertinggal 6 bulan (terakhir Final: Mei)<td>Admin B<td><a class="btn" href="#laporan">Buka Laporan</a>
     <tr><td>dummy<br><span class="muted">DAGANG 2026</span><td>Belum ada PIC<td><i>—</i><td><button data-tugas="belum ada pic">Tugaskan PIC</button>
@@ -253,15 +257,22 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
 <div class="view" id="akunlihat">
   <h1>Profil Saya</h1>
   <div class="card" style="max-width:640px">
-    <div class="head"><span class="av xl" data-akun-av>P</span><div style="flex:1"><h2 style="margin:0" data-akun-nama>Pemilik</h2><span class="muted">pemilik@contoh.id</span><br><span class="tag">Super Admin</span></div>
+    <div class="head"><span class="av xl" data-akun-av>P</span><div style="flex:1"><h2 style="margin:0" data-akun-nama>Pemilik</h2><span class="muted" data-akun-email>pemilik@contoh.id</span><br><span class="tag" data-akun-role>Super Admin</span></div>
       <button class="ico" data-view="akunedit" aria-label="Edit profil" data-tip="Edit profil & ganti PIN"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
     <table><tr><td style="width:40%">Nama<td data-akun-nama>Pemilik
-      <tr><td>Email<td>pemilik@contoh.id
+      <tr><td>Email<td data-akun-email>pemilik@contoh.id
       <tr><td>No. HP<td data-akun-hp>—
-      <tr><td>Role<td>Super Admin
-      <tr><td>Klien yang dipegang<td>Semua klien<span class="i" tabindex="0" data-tip="Untuk Staff: daftar klien yang dia pegang sebagai PIC, dengan link ke Laporan tiap klien.">i</span>
+      <tr><td>Role<td data-akun-role>Super Admin
+      <tr><td>Klien yang dipegang<td><span data-akun-klien>Semua klien</span><span class="i" tabindex="0" data-tip="Untuk Staff: daftar klien yang dia pegang sebagai PIC, dengan link ke Laporan tiap klien.">i</span>
       <tr><td>Masuk terakhir<td>17/12/2026 08.12
       <tr><td>PIN terakhir diganti<td>03/11/2026</table>
+  </div>
+</div>
+<div class="view" id="akuntugas" hidden>
+  <div class="row"><button data-view="akunlihat">← Kembali ke Profil Saya</button></div>
+  <div class="card" style="max-width:760px">
+    <h2>Klien yang saya pegang<span class="i" tabindex="0" data-tip="Hanya untuk dilihat. Pemindahan PIC diatur Super Admin di Kelola User → Penugasan klien.\n\nRiwayat PIC: siapa yang memegang klien ini sebelumnya dan dari bulan apa sampai bulan apa.">i</span></h2>
+    <table id="akuntugastabel"></table>
   </div>
 </div>
 <div class="view" id="akunedit" hidden>
@@ -269,7 +280,7 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
   <div class="card" style="max-width:640px">
     <h2>Edit Profil</h2>
     <div class="row"><label style="flex:1">Nama<input data-akun-in-nama></label></div>
-    <div class="row"><label style="flex:1"><span>Email<span class="i" tabindex="0" data-tip="Email dipakai untuk masuk dan menerima link reset PIN, jadi tidak bisa diubah sendiri. Perubahan email lewat Super Admin di Kelola User.">i</span></span><input value="pemilik@contoh.id" readonly style="background:#eee"></label><label style="flex:1">No. HP (opsional)<input data-akun-in-hp inputmode="tel" placeholder="08…"></label></div>
+    <div class="row"><label style="flex:1"><span>Email<span class="i" tabindex="0" data-tip="Email dipakai untuk masuk dan menerima link reset PIN, jadi tidak bisa diubah sendiri. Perubahan email lewat Super Admin di Kelola User.">i</span></span><input data-akun-email-in value="pemilik@contoh.id" readonly style="background:#eee"></label><label style="flex:1">No. HP (opsional)<input data-akun-in-hp inputmode="tel" placeholder="08…"></label></div>
     <button class="p" data-akun-simpan>Simpan</button>
   </div>
   <div class="card" style="max-width:640px">
@@ -287,7 +298,7 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
   <h1>Klien Terdaftar</h1>
   <div class="row"><label style="flex:1">Cari klien<input type="search" placeholder="Ketik nama atau NPWP"></label><button class="p" data-view="klform">+ Tambah klien</button></div>
   <div class="card">
-    <table><tr><th>Nama wajib pajak<span class="i" tabindex="0" data-tip="Klik nama untuk membuka profil. Pastikan klien belum ada di daftar ini sebelum menambah klien baru.">i</span><th>NPWP<th>Jenis usaha<th>Tahun buku<th>Status
+    <table id="kltabel"><tr><th>Nama wajib pajak<span class="i" tabindex="0" data-tip="Klik nama untuk membuka profil. Pastikan klien belum ada di daftar ini sebelum menambah klien baru.">i</span><th>NPWP<th>Jenis usaha<th>Tahun buku<th>Status
       <tr><td><button data-view="klprofil">Mentari Terbit</button><td>01.234.567.8-901.000<td>DAGANG<td>2025<td>Aktif
       <tr><td><button data-view="klprofil">CV Sinar Jaya</button><td>02.345.678.9-012.000<td>JASA<td>2025<td>Aktif
       <tr><td><button data-view="klprofil">Toko Makmur</button><td>03.456.789.0-123.000<td>DAGANG<td>2026<td>Aktif
@@ -303,7 +314,7 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
     <h2>INFORMASI PROFIL WAJIB PAJAK</h2>
     <table id="profil"></table>
   </div>
-  <div class="row"><button class="p" data-view="klform">Edit profil</button><button>Buka spreadsheet</button><button style="color:#a32015">Hapus klien</button><span class="i" tabindex="0" data-tip="Hapus: spreadsheet dan folder klien dipindah ke Trash Google Drive (bisa dipulihkan 30 hari). Harus mengetik nama klien persis untuk konfirmasi.">i</span></div>
+  <div class="row"><button class="p" data-view="klform">Edit profil</button><button>Buka spreadsheet</button><button class="sa-only" style="color:#a32015">Hapus klien</button><span class="i sa-only" tabindex="0" data-tip="Hapus: spreadsheet dan folder klien dipindah ke Trash Google Drive (bisa dipulihkan 30 hari). Harus mengetik nama klien persis untuk konfirmasi.">i</span></div>
 </div>
 
 <div class="view" id="klform" hidden>
@@ -328,7 +339,7 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
 <!-- ============ PENGATURAN ============ -->
 <section id="pengaturan">
 <h1>Pengaturan</h1>
-<div class="tabs subnav"><button data-show="mastercoa" class="on" data-tip="Staff melihat halaman ini sebagai &quot;Daftar COA&quot;: hanya akun aktif, tanpa Tambah/Edit.">Master COA</button><button data-show="masterbarang" data-tip="Super Admin: semua klien. Staff: hanya klien yang dia pegang (PIC).">Master Barang</button><button data-show="kelolauser" data-tip="Hanya Super Admin.">Kelola User</button></div>
+<div class="tabs subnav"><button data-show="mastercoa" class="on" data-tip="Staff melihat halaman ini sebagai &quot;Daftar COA&quot; (hanya lihat), kecuali Super Admin memberinya izin edit Master COA.">Master COA</button><button data-show="masterbarang" data-tip="Super Admin: semua klien. Staff: hanya klien yang dia pegang (PIC).">Master Barang</button><button class="sa-only" data-show="kelolauser" data-tip="Hanya Super Admin.">Kelola User</button></div>
 
 <div id="mastercoa" class="views">
 <div class="view" id="coadaftar">
@@ -340,6 +351,10 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
 <div class="view" id="coaedit" hidden>
   <h2>Edit COA</h2>
   <div class="row"><button data-view="coadaftar">← Kembali ke Daftar COA</button></div>
+  <div class="card sa-only">
+    <h2>Izin edit Master COA<span class="i" tabindex="0" data-tip="Staff yang dicentang bisa menambah, mengedit, dan menonaktifkan akun Master COA seperti Super Admin. Hapus centang untuk menutup izin lagi.\n\nPerubahan izin tercatat di log (siapa dan kapan). Hanya Super Admin yang bisa mengatur izin ini.">i</span></h2>
+    <table id="coaizin"></table>
+  </div>
   <div class="tabs"><button data-show="coamanual" class="on">Input manual</button><button data-show="coabulk">Bulk input</button></div>
   <div id="coamanual">
   <div class="card">
@@ -350,7 +365,7 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
   </div>
   <div class="card">
     <h2>Tambah akun ke COA klien</h2>
-    <div class="row"><span><input type="checkbox"> Izinkan Staff menambah akun di COA klien yang mereka pegang</span></div>
+    <div class="row sa-only"><span><input type="checkbox"> Izinkan Staff menambah akun di COA klien yang mereka pegang</span></div>
     <div class="row"><label style="flex:1">Klien<select><option>Pilih klien</option></select></label><label>Kode<input></label></div>
     <div class="row"><label style="flex:1">Nama akun<input></label><label>Kelompok (kategori — sub-kelompok)<select><option>Pilih klien dulu</option></select></label><label>Saldo normal<select><option>D (Debit)</option><option>K (Kredit)</option></select></label></div>
     <button class="p">Tambah ke COA klien</button>
@@ -375,9 +390,8 @@ body:has(#masuk:not([hidden])){background-size:220px;background-position:right -
 
 <div id="masterbarang" hidden>
   <div class="row">
-    <label data-tip="Hanya untuk melihat contoh hak akses di wireframe, tidak ada di aplikasi.">(Contoh) Lihat sebagai<select data-mb-role><option value="">Pemilik (Super Admin)</option><option>Admin A</option><option>Admin B</option></select></label>
     <label>Klien<select data-mb-klien></select></label>
-    <span class="i" tabindex="0" data-tip="Super Admin melihat dan mengedit barang semua klien. Staff hanya klien yang dia pegang sebagai PIC (diatur di Kelola User → Penugasan klien).\n\nHanya klien DAGANG dan MANUFAKTUR. Klien JASA tidak punya persediaan, jadi tidak muncul.\n\nKolom sama dengan tab MASTER_BARANG di template. Klien MANUFAKTUR (tab MASTER_ITEM) ada kolom tambahan Jenis item: Bahan baku / Barang jadi.">i</span>
+    <span class="i" tabindex="0" data-tip="Super Admin melihat dan mengedit barang semua klien. Staff hanya klien yang dia pegang sebagai PIC (diatur di Kelola User → Penugasan klien).\n\nHanya klien DAGANG dan MANUFAKTUR. Klien JASA tidak punya persediaan, jadi tidak muncul.\n\nKolom sama dengan tab MASTER_BARANG di template. Klien MANUFAKTUR (tab MASTER_ITEM) ada kolom tambahan Jenis item: Bahan baku / Barang jadi.\n\nBarang baru yang diketik di Register Beli/Jual otomatis masuk ke sini saat transaksi disimpan (baris kuning). Data awalnya bisa dilengkapi kemudian.">i</span>
   </div>
   <div class="card">
     <div class="head"><h2><span data-mb-judul-h>Master Barang</span> <span class="muted" data-mb-info></span></h2>
@@ -553,7 +567,8 @@ Format (Bulan ini saja / Bulan ini + akumulasi) hanya untuk laporan bulanan.">i<
     <button data-show="excel">Import Excel</button>
   </div>
 
-  <div id="manual" hidden><div class="card"><div class="row"><label>Klien<select><option>dummy (DAGANG 2026)</option></select></label><label>Jenis input<select><option selected>KAS</option><option>BANK</option><option>Jurnal Memorial (JM)</option><option>Register Beli</option><option>Register Jual</option></select></label></div></div><div class="card"><div data-form></div><button class="p">Simpan</button></div></div>
+  <div id="manual" hidden><div class="card"><div class="row"><label>Klien<select><option>Mentari Terbit (DAGANG 2025)</option></select></label><label>Jenis input<select data-jenis-manual><option selected>KAS</option><option>BANK</option><option>Jurnal Memorial (JM)</option><option>Register Beli</option><option>Register Jual</option></select></label></div></div><div class="card"><div data-reg hidden><h2>Barang<span class="i" tabindex="0" data-tip="Pilih barang dari Master Barang klien ini, atau ketik nama barang baru. Tidak perlu mengisi Master Barang dulu.\n\nBarang baru otomatis ditambahkan ke Master Barang saat Simpan (kode dibuat otomatis); data awalnya bisa dilengkapi nanti di Pengaturan → Master Barang.">i</span></h2>
+<table><thead><tr><th style="width:45%">Barang<th>Qty<th>Satuan<th>Harga satuan</thead><tbody><tr><td><input list="dl-barang" data-brg placeholder="Pilih dari Master Barang atau ketik barang baru" aria-label="Barang"><small class="muted" data-brg-info></small><td><input size="6" inputmode="decimal" aria-label="Qty"><td><input size="6" data-brg-sat aria-label="Satuan"><td><input inputmode="decimal" aria-label="Harga satuan"></tbody></table><datalist id="dl-barang"></datalist><p></p></div><div data-form></div><button class="p">Simpan</button></div></div>
 
   <div id="upload">
     <div class="card">
@@ -652,6 +667,12 @@ Upload dokumen &amp; Import Excel di halaman ini membuat draft yang diperiksa du
 
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+// Peran yang sedang dilihat (prototipe): indeks di users. 2 = Pemilik (Super Admin), 0/1 = Staff.
+let saya = 2;
+const NAMA_ASLI = ['Admin A', 'Admin B', 'Pemilik'], staf = () => saya !== 2, picSaya = () => NAMA_ASLI[saya];
+const izinCoa = { 'Admin A': [false, ''], 'Admin B': [true, 'Pemilik · 15/12/2026 09.20'] };
+const bolehCoa = () => !staf() || !!izinCoa[picSaya()]?.[0];
+const klienSaya = () => staf() ? klienDb.filter(k => k[3] === picSaya()) : klienDb;
 const rows = (el, head, data) => el.innerHTML = '<tr>' + head.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}`).join('') +
   data.map(([cls, ...c]) => `<tr class="${cls}">` + c.map((v, i) => `<td${i ? ' class="n"' : ''}>${v}`).join('')).join('');
 
@@ -763,12 +784,14 @@ const banding = n => {
 // Master Barang: per klien (kolom = tab MASTER_BARANG). Staff hanya klien yang dia pegang; JASA tidak punya barang.
 const barang = {
   'Mentari Terbit': [['BRG-001', 'Beras Premium 5 kg', 'sak', 2400, 68500, 75000, 1], ['BRG-002', 'Minyak Goreng 2 L', 'pouch', 3000, 34000, 38000, 1], ['BRG-003', 'Gula Pasir 1 kg', 'kg', 5500, 16500, 18500, 1],
-    ['BRG-004', 'Telur Ayam', 'kg', 2000, 27750, 31000, 1], ['BRG-005', 'Tepung Terigu 1 kg', 'kg', 0, 0, 13500, 0]],
+    ['BRG-004', 'Telur Ayam', 'kg', 2000, 27750, 31000, 1], ['BRG-005', 'Tepung Terigu 1 kg', 'kg', 0, 0, 13500, 0], ['BRG-006', 'Kecap Manis 600 ml', 'botol', 0, 0, 0, 1]],
   'Toko Makmur': [['BRG-001', 'Sabun Cuci 800 g', 'pcs', 600, 21000, 24500, 1], ['BRG-002', 'Kopi Sachet (renceng)', 'renceng', 450, 13800, 16000, 1]],
   'PT Karya Mandiri': [['BB-001', 'Kayu Jati Gergajian', 'm3', 12, 9800000, 0, 1, 'Bahan baku'], ['BB-002', 'Lem Kayu', 'kg', 40, 52000, 0, 1, 'Bahan baku'],
     ['BJ-001', 'Kursi Makan Jati', 'unit', 35, 1150000, 1650000, 1, 'Barang jadi'], ['BJ-002', 'Meja Tamu Jati', 'unit', 8, 2400000, 3500000, 1, 'Barang jadi']],
   dummy: [] };
-const klienBarang = () => { const r = $('[data-mb-role]').value; return klienDb.filter(k => k[1] !== 'JASA' && (!r || k[3] === r)); };
+// Barang yang dibuat otomatis dari register (belum dilengkapi).
+const asalBarang = { 'Mentari Terbit:BRG-006': 'Otomatis dari Register Beli PB-2025-091 · Admin A · 14/12/2026' };
+const klienBarang = () => klienSaya().filter(k => k[1] !== 'JASA');
 const isiKlienBarang = () => {
   const ks = klienBarang(), sel = $('[data-mb-klien]');
   sel.innerHTML = ks.length ? ks.map(k => `<option>${k[0]}`).join('') : '<option value="">— tidak ada klien —</option>';
@@ -782,8 +805,8 @@ const gambarBarang = () => {
   $('[data-mb-info]').textContent = info ? `· ${info[1]} ${info[2]} · PIC ${info[3] || '—'}` : '';
   $('#mbform').hidden = true;
   $('#mbtabel').innerHTML = '<tr><th>Kode<th>Nama barang<th>Satuan<th class="n">Qty awal<th class="n">Harga awal<th class="n">Nilai awal<th class="n">Harga jual standar' + (mf ? '<th>Jenis item' : '') + '<th>Status<th>Aksi' + (!k ? '<tr><td colspan="9">Anda belum memegang klien DAGANG/MANUFAKTUR.'
-    : data.length ? data.map(b => `<tr${b[6] ? '' : ' class="off"'}><td>${b[0]}<td>${b[1]}<td>${b[2]}<td class="n">${rp(b[3])}<td class="n">${rp(b[4])}<td class="n">${rp(b[3] * b[4])}<td class="n">${rp(b[5])}${mf ? `<td>${b[7]}` : ''}<td>${b[6] ? 'Aktif' : 'Nonaktif'}` +
-      `<td style="white-space:nowrap"><button class="ico" data-mb-edit="${b[0]}" aria-label="Edit ${b[1]}" data-tip="Edit barang">${IKON.edit}</button> <button class="ico" data-mb-aktif="${b[0]}" aria-label="${b[6] ? 'Nonaktifkan' : 'Aktifkan kembali'} ${b[1]}" data-tip="${b[6] ? 'Nonaktifkan: tidak muncul di pilihan input, riwayat tetap ada' : 'Aktifkan kembali'}">${b[6] ? IKON.off : IKON.on}</button>`).join('')
+    : data.length ? data.map(b => { const asal = asalBarang[k + ':' + b[0]]; return `<tr${!b[6] ? ' class="off"' : asal ? ' class="y"' : ''}><td>${b[0]}<td>${b[1]}${asal ? `<br><span class="muted">${asal}</span>` : ''}<td>${b[2]}<td class="n">${rp(b[3])}<td class="n">${rp(b[4])}<td class="n">${rp(b[3] * b[4])}<td class="n">${rp(b[5])}${mf ? `<td>${b[7]}` : ''}<td>${b[6] ? 'Aktif' : 'Nonaktif'}` +
+      `<td style="white-space:nowrap"><button class="ico" data-mb-edit="${b[0]}" aria-label="Edit ${b[1]}" data-tip="Edit barang">${IKON.edit}</button> <button class="ico" data-mb-aktif="${b[0]}" aria-label="${b[6] ? 'Nonaktifkan' : 'Aktifkan kembali'} ${b[1]}" data-tip="${b[6] ? 'Nonaktifkan: tidak muncul di pilihan input, riwayat tetap ada' : 'Aktifkan kembali'}">${b[6] ? IKON.off : IKON.on}</button>`; }).join('')
     : `<tr><td colspan="9">${q ? 'Tidak ada barang yang cocok.' : 'Belum ada barang. Klik + untuk menambah, atau Import Excel.'}`);
 };
 const nilaiBarang = () => $('[data-mb-nilai]').value = rp(num($('[data-f="3"]').value) * num($('[data-f="4"]').value));
@@ -830,12 +853,20 @@ const formUser = i => {
 };
 
 // Penugasan klien: saring per klien / PIC.
+// Riwayat PIC per klien: [PIC, mulai, sampai ('' = sampai sekarang)].
+const riwayatPic = { 'Mentari Terbit': [['Admin B', 'Jan 2025', 'Okt 2026'], ['Admin A', 'Nov 2026', '']],
+  'CV Sinar Jaya': [['Admin B', 'Jan 2025', 'Jun 2025'], ['Admin C (nonaktif)', 'Jul 2025', 'Des 2025'], ['Admin A', 'Jan 2026', '']],
+  'Toko Makmur': [['Admin A', 'Jan 2026', 'Feb 2026'], ['Admin B', 'Mar 2026', '']], 'PT Karya Mandiri': [['Admin A', 'Jan 2026', 'Jan 2026'], ['Admin B', 'Feb 2026', '']], dummy: [] };
+const BLN = 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' '), keBln = t => { const [m, y] = t.split(' '); return +y * 12 + BLN.indexOf(m); };
+const riwayatHtml = k => `<b>Riwayat PIC ${k}</b><table><tr><th>PIC<th>Mulai<th>Sampai<th class="n">Lama` + riwayatPic[k].slice().reverse().map(([p, a, z]) =>
+  `<tr${z ? '' : ' class="b"'}><td>${p}<td>${a}<td>${z || 'sekarang'}<td class="n">${keBln(z || 'Des 2026') - keBln(a) + 1} bulan`).join('') + '</table>';
+const tombolRiwayat = k => { const n = riwayatPic[k].length - 1; return `<button data-riwayat="${k}"${n > 0 ? '' : ' disabled'}>Riwayat (${Math.max(n, 0)})</button>`; };
 const tugas = [['Mentari Terbit', '2025', 'Admin A', 'Nov 2026', 1], ['CV Sinar Jaya', '2025', 'Admin A', 'Jan 2026', 2], ['Toko Makmur', '2026', 'Admin B', 'Mar 2026', 1], ['PT Karya Mandiri', '2026', 'Admin B', 'Feb 2026', 1], ['dummy', '2026', '', '', 0]];
 const gambarTugas = () => {
   const q = $('[data-ku-saring]').value.trim().toLowerCase(), pic = ['Admin A', 'Admin B'];
   const data = tugas.filter(t => !q || `${t[0]} ${t[2] || 'belum ada pic'}`.toLowerCase().includes(q));
   $('#kutabel').innerHTML = '<tr><th>Klien<th>Tahun<th>PIC<th>Sejak<th>Ubah PIC / riwayat' + (data.length ? data.map(t =>
-    `<tr><td>${t[0]}<td>${t[1]}<td>${t[2] || '<i>Belum ada PIC</i>'}<td>${t[3] || '—'}<td><select aria-label="PIC baru untuk ${t[0]}"><option>${t[2] || '— tanpa PIC —'}</option>${['— tanpa PIC —', ...pic].filter(x => x !== (t[2] || '— tanpa PIC —')).map(x => `<option>${x}`).join('')}</select> <button>Pindahkan</button> <button>Riwayat (${t[4]})</button>`).join('')
+    `<tr><td>${t[0]}<td>${t[1]}<td>${t[2] || '<i>Belum ada PIC</i>'}<td>${t[3] || '—'}<td><select aria-label="PIC baru untuk ${t[0]}"><option>${t[2] || '— tanpa PIC —'}</option>${['— tanpa PIC —', ...pic].filter(x => x !== (t[2] || '— tanpa PIC —')).map(x => `<option>${x}`).join('')}</select> <button>Pindahkan</button> ${tombolRiwayat(t[0])}`).join('')
     : '<tr><td colspan="5">Tidak ada yang cocok.');
 };
 gambarTugas();
@@ -844,9 +875,15 @@ gambarTugas();
 // Dashboard: satu sumber data klien (nama, jenis usaha, tahun buku, PIC, bulan Final/Locked).
 const klienDb = [['Mentari Terbit', 'DAGANG', 2025, 'Admin A', 10], ['CV Sinar Jaya', 'JASA', 2025, 'Admin A', 12], ['Toko Makmur', 'DAGANG', 2026, 'Admin B', 5], ['PT Karya Mandiri', 'MANUFAKTUR', 2026, 'Admin B', 8], ['dummy', 'DAGANG', 2026, '', 0]];
 const gambarDash = () => {
+  const st = staf(), klienDb = klienSaya(), adaUlang = klienDb.some(k => k[0] === 'Mentari Terbit');
+  $('[data-d-user]').closest('.hs').hidden = st;
+  $('[data-d-pic]').closest('label').hidden = st; if (st) $('[data-d-pic]').value = '';
+  $('[data-d-sub]').textContent = st ? 'Ringkasan pekerjaan laporan keuangan klien yang Anda pegang' : 'Ringkasan pekerjaan laporan keuangan semua klien';
+  $('[data-d-ulang]').textContent = adaUlang ? 1 : 0; $('[data-d-ulang2]').textContent = adaUlang ? 'Mentari Terbit · Nov' : 'Semua sudah terbaru';
+  [...$('#d-tindakan').rows].slice(1).forEach(r => r.hidden = st && r.cells[2].textContent !== picSaya());
   const selesai = klienDb.filter(k => k[4] === 12).length, pic = $('[data-d-pic]').value;
   $('[data-d-aktif]').textContent = klienDb.length;
-  $('[data-d-tanpa]').textContent = klienDb.filter(k => !k[3]).length + ' belum ada PIC';
+  $('[data-d-tanpa]').textContent = st ? 'klien yang Anda pegang' : klienDb.filter(k => !k[3]).length + ' belum ada PIC';
   $('[data-d-selesai]').textContent = selesai;
   $('[data-d-dari]').textContent = 'dari ' + klienDb.length + ' klien';
   const aktif = users.filter(u => u[4]);
@@ -870,7 +907,7 @@ const gambarCoa = () => {
   const data = (k ? coaKlien[k] : coaMaster).filter(r => (!q || (r[0] + ' ' + r[1]).toLowerCase().includes(q)) && (!j || r[2].includes(j) || r[2] === 'SEMUA'));
   $('#coatabel').innerHTML = (k ? '<tr><th>Kode<th>Deskripsi<th>Jenis Usaha<th>Asal akun' : '<tr><th>Kode<th>Deskripsi<th>Jenis Usaha<th>') +
     (data.length ? data.map(r => `<tr${r[3] && r[3] !== 'Master COA' ? ' class="y"' : ''}><td>${r[0]}<td>${r[1]}<td>${r[2]}<td>` +
-      (k ? r[3] : `<button class="ico" aria-label="Edit akun" data-tip="Edit akun" data-view="coaedit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button> <button>Nonaktifkan</button>`)).join('') : '<tr><td colspan="4">Tidak ada COA yang cocok.');
+      (k ? r[3] : !bolehCoa() ? '' : `<button class="ico" aria-label="Edit akun" data-tip="Edit akun" data-view="coaedit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button> <button>Nonaktifkan</button>`)).join('') : '<tr><td colspan="4">Tidak ada COA yang cocok.');
 };
 gambarCoa();
 const coaRow = (k = '', n = '', kat = '', sn = 'D', j = 'SEMUA') => `<tr><td><input type="checkbox" checked aria-label="Simpan akun ini"><td><input data-kode aria-label="Kode" value="${k}"><td><input aria-label="Deskripsi" value="${n}"><td><input aria-label="Kategori" value="${kat}"><td><select aria-label="Saldo normal"><option${sn === 'D' ? ' selected' : ''}>D<option${sn === 'K' ? ' selected' : ''}>K</select><td><input aria-label="Jenis usaha" value="${j}"><td><td><button data-coa-del aria-label="Hapus baris">×</button>`;
@@ -1006,6 +1043,11 @@ $$('#nav details a').forEach(a => { const t = $(`[data-show="${a.hash.split(':')
 const route = () => {
   let [id, sub] = (location.hash.slice(1) || 'masuk').split(':');
   if (id === 'beranda') id = 'dashboard';
+  // Link langsung untuk dicek: #staff = tampilan Staff (Admin A), #riwayat = Riwayat PIC di Penugasan klien.
+  let buka = '';
+  if (id === 'staff') { setPeran(0); id = 'dashboard'; }
+  if (id === 'riwayat') { setPeran(2); id = 'pengaturan'; sub = 'kelolauser'; buka = 'Mentari Terbit'; }
+  if (staf() && sub === 'kelolauser') sub = 'mastercoa';
   const sec = document.getElementById(id);
   $$('main > section').forEach(s => s.hidden = s !== sec);
   $('#nav').hidden = $('#topbar').hidden = id === 'masuk';
@@ -1020,6 +1062,7 @@ const route = () => {
     sec.querySelector('h1').textContent = btn.textContent;
   }
   const kini = '#' + id + (tabs ? ':' + sub : '');
+  if (buka) { $$('#kelolauser > .view').forEach(v => v.hidden = v.id !== 'kutugas'); $('[data-ku-saring]').value = ''; gambarTugas(); $(`#kutabel [data-riwayat="${buka}"]`).click(); }
   $$('#nav a').forEach(a => { a.classList.toggle('on', a.hash === kini); if (a.hash === kini && a.closest('details')) a.closest('details').open = true; });
 };
 addEventListener('hashchange', route);
@@ -1030,6 +1073,11 @@ addEventListener('input', e => {
   if (e.target.matches('[data-coa-cari]')) gambarCoa();
   if (e.target.matches('[data-ku-saring]')) gambarTugas();
   if (e.target.matches('[data-mb-cari]')) gambarBarang();
+  if (e.target.matches('[data-brg]')) {
+    const v = e.target.value.trim().toLowerCase(), b = barang['Mentari Terbit'].find(x => x[1].toLowerCase() === v || x[0].toLowerCase() === v);
+    if (b) $('[data-brg-sat]').value = b[2];
+    $('[data-brg-info]').textContent = !v ? '' : b ? `Dari Master Barang: ${b[0]}` : 'Barang baru: otomatis ditambahkan ke Master Barang saat Simpan.';
+  }
   if (e.target.matches('[data-f="3"], [data-f="4"]')) nilaiBarang();
 });
 // "Tandai semua" mengikuti kotak centang tiap transaksi, dan sebaliknya.
@@ -1045,7 +1093,9 @@ addEventListener('change', e => {
   if (e.target.matches('[data-coa-jenis], [data-coa-klien]')) gambarCoa();
   if (e.target.matches('[data-banding]')) banding(+e.target.value);
   if (e.target.matches('[data-d-pic]')) gambarDash();
-  if (e.target.matches('[data-mb-role]')) isiKlienBarang();
+  if (e.target.matches('[data-peran]')) { setPeran(+e.target.value); if (/^#(staff|riwayat)$/.test(location.hash)) location.hash = 'dashboard'; else route(); }
+  if (e.target.matches('[data-izin-coa]')) { izinCoa[e.target.dataset.izinCoa] = [e.target.checked, 'Pemilik · ' + new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })]; gambarIzinCoa(); }
+  if (e.target.matches('[data-jenis-manual]')) $('[data-reg]').hidden = !e.target.value.startsWith('Register');
   if (e.target.matches('[data-mb-klien]')) gambarBarang();
   if (e.target.matches('[data-lap-klien]')) gantiKlienLap();
   if (e.target.matches('[data-jenis]')) { e.target.closest('details').querySelector('.tag').textContent = e.target.value; ringkasJenis(); }
@@ -1066,8 +1116,9 @@ addEventListener('click', e => {
   if (b.dataset.view === 'kubaru') formUser(b.dataset.edit);
   if (b.dataset.aktif) { users[b.dataset.aktif][4] ^= 1; gambarUser(); tip.hidden = true; }
   if (b.dataset.lap) bukaLap(b.dataset.lap);
+  if (b.dataset.riwayat) { const tr = b.closest('tr'), nx = tr.nextElementSibling; if (nx?.classList.contains('hist')) nx.remove(); else tr.insertAdjacentHTML('afterend', `<tr class="hist"><td colspan="${tr.cells.length}">${riwayatHtml(b.dataset.riwayat)}`); }
   if (b.dataset.view === 'akunedit') { $('[data-akun-in-nama]').value = akun.nama; $('[data-akun-in-hp]').value = akun.hp; }
-  if ('akunSimpan' in b.dataset) { akun.nama = $('[data-akun-in-nama]').value.trim() || akun.nama; akun.hp = $('[data-akun-in-hp]').value.trim(); users[2][0] = akun.nama; gambarUser(); gambarAkun(); $$('#akun > .view').forEach(v => v.hidden = v.id !== 'akunlihat'); }
+  if ('akunSimpan' in b.dataset) { akun.nama = $('[data-akun-in-nama]').value.trim() || akun.nama; akun.hp = $('[data-akun-in-hp]').value.trim(); users[saya][0] = akun.nama; gambarUser(); gambarAkun(); $$('#akun > .view').forEach(v => v.hidden = v.id !== 'akunlihat'); }
   if (b.dataset.pindah) location.hash = b.dataset.pindah;
   if ('mbEdit' in b.dataset) formBarang(b.dataset.mbEdit);
   if (b.dataset.mbAktif) { const x = barang[$('[data-mb-klien]').value].find(r => r[0] === b.dataset.mbAktif); x[6] ^= 1; gambarBarang(); tip.hidden = true; }
@@ -1081,10 +1132,33 @@ addEventListener('click', e => {
   if (b.hasAttribute('data-del')) { const t = b.closest('table'), list = b.closest('#entries, #x-trx'); b.closest('tr').remove(); total(t); if (list) checkDup(list); }
   if (b.hasAttribute('data-save')) save(b.closest('.card'));
 });
-isiKlienBarang();
-$('[data-lap-klien]').innerHTML = klienDb.map(k => `<option value="${k[0]}">${k[0]} (${k[1]} ${k[2]})`).join('');
-gantiKlienLap();
-gambarAkun();
+$('#dl-barang').innerHTML = barang['Mentari Terbit'].filter(b => b[6]).map(b => `<option value="${b[1]}">${b[0]}`).join('');
+const gambarIzinCoa = () => $('#coaizin').innerHTML = '<tr><th>Staff<th>Boleh edit Master COA<th>Terakhir diubah' + users.filter(u => u[2] === 'Staff').map((u, i) => {
+  const z = izinCoa[NAMA_ASLI[i]] || [false, ''];
+  return `<tr><td>${u[0]}<br><span class="muted">${u[1]}</span><td><label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-izin-coa="${NAMA_ASLI[i]}"${z[0] ? ' checked' : ''}>${z[0] ? 'Diizinkan' : 'Tidak diizinkan'}</label><td class="muted">${z[1] || '—'}`;
+}).join('');
+const gambarAkunTugas = () => $('#akuntugastabel').innerHTML = '<tr><th>Klien<th>Tahun<th>Sejak<th>Riwayat PIC' +
+  tugas.filter(t => t[2] === picSaya()).map(t => `<tr><td>${t[0]}<td>${t[1]}<td>${t[3]}<td>${tombolRiwayat(t[0])}`).join('');
+// Terapkan peran ke semua halaman (tanpa routing).
+const setPeran = i => {
+  saya = i; $('[data-peran]').value = i;
+  const u = users[i], st = staf(), kl = klienSaya();
+  document.body.classList.toggle('staf', st);
+  akun.nama = u[0]; akun.hp = '';
+  $$('[data-akun-email]').forEach(e => e.textContent = u[1]); $$('[data-akun-role]').forEach(e => e.textContent = u[2]); $('[data-akun-email-in]').value = u[1];
+  $('[data-akun-klien]').innerHTML = st ? `${kl.length} klien <button class="link" data-view="akuntugas">Lihat detail</button>` : 'Semua klien';
+  gambarAkunTugas();
+  const coa = bolehCoa() ? 'Master COA' : 'Daftar COA';
+  $('[data-show="mastercoa"]').textContent = coa; $('#nav a[href="#pengaturan:mastercoa"]').textContent = coa;
+  $('[aria-label="Edit COA"]').hidden = !bolehCoa();
+  $$('#coaedit > .views, #coaedit > .view').forEach(v => v.hidden = false);
+  $$('#mastercoa > .view').forEach(v => v.hidden = v.id !== 'coadaftar');
+  gambarCoa(); gambarIzinCoa();
+  $$('#kltabel tr').forEach(r => { const k = klienDb.find(x => x[0] === r.cells[0].textContent); if (k) r.hidden = st && k[3] !== picSaya(); });
+  $('[data-lap-klien]').innerHTML = kl.map(k => `<option value="${k[0]}">${k[0]} (${k[1]} ${k[2]})`).join('');
+  gantiKlienLap(); isiKlienBarang(); gambarAkun();
+};
+setPeran(2);
 route();
 
 const tip = $('#tip');

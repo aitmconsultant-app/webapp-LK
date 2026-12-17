@@ -82,6 +82,19 @@ tidak bisa terbit setengah-setengah, `/exec` baru diterbitkan setelah tahap 2 se
 1. **Simpan di Tax Plan** mengunci seluruh 12 bulan tahun itu (sama dengan Final lalu Kunci setahun).
 2. **Terbit bertahap:** setelah tahap 2 staf menerima tampilan baru; fitur yang belum jadi disembunyikan.
 
+## Tampilan Staff (keputusan pemilik 17 Des 2026)
+- **Menu** sama dengan Super Admin, kecuali Kelola User.
+- **Dashboard** sama, tetapi hanya klien yang dia pegang, tanpa kartu User aktif dan saringan PIC.
+- **Master COA:** Staff hanya melihat ("Daftar COA"). Super Admin bisa memberi atau mencabut izin edit Master COA per
+  Staff di Pengaturan → Master COA → Edit COA. Perubahan izin tercatat di log.
+- **Master Barang:** Staff bisa edit, hanya untuk klien yang dia pegang.
+- **Barang dari register:** di Register Beli/Jual barang dipilih dari Master Barang atau diketik baru. Barang baru
+  otomatis ditambahkan ke Master Barang saat transaksi disimpan (kode otomatis, ditandai, data awal dilengkapi nanti).
+  Tidak wajib mengisi Master Barang dulu. Server baru: buat barang dari register.
+- **Profil Saya** sama; "Klien yang dipegang" punya tombol Lihat detail: Klien, Tahun, Sejak, Riwayat PIC (hanya lihat).
+- **Riwayat PIC** (Super Admin di Penugasan klien, Staff di Profil): siapa saja PIC sebelumnya, bulan-tahun mulai dan
+  sampai, dan lamanya. Server baru: baca riwayat PIC (pemindahan PIC sudah dicatat).
+
 ## Warna (dari logo TM Consultant)
 Navy `#003C6B`, biru tengah `#004D85` (tombol utama), biru `#114FA2`, silver `#B2B5B8`, latar `#F2F5F8`,
 sidebar `#002B4E` dengan logo putih. Huruf IBM Plex Sans. Kuning = ada perubahan, merah = dobel, hijau = cocok.
