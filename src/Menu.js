@@ -14,6 +14,7 @@ function menuUntuk_(role, editCoa) {
       { id: 'data-dasar', label: 'Data Dasar', ikon: 'input', panel: ['data-dasar'] }] },
     { id: 'laporan', label: 'Laporan', ikon: 'laporan', panel: ['proses', 'laporan'] },
     { grup: 'Penyesuaian', ikon: 'penyesuaian', isi: [
+      { id: 'tax-plan', label: 'Penyesuaian Tax Plan', ikon: 'penyesuaian', panel: ['tax-plan'] },
       { id: 'koreksi-fiskal', label: 'Koreksi Fiskal', ikon: 'penyesuaian', panel: ['koreksi-fiskal'] }] },
     { grup: 'Pengaturan', ikon: 'pengaturan', isi: [
       { id: 'coa', label: sa || editCoa ? 'Master COA' : 'Daftar COA', ikon: 'pengaturan', panel: ['coa'] },

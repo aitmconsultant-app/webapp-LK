@@ -1,0 +1,141 @@
+<style>
+  .tp-langkah { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; color: var(--redup); }
+  .tp-langkah span { border: 1px solid var(--garis); border-radius: 999px; padding: 4px 10px; background: #fff; }
+  .tp-langkah span.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .tp-baris { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  .tp-tabel { border-collapse: collapse; width: 100%; background: #fff; }
+  .tp-tabel th, .tp-tabel td { border-bottom: 1px solid var(--garis); padding: 7px 8px; text-align: left; vertical-align: top; }
+  .tp-tabel th { background: var(--tint); color: var(--navy); }
+  .tp-tabel .n { text-align: right; white-space: nowrap; }
+  .tp-tabel tr.tebal td { font-weight: 700; }
+  .tp-redup { color: var(--redup); }
+  .tp-nonaktif { border-style: dashed; background: #f3f3f3; }
+  .tp-nonaktif input { background: #eee; }
+</style>
+<script>
+/** Penyesuaian › Tax Plan (server: TaxPlan.js). Edit data tetap lewat Input Transaksi / Data Dasar (Batal + log). */
+function initTaxPlan(el) {
+  el.innerHTML =
+    '<div class="tp-langkah" id="tpLangkah"><span>1 Mulai</span>→<span>2 Edit data</span>→<span>3 Proses ulang</span>→<span>4 Bandingkan</span>→' +
+    '<span title="Simpan = angka sesudah disimpan dan bulan Draft dijadikan Final.">5 Simpan</span></div>' +
+    '<div id="tpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
+    '<section class="kartu"><h3>1. Mulai</h3><p class="tp-redup">Mulai menyimpan angka "sebelum": penjualan, HPP, laba, beban usaha, PPh.</p>' +
+    '<div class="tp-baris"><label>Klien <select id="tpKlien"><option value="">Memuat...</option></select></label><b id="tpTahun"></b>' +
+    '<button type="button" class="tombol" id="tpMulai" disabled>Mulai Penyesuaian</button></div><p class="tp-redup" id="tpMulaiInfo"></p></section>' +
+    '<div id="tpIsi" hidden>' +
+    '<section class="kartu"><h3>2. Edit data</h3><p class="tp-redup">Edit langsung ke data asli klien. Versi lama ditandai Batal dan tercatat di log, ' +
+    'jadi perubahannya tampil di bawah. Bulan Locked tidak bisa diedit; minta Super Admin Buka Kembali dulu.</p>' +
+    '<p><button type="button" class="tombol-2" id="tpKeInput">Buka Input Transaksi</button> <button type="button" class="tombol-2" id="tpKeDasar">Buka Data Dasar</button> ' +
+    '<button type="button" class="tombol-2" id="tpMuat">Muat ulang</button></p>' +
+    '<b>Perubahan sejak Mulai</b><div class="it-wrap"><table class="tp-tabel"><thead><tr><th>Waktu</th><th>Data</th><th>Baris / No.</th><th>Perubahan</th><th>Oleh</th></tr></thead>' +
+    '<tbody id="tpLog"></tbody></table></div></section>' +
+    '<section class="kartu"><h3>3. Proses ulang</h3><div class="tp-baris" style="justify-content:space-between"><span id="tpBerubah"></span>' +
+    '<button type="button" class="tombol" id="tpProses">Proses ulang bulan berubah</button></div></section>' +
+    '<section class="kartu"><h3>4. Bandingkan (setahun penuh)</h3><p class="tp-redup">Memakai angka setelah Proses ulang.</p>' +
+    '<p><button type="button" class="tombol-2" id="tpBanding">Bandingkan</button></p>' +
+    '<div class="it-wrap"><table class="tp-tabel" id="tpTabel" hidden><thead><tr><th>Uraian</th><th class="n">Sebelum</th><th class="n">Sesudah</th><th class="n">Selisih</th></tr></thead>' +
+    '<tbody id="tpBandingIsi"></tbody></table></div></section>' +
+    '<section class="kartu tp-nonaktif"><h3 class="tp-redup">Target Tax Plan — belum aktif</h3>' +
+    '<div class="tp-baris"><label>Target laba sebelum pajak <input disabled value="—"></label><label>Target PPh terutang <input disabled value="—"></label></div>' +
+    '<p class="tp-redup">Tempat sudah disediakan. Pencocokan otomatis diaktifkan setelah format tax plan baku.</p></section>' +
+    '<p style="text-align:right"><button type="button" class="tombol" id="tpSimpan">Simpan</button></p></div>';
+
+  const $ = function (id) { return el.querySelector('#' + id); };
+  const rp = function (v) { return v == null ? '—' : (v < 0 ? '(' + Math.abs(v).toLocaleString('id-ID') + ')' : Number(v).toLocaleString('id-ID')); };
+  const waktu = function (iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }); };
+  const LABEL = { batal: 'Dibatalkan / diubah', ubahAset: 'Aset diubah', tambahAset: 'Aset ditambah', ubahJadwalPenyesuaian: 'Jadwal diubah',
+    tambahJadwalPenyesuaian: 'Jadwal ditambah', ubahSaldoAwal: 'Saldo awal diubah', ubahBarang: 'Barang diubah', tambahBarang: 'Barang ditambah',
+    'import excel': 'Import Excel', 'koreksi fiskal': 'Koreksi fiskal', 'buka kembali': 'Periode dibuka kembali' };
+  let D = null, jalan = false;
+
+  function pesan(t, ok) { const p = $('tpPesan'); p.hidden = !t; p.textContent = t || ''; p.className = 'it-pesan ' + (ok ? 'sukses' : 'gagal'); }
+  function langkah(n) { el.querySelectorAll('#tpLangkah span').forEach(function (s, i) { s.className = i === n - 1 ? 'on' : ''; }); }
+  function terima(d) {
+    D = d; const p = d.plan, mulai = p && p.mulai, simpan = p && p.simpan;
+    $('tpTahun').textContent = 'Tahun ' + d.tahun;
+    $('tpMulai').disabled = jalan || !!(simpan && !d.superAdmin);
+    $('tpMulai').textContent = mulai ? 'Mulai ulang' : 'Mulai Penyesuaian';
+    $('tpMulaiInfo').textContent = !mulai ? 'Belum dimulai untuk tahun ini.' :
+      'Angka "sebelum" disimpan: ' + waktu(mulai.waktu) + ' oleh ' + mulai.oleh + '.' +
+      (simpan ? ' Tax plan DISIMPAN ' + waktu(simpan.waktu) + ' oleh ' + simpan.oleh + (d.superAdmin ? ' (Super Admin bisa Mulai ulang).' : '.') : '');
+    $('tpIsi').hidden = !mulai;
+    const tb = $('tpLog'); tb.textContent = '';
+    if (!d.perubahan.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.textContent = 'Belum ada perubahan sejak Mulai.'; }
+    d.perubahan.slice().reverse().forEach(function (x) {
+      const tr = tb.insertRow();
+      [x.waktu, x.data, x.baris].forEach(function (v) { tr.insertCell().textContent = v; });
+      tr.insertCell().textContent = (LABEL[x.aksi] || x.aksi) + (x.lama || x.baru ? ': ' + [x.lama, x.baru].filter(String).join(' → ') : '') + (x.alasan ? ' (' + x.alasan + ')' : '');
+      tr.insertCell().textContent = x.oleh;
+    });
+    $('tpBerubah').textContent = d.belumSiap.length ? 'Bulan berubah / belum diproses: ' + d.belumSiap.join(', ') : 'Semua bulan sudah diproses dengan data terbaru.';
+    $('tpProses').disabled = jalan || !d.belumSiap.length || !!simpan;
+    $('tpSimpan').disabled = jalan || !!simpan;
+    $('tpSimpan').textContent = simpan ? 'Sudah disimpan' : 'Simpan';
+    langkah(!mulai ? 1 : simpan ? 5 : d.belumSiap.length ? (d.perubahan.length ? 3 : 2) : 4);
+    if (simpan) banding();
+  }
+  function muat() {
+    D = null; $('tpIsi').hidden = true; $('tpTabel').hidden = true; $('tpMulai').disabled = true; pesan('');
+    if (!$('tpKlien').value) return;
+    pesan('Memuat...', true);
+    google.script.run.withSuccessHandler(function (d) { pesan(''); terima(d); })
+      .withFailureHandler(function (e) { pesan(e.message, false); }).muatTaxPlan(SESI, $('tpKlien').value);
+  }
+  function panggil(fn, teks, lalu) {
+    jalan = true; if (D) terima(D); pesan(teks, true);
+    google.script.run.withSuccessHandler(function (d) { jalan = false; lalu(d); })
+      .withFailureHandler(function (e) { jalan = false; if (D) terima(D); pesan(e.message, false); })[fn](SESI, $('tpKlien').value);
+  }
+  function banding() {
+    $('tpBanding').disabled = true;
+    google.script.run.withSuccessHandler(function (list) {
+      $('tpBanding').disabled = false;
+      const tb = $('tpBandingIsi'); tb.textContent = '';
+      list.forEach(function (x) {
+        const tr = tb.insertRow(); if (/Laba sebelum|PPh terutang/.test(x.nama)) tr.className = 'tebal';
+        tr.insertCell().textContent = x.nama;
+        [x.sebelum, x.sesudah, x.sebelum == null || x.sesudah == null ? null : x.sesudah - x.sebelum].forEach(function (v) {
+          const c = tr.insertCell(); c.className = 'n'; c.textContent = rp(v);
+        });
+      });
+      $('tpTabel').hidden = false;
+    }).withFailureHandler(function (e) { $('tpBanding').disabled = false; pesan(e.message, false); }).bandingTaxPlan(SESI, $('tpKlien').value);
+  }
+  $('tpKlien').onchange = muat; $('tpMuat').onclick = muat;
+  $('tpMulai').onclick = function () {
+    if (D.plan && D.plan.mulai && !confirm('Mulai ulang? Angka "sebelum" diganti dengan angka sekarang dan daftar perubahan dimulai dari awal.')) return;
+    panggil('mulaiTaxPlan', 'Membaca angka laporan tahunan... (bisa 30-60 detik)', function (d) { terima(d); pesan('Angka "sebelum" tersimpan. Silakan edit data.', true); });
+  };
+  $('tpKeInput').onclick = function () { bukaKlien('input-transaksi', $('tpKlien').value); };
+  $('tpKeDasar').onclick = function () { bukaKlien('data-dasar', $('tpKlien').value); };
+  $('tpBanding').onclick = banding;
+  $('tpProses').onclick = function () {
+    const daftar = D.bulan.filter(function (b) { return D.belumSiap.indexOf(b.nama) !== -1; }).map(function (b) { return b.bulan; });
+    jalan = true; terima(D);
+    let i = 0;
+    const satu = function (fn, m) { return new Promise(function (ok, gagal) { google.script.run.withSuccessHandler(ok).withFailureHandler(gagal)[fn](SESI, $('tpKlien').value, m); }); };
+    const lanjut = function () {
+      if (i >= daftar.length) { jalan = false; pesan('Proses ulang selesai.', true); return muat(); }
+      const m = daftar[i++];
+      pesan('Memproses ' + D.bulan[m - 1].nama + ' (' + i + ' dari ' + daftar.length + ')... bisa 1-2 menit per bulan.', true);
+      satu('prosesBulan', m).then(function () { return satu('buatPenyesuaian', m); }).then(lanjut)
+        .catch(function (e) { jalan = false; pesan(D.bulan[m - 1].nama + ': ' + e.message, false); terima(D); });
+    };
+    lanjut();
+  };
+  $('tpSimpan').onclick = function () {
+    if (!confirm('Simpan tax plan? Angka sesudah disimpan dan bulan yang masih Draft dijadikan Final.')) return;
+    panggil('simpanTaxPlan', 'Menyimpan tax plan... (bisa 30-60 detik)', function (d) { terima(d); pesan('Tax plan disimpan.', true); });
+  };
+  function muatKlien() {
+    google.script.run.withSuccessHandler(function (list) {
+      const s = $('tpKlien'), lama = s.value; s.textContent = '';
+      s.appendChild(new Option('Pilih klien', ''));
+      list.forEach(function (k) { s.appendChild(new Option(k.nama + ' (' + k.jenis + ' ' + k.tahun + ')', k.id)); });
+      if (lama) s.value = lama;
+    }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarKlienAktif(SESI);
+  }
+  el.addEventListener('klienBaru', muatKlien);
+  muatKlien();
+}
+</script>
