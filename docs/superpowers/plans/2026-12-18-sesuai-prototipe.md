@@ -65,3 +65,21 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   (akun lawan dari riwayat pihak, atau kata kunci uraian = kuning). "Sudah tercatat" tidak bisa disimpan. No. bukti otomatis RK-MMDD-nn.
   Cek saldo (awal + masuk − keluar = akhir) dan saldo berjalan per baris. Kartu 20 per halaman. Batas cekDobel dinaikkan ke 500 draft.
   Belum: rekening koran sangat panjang dibaca utuh dalam satu panggilan AI (belum dipecah per halaman); register cara bayar Bank tetap diposting Proses ke 1111.
+- **Rekening koran dikenali otomatis (cfa889e):** Jenis input bawaan KAS membuat rekening koran dibaca sebagai satu nota.
+  OCR nota kini punya jenis_dokumen `rekening_koran`; bila terdeteksi di Upload Dokumen, dokumen dibaca ulang per baris
+  (biaya: 2 kuota AI dan 2 salinan file di Drive). Pilih Jenis input BANK sebelum Import supaya hemat.
+
+## Status untuk chat berikutnya (18 Des 2026, branch `tahap-1-2-kerangka`, commit terakhir cfa889e)
+Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
+- Selesai: langkah 1–8 di atas, Upload Dokumen kartu per dokumen, Koreksi Fiskal, tooltip (i), rekening koran per baris.
+- Rekening koran sudah dicoba di `/dev` dengan PDF BCA asli Feb 2021 (klien Mentari Terbit, **tidak disimpan**):
+  10 kartu, cek saldo cocok, usulan Tujuan sesuai, akun bank "belum pasti" karena nama akun COA tidak memuat BCA/no. rekening.
+- Belum diuji di `/dev`: menyimpan kartu rekening koran ke sheet, dan usulan "Sudah tercatat". Pakai file
+  `uji-rekening/rekkor-uji-des2026.pdf` (10 mutasi Des 2026, cocok dengan data klien **dummy**; tidak di-commit).
+  Hasil yang diharapkan: cek saldo 150.000.000 + 60.483.500 − 40.296.500 = 170.187.000; 6 baris "Sudah tercatat"
+  (INV-047, BK-036, BK-035, BM-033, BM-035, BK-037), 28/12 Retail Jaya = Pelunasan piutang INV-046, setoran tunai = Pindahan kas → bank.
+- Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): pilihan Tujuan untuk transaksi campuran di
+  Import Excel; Import Excel & Unduh format Master Barang; rekening koran panjang dipecah per halaman PDF.
+- Masih menunggu pemilik: jalankan `izinkanEmailLupaPin` sekali di editor Apps Script; ganti PIN sementara Super Admin.
+- Pratinjau lokal: skrip `pratinjau.js` ada di scratchpad sesi lama (bisa hilang); data contoh dari `jawab.json`.
+  Catatan: properti getter (`cekDobel`) di mock tidak boleh ditimpa lewat jawab.json, Object.assign berhenti di situ.
