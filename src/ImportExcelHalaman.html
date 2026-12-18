@@ -42,16 +42,16 @@ function initImportExcel(el) {
   let NAMA_AKUN = {}, KODE_BARANG = {}, TAHUN = 0; // dari bacaImport: untuk cek cepat di browser setelah admin mengedit
 
   el.innerHTML =
-    '<div class="judul-info"><h2>Import Excel</h2><button type="button" class="ikon-info" id="imInfo" aria-label="Keterangan Import Excel" aria-expanded="false" aria-controls="imInfoTeks">i</button>' +
+    '<div class="judul-info"><h3>1. Pilih file</h3><button type="button" class="ikon-info" id="imInfo" aria-label="Keterangan Import Excel" aria-expanded="false" aria-controls="imInfoTeks">i</button>' +
     '<span id="imInfoTeks" class="teks-info" role="tooltip" hidden>Unggah file Excel (.xlsx) berisi banyak transaksi sekaligus. Semua bukti tampil di tabel di bawah untuk dicek dan diedit. ' +
     'Klik centang (√) pada bukti yang sudah Anda pastikan benar; hanya bukti yang dicentang OK yang tersimpan saat Anda klik Simpan.</span></div>' +
     '<div class="form-baris"><label for="imKlien" class="lbl">Klien</label><select id="imKlien"><option value="">Memuat daftar klien...</option></select><span></span>' +
     '<label for="imJenisFormat" class="lbl">Input data</label><select id="imJenisFormat" disabled></select>' +
     '<button type="button" class="tombol-2" id="imFormat" disabled>Unduh Format</button>' +
-    '<span class="lbl">Impor data</span><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="File Excel" disabled>' +
-    '<button type="button" class="tombol" id="imBaca" disabled>Impor</button></div>' +
+    '<span class="lbl">Unggah Data</span><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="File Excel" disabled>' +
+    '<button type="button" class="tombol" id="imBaca" disabled>Import</button></div>' +
     '<div id="imPesan" class="it-pesan" role="status" hidden></div>' +
-    '<div id="imReview" hidden>' +
+    '<div id="imReview" hidden><h3>2. Periksa Input</h3>' +
     '<div class="im-bar" id="imRingkas"></div><div id="imAi" class="im-ai" hidden></div>' +
     '<div class="im-bar"><label>Tampilkan <select id="imFilter"><option value="semua">Semua</option><option value="belum">Belum OK</option>' +
     '<option value="ok">Sudah OK</option></select></label>' +
