@@ -34,7 +34,7 @@ function initLaporan(el) {
     '<label>Format <select id="lpFormat"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
     '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
     '<label title="Tidak / 1 / 2 / 3 tahun. Isi awal = tahun terdekat; tiap kolom bisa diganti tahun lain (NPWP sama). Hanya untuk laporan Tahunan.">' +
-    'Pembanding <select id="lpBanding"><option value="0">Tidak ada</option><option value="1">1 tahun</option><option value="2">2 tahun</option>' +
+    'Pembanding <select id="lpBanding" disabled><option value="0">Tidak ada</option><option value="1">1 tahun</option><option value="2">2 tahun</option>' +
     '<option value="3">3 tahun</option></select></label>' +
     [1, 2, 3].map(function (i) { return '<label class="lp-th" hidden>Tahun ke-' + i + ' <select data-th="' + i + '"></select></label>'; }).join('') +
     '</div><button type="button" class="tombol" id="lpTampil">Tampilkan laporan</button>' +

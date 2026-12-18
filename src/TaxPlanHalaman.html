@@ -71,7 +71,7 @@ function initTaxPlan(el) {
     $('tpProses').disabled = jalan || !d.belumSiap.length || !!simpan;
     $('tpSimpan').disabled = jalan || !!simpan;
     $('tpSimpan').textContent = simpan ? 'Sudah disimpan' : 'Simpan';
-    langkah(!mulai ? 1 : simpan ? 5 : d.belumSiap.length ? (d.perubahan.length ? 3 : 2) : 4);
+    langkah(!mulai ? 1 : simpan ? 5 : d.belumSiap.length ? 3 : d.perubahan.length ? 4 : 2);
     if (simpan) banding();
   }
   function muat() {
