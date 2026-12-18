@@ -81,5 +81,4 @@ Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
 - Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): pilihan Tujuan untuk transaksi campuran di
   Import Excel; Import Excel & Unduh format Master Barang; rekening koran panjang dipecah per halaman PDF.
 - Masih menunggu pemilik: jalankan `izinkanEmailLupaPin` sekali di editor Apps Script; ganti PIN sementara Super Admin.
-- Pratinjau lokal: skrip `pratinjau.js` ada di scratchpad sesi lama (bisa hilang); data contoh dari `jawab.json`.
-  Catatan: properti getter (`cekDobel`) di mock tidak boleh ditimpa lewat jawab.json, Object.assign berhenti di situ.
+- Pratinjau lokal: lihat `alat-uji/README.md`.
