@@ -17,21 +17,21 @@
 function initTaxPlan(el) {
   el.innerHTML =
     '<div class="tp-langkah" id="tpLangkah"><span>1 Mulai</span>→<span>2 Edit data</span>→<span>3 Proses ulang</span>→<span>4 Bandingkan</span>→' +
-    '<span title="Simpan = angka sesudah disimpan dan bulan Draft dijadikan Final.">5 Simpan</span></div>' +
+    '<span title="Simpan = data sudah final dan terkunci untuk disimpan (bulan Draft dijadikan Final)." tabindex="0">5 Simpan</span></div>' +
     '<div id="tpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<section class="kartu"><h3>1. Mulai</h3><p class="tp-redup">Mulai menyimpan angka "sebelum": penjualan, HPP, laba, beban usaha, PPh.</p>' +
+    '<section class="kartu"><h3>1. Mulai' + infoHtml('Mulai menyimpan angka "sebelum": Penjualan, HPP, Laba, Beban usaha, PPh.') + '</h3>' +
     '<div class="tp-baris"><label>Klien <select id="tpKlien"><option value="">Memuat...</option></select></label><b id="tpTahun"></b>' +
     '<button type="button" class="tombol" id="tpMulai" disabled>Mulai Penyesuaian</button></div><p class="tp-redup" id="tpMulaiInfo"></p></section>' +
     '<div id="tpIsi" hidden>' +
-    '<section class="kartu"><h3>2. Edit data</h3><p class="tp-redup">Edit langsung ke data asli klien. Versi lama ditandai Batal dan tercatat di log, ' +
-    'jadi perubahannya tampil di bawah. Bulan Locked tidak bisa diedit; minta Super Admin Buka Kembali dulu.</p>' +
+    '<section class="kartu"><h3>2. Edit data' + infoHtml('Edit langsung ke data asli klien lewat halaman web (Input Transaksi / Data Dasar). ' +
+    'Versi lama ditandai Batal + tercatat di log, jadi daftar perubahan bisa ditampilkan.') + '</h3>' +
     '<p><button type="button" class="tombol-2" id="tpKeInput">Buka Input Transaksi</button> <button type="button" class="tombol-2" id="tpKeDasar">Buka Data Dasar</button> ' +
     '<button type="button" class="tombol-2" id="tpMuat">Muat ulang</button></p>' +
     '<b>Perubahan sejak Mulai</b><div class="it-wrap"><table class="tp-tabel"><thead><tr><th>Waktu</th><th>Data</th><th>Baris / No.</th><th>Perubahan</th><th>Oleh</th></tr></thead>' +
     '<tbody id="tpLog"></tbody></table></div></section>' +
-    '<section class="kartu"><h3>3. Proses ulang</h3><div class="tp-baris" style="justify-content:space-between"><span id="tpBerubah"></span>' +
+    '<section class="kartu"><h3>3. Proses ulang' + infoHtml('Bulan Locked tidak bisa diedit; minta Super Admin Buka Kembali dulu.') + '</h3><div class="tp-baris" style="justify-content:space-between"><span id="tpBerubah"></span>' +
     '<button type="button" class="tombol" id="tpProses">Proses ulang bulan berubah</button></div></section>' +
-    '<section class="kartu"><h3>4. Bandingkan (setahun penuh)</h3><p class="tp-redup">Memakai angka setelah Proses ulang.</p>' +
+    '<section class="kartu"><h3>4. Bandingkan (setahun penuh)' + infoHtml('Bandingkan memakai angka setelah Proses ulang.') + '</h3>' +
     '<p><button type="button" class="tombol-2" id="tpBanding">Bandingkan</button></p>' +
     '<div class="it-wrap"><table class="tp-tabel" id="tpTabel" hidden><thead><tr><th>Uraian</th><th class="n">Sebelum</th><th class="n">Sesudah</th><th class="n">Selisih</th></tr></thead>' +
     '<tbody id="tpBandingIsi"></tbody></table></div></section>' +
@@ -39,6 +39,7 @@ function initTaxPlan(el) {
     '<div class="tp-baris"><label>Target laba sebelum pajak <input disabled value="—"></label><label>Target PPh terutang <input disabled value="—"></label></div>' +
     '<p class="tp-redup">Tempat sudah disediakan. Pencocokan otomatis diaktifkan setelah format tax plan baku.</p></section>' +
     '<p style="text-align:right"><button type="button" class="tombol" id="tpSimpan">Simpan</button></p></div>';
+  pasangSemuaInfo(el);
 
   const $ = function (id) { return el.querySelector('#' + id); };
   const rp = function (v) { return v == null ? '—' : (v < 0 ? '(' + Math.abs(v).toLocaleString('id-ID') + ')' : Number(v).toLocaleString('id-ID')); };

@@ -12,6 +12,7 @@
   .lp-tabel th.n { text-align: right; }
   .lp-tabel td.pct, .lp-tabel th.pct { color: var(--redup); font-size: 13px; }
   .lp-tab { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .lp-tabinfo { margin: -6px 0 8px; font-size: 13px; color: var(--redup); }
   .lp-tab button[aria-pressed="true"], .lp-tab button[aria-pressed="true"]:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
   .lp-lap { background: #fff; padding: 12px; max-width: 1100px; border: 1px solid #ccc; }
   .lp-lap h3 { margin: 0; } .lp-lap p { margin: 2px 0 10px; color: #444; }
@@ -33,15 +34,16 @@ function initLaporan(el) {
     BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">' + b + '</option>'; }).join('') + '</select></label>' +
     '<label>Format <select id="lpFormat"><option value="Dua Kolom">Dua kolom (bulan ini + akumulasi)</option>' +
     '<option value="Bulan Ini">Bulan ini saja</option></select></label>' +
-    '<label title="Tidak / 1 / 2 / 3 tahun. Isi awal = tahun terdekat; tiap kolom bisa diganti tahun lain (NPWP sama). Hanya untuk laporan Tahunan.">' +
-    'Pembanding <select id="lpBanding" disabled><option value="0">Tidak ada</option><option value="1">1 tahun</option><option value="2">2 tahun</option>' +
+    '<label for="lpBanding"><span>Pembanding' + infoHtml('Pembanding: Tidak / 1 / 2 / 3 tahun. Isi awal = tahun terdekat berurutan; tiap kolom bisa diganti ' +
+      'tahun lain yang ada di aplikasi (NPWP sama). Hanya untuk laporan Tahunan.') + '</span> <select id="lpBanding" disabled><option value="0">Tidak ada</option><option value="1">1 tahun</option><option value="2">2 tahun</option>' +
     '<option value="3">3 tahun</option></select></label>' +
     [1, 2, 3].map(function (i) { return '<label class="lp-th" hidden>Tahun ke-' + i + ' <select data-th="' + i + '"></select></label>'; }).join('') +
     '</div><button type="button" class="tombol" id="lpTampil">Tampilkan laporan</button>' +
     '<p><small>Mengubah periode/format juga mengubah tampilan di spreadsheet klien. CALK hanya disertakan pada laporan tahunan.</small></p>' +
     '<div id="lpPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div id="lpHasil" hidden>' +
-    '<div class="lp-tab" id="lpTab"></div><div class="lp-lap" id="lpLap"></div>' +
+    '<div class="lp-tab" id="lpTab"></div><p class="lp-tabinfo">Tab laporan' + infoHtml('Tab dan isi laporan mengikuti template bidang usaha klien ' +
+      '(DAGANG, MANUFAKTUR, JASA). Rekon Fiskal dan CALK hanya untuk laporan Tahunan.\n\n% = persentase terhadap penjualan/pendapatan bersih.') + '</p><div class="lp-lap" id="lpLap"></div>' +
     // Untuk operator: memastikan rumus antar-laporan cocok. Judulnya merah bila ada yang tidak OK.
     '<details class="lp-detail" id="lpDetailCek"><summary id="lpCekJudul">Cek kesehatan laporan</summary>' +
     '<div class="it-wrap"><table class="lp-cek"><thead><tr><th>Pemeriksaan</th>' +
@@ -52,6 +54,7 @@ function initLaporan(el) {
     'Tampilan akhir (siap cetak/kirim ke klien, hanya angka tanpa rumus): ' +
     '<button type="button" class="tombol" data-jenis="pdf" data-akhir="1">PDF tampilan akhir</button> ' +
     '<button type="button" class="tombol-2" data-jenis="xlsx" data-akhir="1">Excel tampilan akhir</button></p></div>';
+  pasangSemuaInfo(el);
 
   const $ = function (id) { return el.querySelector('#' + id); };
   const pesan = $('lpPesan'), tombol = $('lpTampil');

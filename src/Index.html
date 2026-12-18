@@ -51,6 +51,9 @@
     .judul-info h2, .judul-info h3 { margin: 12px 0; }
     .ikon-info { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid #222; background: #fff; color: #222; padding: 0;
       font: bold 14px/19px Georgia, serif; cursor: pointer; flex: none; }
+    .info-sisip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+    .info-sisip .ikon-info { width: 18px; height: 18px; border-width: 2px; font-size: 11px; line-height: 14px; }
+    .info-sisip .teks-info { width: max-content; max-width: 420px; white-space: pre-line; }
     .teks-info { position: absolute; top: 100%; left: 0; z-index: 20; max-width: 520px; padding: 10px 12px; background: #fff;
       border: 1px solid #888; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.2); font: normal 14px/1.45 Arial, sans-serif; color: #222; }
     /* Baris form: label kiri, isian, tombol kanan */
@@ -150,6 +153,15 @@
       tombol.onmouseleave = function () { if (!tahan) tampil(false); };
       tombol.onclick = function () { tahan = !tahan; tampil(tahan); };
       PENUTUP_INFO.push(function () { tahan = false; tampil(false); }); // Esc: lihat pendengar keydown di bawah
+    }
+    /** Ikon (i) kecil di dalam judul/label. teks = teks biasa (baris baru dipertahankan). Pasang dengan pasangSemuaInfo. */
+    function infoHtml(teks) {
+      const s = document.createElement('span'); s.textContent = teks;
+      return '<span class="info-sisip"><button type="button" class="ikon-info" aria-label="Keterangan" aria-expanded="false">i</button>' +
+        '<span class="teks-info" role="tooltip" hidden>' + s.innerHTML + '</span></span>';
+    }
+    function pasangSemuaInfo(root) {
+      root.querySelectorAll('.info-sisip:not([data-siap])').forEach(function (s) { s.dataset.siap = '1'; pasangInfo(s.firstChild, s.lastChild); });
     }
     const main = document.getElementById('konten');
     const simpanSesi = function (v) { try { if (v) sessionStorage.setItem('sesiLK', v); else sessionStorage.removeItem('sesiLK'); } catch (e) {} };
@@ -272,6 +284,7 @@
     document.getElementById('profil').onclick = document.getElementById('profilHP').onclick = function () { bukaHalaman('profil'); };
     function tombolMenu(i, berIkon) {
       const b = buat('button', { type: 'button' }, (berIkon ? ikon(i.ikon) : '') + i.label);
+      if (i.tip) b.title = i.tip;
       b.dataset.item = i.id; b.onclick = function () { bukaHalaman(i.id); };
       return b;
     }

@@ -55,3 +55,5 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
 - **Koreksi Fiskal (prototipe):** tabel berisi satu baris tetap per jenis (Omzet, Beban, HPP, Taksiran PPh Badan, Lainnya) dengan kolom Koreksi | Nilai (+/−) | Akun debet | Akun kredit | Alasan.
   Hanya baris yang nilainya diisi yang dikirim ke server. "+ Tambah baris" menambah baris bebas bila satu jenis dipakai lebih dari sekali.
   Tombol Simulasi dan Terapkan & Kunci berdampingan; Terapkan aktif hanya setelah Simulasi berhasil dan nonaktif lagi bila isian diubah. Keterangan panjang jadi tooltip (i).
+- **Tooltip (i) sesuai daftar revisi:** Laporan (Pembanding, Tab laporan), Tax Plan (langkah 1–4, hover "5 Simpan"), hover menu Penyesuaian Tax Plan / Koreksi Fiskal.
+  Penyesuaian di aplikasi berupa dua item menu (bukan tab), jadi keterangan hover dipasang di item menu itu. Helper `infoHtml` + `pasangSemuaInfo` di Index.html.
