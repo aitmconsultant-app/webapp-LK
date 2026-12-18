@@ -49,5 +49,6 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   (isi dipindah ke tab yang dipilih). Upload selalu lewat antrean "2. Periksa Input" (1 dokumen pun), dengan Tandai semua.
   Pilihan "Opsi input" dihapus (PDF/JPG/PNG sekaligus; Excel di tabnya sendiri). "Ambil foto": 1 foto = 1 dokumen
   (gabung beberapa foto jadi satu dokumen belum didukung OCR). Tombol "Periksa ulang dobel" dihapus: dobel dicek otomatis,
-  nomor bukti sama ditolak server. Belum: kartu per transaksi yang bisa dibuka/ditutup (Buka semua / Sembunyikan semua);
-  pemeriksaan masih lewat tabel antrean + form.
+  nomor bukti sama ditolak server. Periksa Input berupa kartu per dokumen (Buka semua / Sembunyikan semua).
+  Satu kartu diedit memakai form yang sama; kartu lain yang terbuka tampil ringkas dengan tombol Ubah (form tidak digandakan).
+  Pilihan "Tujuan" per baris (rekening koran) belum ada: butuh pencocokan di server, dikerjakan terpisah.

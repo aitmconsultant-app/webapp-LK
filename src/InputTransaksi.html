@@ -21,9 +21,6 @@
   .it-ringkas tr.ragu td { background: #fff3b0; }
   .it-ocr-ragu { margin: 6px 0 0 18px; padding: 0; }
   .it-antre { max-width: 900px; background: #fff; border: 1px solid #bbb; border-radius: 4px; padding: 10px; margin-top: 12px; }
-  .it-antre table { border-collapse: collapse; width: 100%; }
-  .it-antre th, .it-antre td { border-bottom: 1px solid #e3e3e3; padding: 6px 4px; text-align: left; vertical-align: top; font-size: 14px; }
-  .it-antre tr.aktif td { background: #e8f0fa; }
   .it-antre .tombol-2 { font-size: 13px; padding: 4px 8px; margin: 0 4px 4px 0; }
   .it-st { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 12px; margin: 0 4px 3px 0; }
   .it-st.ok { background: #e3f4e6; border: 1px solid #3a8a4a; }
@@ -31,7 +28,20 @@
   .it-st.salah { background: #fbe4e4; border: 1px solid #b33; }
   .it-unggah { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
   .it-unggah label.tombol-2 { cursor: pointer; }
-  .it-antre-bar { display: flex; gap: 12px; align-items: center; margin: 0 0 8px; }
+  .it-antre-bar { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+  .it-antre-bar label { display: flex; gap: 6px; align-items: center; }
+  .it-kecil { margin: 0 0 8px; font-size: 14px; }
+  .it-kartu { border: 1px solid #d5dbe3; border-radius: 8px; margin: 6px 0; background: #fff; }
+  .it-kartu.cek { border-color: #c9a227; background: #fffbea; }
+  .it-kartu.salah { border-color: #b33; }
+  .it-kepala { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 8px 10px; cursor: pointer; }
+  .it-kepala b { margin-left: auto; }
+  .it-judul { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+  .it-judul:disabled { cursor: default; }
+  .it-tag { font-size: 12px; padding: 1px 7px; border-radius: 10px; background: #e8f0fa; }
+  .it-badan { border-top: 1px solid #e3e3e3; padding: 10px; background: #fff; border-radius: 0 0 8px 8px; }
+  .it-lihat { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 6px; }
+  .it-lihat small { color: #667; }
   fieldset { max-width: 900px; margin-top: 20px; border: 1px solid #bbb; border-radius: 4px; }
 </style>
 <script>
@@ -156,7 +166,7 @@ function initInputTransaksi(el) {
   });
   function gantiMode(m) {
     if (m === MODE) return;
-    if (MODE === 'upload' && AKTIF !== null) { simpanAktif(); AKTIF = null; buangDraft(); kosongkanForm(); renderAntre(); } // draft tetap di antrean
+    if (MODE === 'upload' && AKTIF !== null) { tutupAktif(); renderAntre(); } // draft tetap di antrean
     if (m === 'upload' && editNo) keluarEdit();
     MODE = m;
     (m === 'upload' ? document.getElementById('panel-upload-dokumen') : el).appendChild($('itRoot'));
@@ -636,6 +646,7 @@ function initInputTransaksi(el) {
     if (d && Array.prototype.some.call($('itJenis').options, function (o) { return o.value === d.sheet; })) $('itJenis').value = d.sheet;
     gantiJenis(); // kosongkan form, isi dari draft OCR (bila ada), tampilkan info nota
     if (it.data) { isiForm(it.data); tandaiRagu(it.data.raguSisa || []); hitungTotal(); pesan(); }
+    it.buka = true;
     renderAntre(); cekDobelAntre();
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -701,25 +712,62 @@ function initInputTransaksi(el) {
     lanjut(0);
   }
 
+  /** Form dikembalikan ke tempat asalnya (sebelum pesan) sebelum kartu digambar ulang, supaya tidak ikut terhapus. */
+  function pulangkanForm() { if (f.parentNode !== $('itRoot')) $('itRoot').insertBefore(f, $('itPesan')); }
+  const namaAkun = function (k) {
+    const r = DATA && DATA.coa.filter(function (x) { return String(x[0]) === String(k); })[0];
+    return r ? r[0] + ' ' + r[1] : String(k || '—');
+  };
+  const sel = function (tr, teks, kelas) { const c = tr.insertCell(); c.textContent = teks; if (kelas) c.className = kelas; };
+
+  /** Isi kartu yang terbuka tapi tidak sedang diedit: ringkasan bukti + baris (lihat saja). */
+  function isiRingkas(body, d) {
+    const g = document.createElement('div'); g.className = 'it-lihat';
+    [['Tanggal', d.tanggal], [d.sheet === 'REGISTER_JUAL' ? 'No. invoice' : 'No. bukti', d.noBukti], ['Pihak', d.pihak], ['Uraian', d.uraian], ['Catatan', d.catatan]]
+      .forEach(function (x) { if (!x[1]) return; const p = document.createElement('span'); p.innerHTML = '<small></small><br>'; p.firstChild.textContent = x[0]; p.appendChild(document.createTextNode(x[1])); g.appendChild(p); });
+    body.appendChild(g);
+    const jurnal = ['KAS', 'BANK', 'JM'].indexOf(d.sheet) !== -1;
+    const t = document.createElement('table'); t.className = 'it-tabel';
+    t.innerHTML = jurnal ? '<thead><tr><th style="width:55%">Akun</th><th>Debet</th><th>Kredit</th></tr></thead>'
+      : '<thead><tr><th style="width:45%">Barang</th><th>Qty</th><th>Harga satuan</th><th>PPN</th></tr></thead>';
+    const tb = t.createTBody();
+    (d.baris || []).forEach(function (b) {
+      const tr = tb.insertRow();
+      if (jurnal) { sel(tr, namaAkun(b.akun)); sel(tr, b.debet ? rupiah(Number(b.debet)) : ''); sel(tr, b.kredit ? rupiah(Number(b.kredit)) : ''); }
+      else {
+        const brg = DATA && DATA.barang.filter(function (x) { return x.kode === b.kodeBarang; })[0];
+        sel(tr, brg ? brg.nama : b.kodeBarang === BARU ? (b.namaBaru || b.namaOcr || '') + ' (baru)' : (b.namaOcr || '—'));
+        sel(tr, b.qty); sel(tr, rupiah(Number(b.harga) || 0)); sel(tr, rupiah(Number(b.ppn) || 0));
+      }
+    });
+    const w = document.createElement('div'); w.className = 'it-wrap'; w.appendChild(t); body.appendChild(w);
+  }
+
+  /** 2. Periksa Input: satu kartu per dokumen. Satu kartu diedit di form; kartu lain yang terbuka tampil ringkas. */
   function renderAntre() {
     const box = $('itAntre');
+    pulangkanForm();
     box.textContent = '';
     aturModeAntre();
     if (!ANTRE.length) return;
+    ANTRE.forEach(function (it, i) { // sebelum disentuh admin, centang hanya bila Siap dan cek dobel ke sheet sudah selesai
+      if (!bolehSimpan(it, i)) it.pilih = false;
+      else if (!it.manual) it.pilih = !!it.cek && !tandaItem(it, i).length;
+    });
     const siap = ANTRE.filter(function (it, i) { return it.status !== 'tersimpan' && (it.status === 'terbaca' || it.data) && !tandaItem(it, i).length; }).length;
     const sedang = ANTRE.filter(function (it) { return it.status === 'antre' || it.status === 'membaca'; }).length;
     const simpan = ANTRE.filter(function (it) { return it.status === 'tersimpan'; }).length;
     const h3 = document.createElement('h3'); h3.textContent = '2. Periksa Input'; box.appendChild(h3);
-    const judul = document.createElement('p'); judul.style.margin = '0 0 8px';
+    const judul = document.createElement('p'); judul.style.margin = '0 0 4px';
     const b = document.createElement('strong');
-    b.textContent = 'Antrean ' + ANTRE.length + ' nota' + (sedang ? ' — membaca ' + (ANTRE.length - sedang + 1) + '/' + ANTRE.length + '...' : '') +
+    b.textContent = ANTRE.length + ' dokumen' + (sedang ? ' — membaca ' + (ANTRE.length - sedang + 1) + '/' + ANTRE.length + '...' : '') +
       ': ' + siap + ' siap, ' + (ANTRE.length - siap - sedang - simpan) + ' perlu dicek' + (simpan ? ', ' + simpan + ' tersimpan' : '') + '.';
-    judul.appendChild(b);
-    box.appendChild(judul);
-    const info = document.createElement('p'); info.style.margin = '0 0 8px'; info.style.fontSize = '14px';
-    info.textContent = 'Klik "Buka" untuk memeriksa dan mengedit tiap nota di form di bawah. Perubahan tersimpan di antrean saat Anda membuka nota lain. ' +
-      'Centang nota yang sudah benar lalu klik "Simpan yang dicentang". Nota berstatus kuning tidak dicentang otomatis: periksa dulu.';
+    judul.appendChild(b); box.appendChild(judul);
+    const info = document.createElement('p'); info.className = 'it-kecil';
+    info.textContent = 'Klik kartu untuk membuka dan mengedit. Perubahan tersimpan di antrean saat kartu ditutup atau kartu lain diedit. ' +
+      'Centang yang sudah benar lalu klik "Simpan yang dicentang". Kartu kuning/merah tidak dicentang otomatis: periksa dulu.';
     box.appendChild(info);
+
     const bar = document.createElement('div'); bar.className = 'it-antre-bar';
     const bisa = ANTRE.filter(function (it, i) { return bolehSimpan(it, i); });
     const semua = document.createElement('label'), cbS = document.createElement('input');
@@ -727,52 +775,72 @@ function initInputTransaksi(el) {
     cbS.checked = bisa.length > 0 && bisa.every(function (it) { return it.pilih; });
     cbS.onchange = function () { bisa.forEach(function (it) { it.pilih = cbS.checked; it.manual = true; }); renderAntre(); };
     semua.appendChild(cbS); semua.appendChild(document.createTextNode(' Tandai semua'));
-    bar.appendChild(semua); box.appendChild(bar);
-    const t = document.createElement('table');
-    t.innerHTML = '<thead><tr><th>Simpan?</th><th>#</th><th>Nota</th><th>Jenis / No. bukti</th><th>Tanggal</th><th>Total</th><th>Status</th><th></th></tr></thead>';
-    const tb = document.createElement('tbody');
-    ANTRE.forEach(function (it, i) {
-      const tr = tb.insertRow(); if (i === AKTIF) tr.className = 'aktif';
-      const d = draftItem(it), boleh = bolehSimpan(it, i);
-      // Sebelum disentuh admin, centang mengikuti status: dicentang hanya bila Siap dan cek dobel ke sheet sudah selesai.
-      if (!boleh) it.pilih = false;
-      else if (!it.manual) it.pilih = !!it.cek && !tandaItem(it, i).length;
-      const cPilih = tr.insertCell(), cb = document.createElement('input');
-      cb.type = 'checkbox'; cb.checked = !!it.pilih; cb.disabled = !boleh || menyimpan;
-      cb.setAttribute('aria-label', 'Simpan nota ' + (i + 1) + ' ' + it.nama);
-      cb.onchange = function () { it.pilih = cb.checked; it.manual = true; renderAntre(); };
-      cPilih.appendChild(cb);
-      tr.insertCell().textContent = i + 1;
-      const cNota = tr.insertCell();
-      if (it.nota) { const a = document.createElement('a'); a.href = it.nota.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = it.nama; cNota.appendChild(a); }
-      else cNota.textContent = it.nama;
-      tr.insertCell().textContent = d ? (LABEL[d.sheet] || d.sheet) + ' / ' + (d.noBukti || '—') : '—';
-      tr.insertCell().textContent = d && d.tanggal ? d.tanggal : '—';
-      tr.insertCell().textContent = d ? rupiah(totalDraft(d)) : '—';
-      const cSt = tr.insertCell(), tanda = it.sedangSimpan ? [['cek', 'Menyimpan...']] : tandaItem(it, i);
-      (tanda.length ? tanda : [['ok', 'Siap']]).forEach(function (x) {
-        const sp = document.createElement('span'); sp.className = 'it-st ' + x[0]; sp.textContent = x[1]; cSt.appendChild(sp);
-      });
-      const cAksi = tr.insertCell();
-      if ((it.status === 'terbaca' || it.status === 'gagal') && !menyimpan) {
-        const buka = document.createElement('button'); buka.type = 'button'; buka.className = 'tombol-2';
-        buka.textContent = i === AKTIF ? 'Sedang dibuka' : 'Buka'; buka.disabled = i === AKTIF;
-        buka.setAttribute('aria-label', 'Buka nota ' + (i + 1) + ' ' + it.nama); buka.onclick = function () { bukaItem(i); };
-        const hapus = document.createElement('button'); hapus.type = 'button'; hapus.className = 'tombol-2';
-        hapus.textContent = 'Hapus'; hapus.setAttribute('aria-label', 'Hapus nota ' + (i + 1) + ' dari antrean'); hapus.onclick = function () { hapusItem(i); };
-        cAksi.appendChild(buka); cAksi.appendChild(hapus);
-        if (it.status === 'gagal' && it.file && !it.data) {
-          const ulang = document.createElement('button'); ulang.type = 'button'; ulang.className = 'tombol-2';
-          ulang.textContent = 'Baca ulang'; ulang.setAttribute('aria-label', 'Baca ulang nota ' + (i + 1) + ' ' + it.nama);
-          ulang.onclick = function () { bacaUlang(i); };
-          cAksi.appendChild(ulang);
-        }
-      }
+    bar.appendChild(semua);
+    const spasi = document.createElement('span'); spasi.style.flex = '1'; bar.appendChild(spasi);
+    [['Buka semua', true], ['Sembunyikan semua', false]].forEach(function (x) {
+      const t = document.createElement('button'); t.type = 'button'; t.className = 'tombol-2'; t.textContent = x[0]; t.disabled = menyimpan;
+      t.onclick = function () {
+        if (!x[1] && AKTIF !== null) tutupAktif();
+        ANTRE.forEach(function (it) { it.buka = x[1]; });
+        renderAntre();
+      };
+      bar.appendChild(t);
     });
-    t.appendChild(tb);
-    const wrap = document.createElement('div'); wrap.className = 'it-wrap'; wrap.appendChild(t);
-    box.appendChild(wrap);
-    const bawah = document.createElement('p'); bawah.style.margin = '8px 0 0';
+    box.appendChild(bar);
+
+    ANTRE.forEach(function (it, i) {
+      const d = draftItem(it), boleh = bolehSimpan(it, i), tanda = it.sedangSimpan ? [['cek', 'Menyimpan...']] : tandaItem(it, i);
+      const bisaBuka = (it.status === 'terbaca' || it.status === 'gagal') && !menyimpan;
+      const terbuka = i === AKTIF || (!!it.buka && bisaBuka);
+      const k = document.createElement('div');
+      k.className = 'it-kartu' + (tanda.some(function (x) { return x[0] === 'salah'; }) ? ' salah' : tanda.some(function (x) { return x[0] === 'cek'; }) ? ' cek' : '');
+      const kepala = document.createElement('div'); kepala.className = 'it-kepala';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!it.pilih; cb.disabled = !boleh || menyimpan;
+      cb.setAttribute('aria-label', 'Simpan dokumen ' + (i + 1) + ' ' + it.nama);
+      cb.onchange = function () { it.pilih = cb.checked; it.manual = true; renderAntre(); };
+      kepala.appendChild(cb);
+      if (d) { const tag = document.createElement('span'); tag.className = 'it-tag'; tag.textContent = LABEL[d.sheet] || d.sheet; kepala.appendChild(tag); }
+      const tombolJudul = document.createElement('button'); tombolJudul.type = 'button'; tombolJudul.className = 'it-judul';
+      const tgl = d && d.tanggal ? d.tanggal.slice(8, 10) + '/' + d.tanggal.slice(5, 7) : '';
+      tombolJudul.textContent = (tgl ? tgl + ' · ' : '') + ((d && (d.uraian || d.pihak)) || it.nama) + (d && d.noBukti ? ' (' + d.noBukti + ')' : '');
+      tombolJudul.setAttribute('aria-expanded', String(terbuka)); tombolJudul.disabled = !bisaBuka;
+      kepala.appendChild(tombolJudul);
+      (tanda.length ? tanda : [['ok', 'Siap']]).forEach(function (x) {
+        const sp = document.createElement('span'); sp.className = 'it-st ' + x[0]; sp.textContent = x[1]; kepala.appendChild(sp);
+      });
+      const tot = document.createElement('b'); tot.textContent = d ? rupiah(totalDraft(d)) : ''; kepala.appendChild(tot);
+      kepala.onclick = function (e) {
+        if (e.target === cb || !bisaBuka) return;
+        if (terbuka) { if (i === AKTIF) tutupAktif(); it.buka = false; renderAntre(); }
+        else { it.buka = true; bukaItem(i); }
+      };
+      k.appendChild(kepala);
+      if (terbuka) {
+        const body = document.createElement('div'); body.className = 'it-badan';
+        if (i === AKTIF) body.appendChild(f);
+        else {
+          if (d) isiRingkas(body, d);
+          else { const p = document.createElement('p'); p.textContent = it.error ? 'Gagal dibaca: ' + it.error : 'Belum ada isi.'; body.appendChild(p); }
+          const ubah = document.createElement('button'); ubah.type = 'button'; ubah.className = 'tombol-2'; ubah.textContent = 'Ubah';
+          ubah.onclick = function () { bukaItem(i); }; body.appendChild(ubah);
+        }
+        if (i === AKTIF && it.nota) { k.appendChild(body); box.appendChild(k); return; } // kotak info dokumen di form sudah punya link & Hapus
+        const aksi = document.createElement('p'); aksi.className = 'it-kecil';
+        if (it.nota) { const a = document.createElement('a'); a.href = it.nota.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Lihat dokumen (' + it.nama + ')'; aksi.appendChild(a); aksi.appendChild(document.createTextNode(' ')); }
+        const hapus = document.createElement('button'); hapus.type = 'button'; hapus.className = 'tombol-2'; hapus.textContent = 'Hapus dari antrean';
+        hapus.onclick = function () { hapusItem(i); }; aksi.appendChild(hapus);
+        if (it.status === 'gagal' && it.file && !it.data) {
+          const ulang = document.createElement('button'); ulang.type = 'button'; ulang.className = 'tombol-2'; ulang.textContent = 'Baca ulang';
+          ulang.onclick = function () { bacaUlang(i); }; aksi.appendChild(ulang);
+        }
+        body.appendChild(aksi);
+        k.appendChild(body);
+      }
+      box.appendChild(k);
+    });
+
+    const bawah = document.createElement('p'); bawah.style.margin = '10px 0 0';
     const nPilih = ANTRE.filter(function (it) { return it.pilih; }).length;
     const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'tombol'; sv.style.marginRight = '4px';
     sv.textContent = menyimpan ? 'Menyimpan...' : 'Simpan yang dicentang (' + nPilih + ')';
@@ -783,5 +851,7 @@ function initInputTransaksi(el) {
     bawah.appendChild(tutup);
     box.appendChild(bawah);
   }
+  /** Tutup kartu yang sedang diedit: isi form disimpan ke antrean, form dikosongkan. */
+  function tutupAktif() { simpanAktif(); AKTIF = null; buangDraft(); kosongkanForm(); }
 }
 </script>
