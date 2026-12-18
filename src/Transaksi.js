@@ -154,7 +154,7 @@ function batalTransaksi(sesi, idKlien, sheet, noBukti, alasan) {
  */
 function cekDobel(sesi, idKlien, drafts) {
   wajibAkses(sesi, idKlien);
-  if (!Array.isArray(drafts) || drafts.length > 50) throw new Error('Daftar draft tidak valid (maksimal 50).');
+  if (!Array.isArray(drafts) || drafts.length > 500) throw new Error('Daftar draft tidak valid (maksimal 500).'); // rekening koran: 1 baris = 1 draft
   const ss = bukaKlien_(idKlien), tz = ss.getSpreadsheetTimeZone(), isi = {};
   const tglStr = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim(); };
   return drafts.map(function (d) {

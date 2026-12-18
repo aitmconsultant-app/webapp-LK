@@ -365,6 +365,6 @@ function rencanaSlot_(isi, noBukti, jumlah, maks) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { hitungStokBulan_: hitungStokBulan_, jurnalProses_: jurnalProses_, jurnalPenyesuaian_: jurnalPenyesuaian_,
+  module.exports = { AKUN: AKUN, hitungStokBulan_: hitungStokBulan_, jurnalProses_: jurnalProses_, jurnalPenyesuaian_: jurnalPenyesuaian_,
     rencanaSlot_: rencanaSlot_, sidik_: sidik_, bulanDari_: bulanDari_, akhirBulan_: akhirBulan_, saldoAkhirStok_: saldoAkhirStok_ };
 }

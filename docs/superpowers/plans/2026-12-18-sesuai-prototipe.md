@@ -51,9 +51,17 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   (gabung beberapa foto jadi satu dokumen belum didukung OCR). Tombol "Periksa ulang dobel" dihapus: dobel dicek otomatis,
   nomor bukti sama ditolak server. Periksa Input berupa kartu per dokumen (Buka semua / Sembunyikan semua).
   Satu kartu diedit memakai form yang sama; kartu lain yang terbuka tampil ringkas dengan tombol Ubah (form tidak digandakan).
-  Pilihan "Tujuan" per baris (rekening koran) belum ada: butuh pencocokan di server, dikerjakan terpisah.
+  Rekening koran: lihat catatan "Rekening koran" di bawah.
 - **Koreksi Fiskal (prototipe):** tabel berisi satu baris tetap per jenis (Omzet, Beban, HPP, Taksiran PPh Badan, Lainnya) dengan kolom Koreksi | Nilai (+/−) | Akun debet | Akun kredit | Alasan.
   Hanya baris yang nilainya diisi yang dikirim ke server. "+ Tambah baris" menambah baris bebas bila satu jenis dipakai lebih dari sekali.
   Tombol Simulasi dan Terapkan & Kunci berdampingan; Terapkan aktif hanya setelah Simulasi berhasil dan nonaktif lagi bila isian diubah. Keterangan panjang jadi tooltip (i).
 - **Tooltip (i) sesuai daftar revisi:** Laporan (Pembanding, Tab laporan), Tax Plan (langkah 1–4, hover "5 Simpan"), hover menu Penyesuaian Tax Plan / Koreksi Fiskal.
   Penyesuaian di aplikasi berupa dua item menu (bukan tab), jadi keterangan hover dipasang di item menu itu. Helper `infoHtml` + `pasangSemuaInfo` di Index.html.
+- **Rekening koran (Upload Dokumen, Jenis input BANK):** 1 baris mutasi = 1 kartu, server `ocrRekening` (src/RekeningKoran.js).
+  Keputusan pemilik: Penjualan/Pembelian baru = kartu berubah jadi form Register Jual/Beli (cara bayar Bank, barang & qty diisi admin);
+  akun bank dicocokkan otomatis (4 digit no. rekening / nama bank di nama akun COA; satu-satunya akun bank = pasti), selain itu kuning.
+  Usulan Tujuan: Sudah tercatat (KAS/BANK/JM yang menyentuh akun bank, atau register cara bayar Bank; nilai sama, tanggal ±3 hari),
+  Pindahan kas↔bank (kata setor/tarik tunai), Pelunasan piutang/hutang (register Kredit nilai sama, termasuk nilai setelah PPh 22), selain itu Kas/bank biasa
+  (akun lawan dari riwayat pihak, atau kata kunci uraian = kuning). "Sudah tercatat" tidak bisa disimpan. No. bukti otomatis RK-MMDD-nn.
+  Cek saldo (awal + masuk − keluar = akhir) dan saldo berjalan per baris. Kartu 20 per halaman. Batas cekDobel dinaikkan ke 500 draft.
+  Belum: rekening koran sangat panjang dibaca utuh dalam satu panggilan AI (belum dipecah per halaman); register cara bayar Bank tetap diposting Proses ke 1111.

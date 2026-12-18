@@ -31,6 +31,12 @@
   .it-antre-bar { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
   .it-antre-bar label { display: flex; gap: 6px; align-items: center; }
   .it-kecil { margin: 0 0 8px; font-size: 14px; }
+  .it-saldo { margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; font-size: 14px; }
+  .it-saldo.ok { background: #e3f4e6; border: 1px solid #3a8a4a; }
+  .it-saldo.salah { background: #fbe4e4; border: 1px solid #b33; }
+  .it-tujuan { color: #667; font-size: 13px; }
+  .it-hal { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 0; }
+  .it-hal button[aria-current] { background: var(--navy); color: #fff; border-color: var(--navy); }
   .it-kartu { border: 1px solid #d5dbe3; border-radius: 8px; margin: 6px 0; background: #fff; }
   .it-kartu.cek { border-color: #c9a227; background: #fffbea; }
   .it-kartu.salah { border-color: #b33; }
@@ -53,7 +59,8 @@ function initInputTransaksi(el) {
     '<label>Jenis input <select id="itJenis" disabled></select></label></div>' +
     '<div id="itOcr" class="kotak-file" hidden>' +
     '<div class="judul-info"><h3>1. Pilih dokumen</h3><button type="button" class="ikon-info" id="itInfo" aria-label="Keterangan pilih dokumen" aria-expanded="false" aria-controls="itInfoTeks">i</button>' +
-    '<span id="itInfoTeks" class="teks-info" role="tooltip" hidden>Nota/faktur/kwitansi/struk: 1 dokumen = 1 transaksi. JPG, PNG, atau PDF, maksimal 5 MB per file, ' +
+    '<span id="itInfoTeks" class="teks-info" role="tooltip" hidden>Nota/faktur/kwitansi/struk: 1 dokumen = 1 transaksi. ' +
+    'Jenis input BANK: dokumen dibaca sebagai rekening koran, 1 baris mutasi = 1 transaksi. JPG, PNG, atau PDF, maksimal 5 MB per file, ' +
     'maks. ' + MAKS_ANTRE + ' dokumen sekaligus. Hasil baca hanya draft; tidak ada yang tersimpan sebelum Simpan yang dicentang.</span></div>' +
     '<div class="it-unggah"><label>Unggah Data <input type="file" id="itFile" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>' +
     '<label class="tombol-2" title="Di HP langsung membuka kamera belakang. Satu foto = satu dokumen; bisa foto beberapa kali sebelum Import.">' +
@@ -176,9 +183,9 @@ function initInputTransaksi(el) {
   function gantiJenis() {
     keluarEdit();
     const j = jenis(), jual = j === 'REGISTER_JUAL';
-    el.querySelectorAll('.it-jurnal').forEach(function (x) { x.hidden = !isJurnal(); });
-    el.querySelectorAll('.it-reg').forEach(function (x) { x.hidden = isJurnal(); });
-    el.querySelectorAll('.it-jual').forEach(function (x) { x.hidden = !jual; });
+    $('itRoot').querySelectorAll('.it-jurnal').forEach(function (x) { x.hidden = !isJurnal(); });
+    $('itRoot').querySelectorAll('.it-reg').forEach(function (x) { x.hidden = isJurnal(); });
+    $('itRoot').querySelectorAll('.it-jual').forEach(function (x) { x.hidden = !jual; });
     $('itLabelNo').textContent = jual ? 'No. invoice' : 'No. bukti';
     $('itLabelPihak').textContent = j === 'REGISTER_BELI' ? 'Supplier' : jual ? 'Customer' : 'Pihak (supplier/customer, opsional)';
     f.tanggal.min = DATA.tahun + '-01-01'; f.tanggal.max = DATA.tahun + '-12-31';
@@ -437,12 +444,13 @@ function initInputTransaksi(el) {
     if (!NOTA) return;
     const judul = document.createElement('p');
     judul.style.margin = '0 0 6px';
-    judul.innerHTML = '<strong>' + (OCR ? 'DRAFT dari OCR — belum tersimpan.' : 'Nota terlampir.') + '</strong> ';
+    judul.innerHTML = '<strong>' + (OCR ? 'DRAFT dari ' + (OCR.rk ? 'rekening koran' : 'OCR') + ' — belum tersimpan.' : 'Nota terlampir.') + '</strong> ';
     const a = document.createElement('a');
     a.href = NOTA.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Lihat nota (' + NOTA.nama + ')';
     judul.appendChild(a);
     box.appendChild(judul);
-    if (OCR) {
+    if (OCR && OCR.rk) infoRekening(box);
+    else if (OCR) {
       const h = OCR.hasil, raguF = {};
       OCR.ragu.forEach(function (x) { raguF[x.field.split('.').slice(0, x.field.indexOf('items') === 0 ? 1 : 2).join('.')] = 1; });
       const rp = function (n) { return n == null ? '—' : Number(n).toLocaleString('id-ID'); };
@@ -487,6 +495,44 @@ function initInputTransaksi(el) {
     box.appendChild(buang);
   }
   function buangDraft() { OCR = null; NOTA = null; tampilInfoOcr(); }
+
+  /** Info kartu rekening koran: baris mutasi, akun bank, pilihan Tujuan, catatan. */
+  function infoRekening(box) {
+    const it = ANTRE[AKTIF];
+    if (!it || !it.rk) return;
+    const b = it.rk, ab = it.rek.akunBank, o = b.opsi[it.tujuan] || {};
+    const t = document.createElement('table'); t.className = 'it-ringkas';
+    [['Tanggal', b.tanggal || '—'], ['Uraian', b.uraian || '—'], ['Pihak', b.pihak || '—'],
+      [b.arah === 'masuk' ? 'Masuk' : 'Keluar', rupiah(b.nilai)],
+      ['Akun bank', ab.akun ? ab.akun + ' ' + ab.nama + (ab.pasti ? '' : ' (belum pasti, periksa)') : 'belum ada akun bank di COA']]
+      .concat(b.ref ? [['Cocok dengan', b.ref]] : [])
+      .forEach(function (x) { const tr = t.insertRow(); tr.insertCell().textContent = x[0]; tr.insertCell().textContent = x[1]; });
+    box.appendChild(t);
+    const lbl = document.createElement('label'); lbl.style.display = 'block'; lbl.style.margin = '8px 0 0';
+    lbl.appendChild(document.createTextNode('Tujuan '));
+    const sel = document.createElement('select'); sel.id = 'itTujuan';
+    b.pilihan.forEach(function (x) { sel.appendChild(new Option(x, x)); });
+    sel.value = it.tujuan;
+    sel.onchange = function () { gantiTujuan(sel.value); };
+    lbl.appendChild(sel); box.appendChild(lbl);
+    const cat = b.catatan.slice();
+    if (it.tujuan === TERCATAT) cat.push('Mutasi ini sudah ada di buku' + (b.ref ? ' (' + b.ref + ')' : '') + ', jadi tidak disimpan lagi. Ganti Tujuan bila ternyata belum tercatat.');
+    if (o.saranAkun) cat.push('Saran akun: ' + o.saranAkun + '.');
+    if (o.catatanDiskon) cat.push(o.catatanDiskon);
+    if (/^Pelunasan/.test(it.tujuan) && b.ref) cat.push('Usulan dari ' + b.ref + ' dengan nilai sama.');
+    if (cat.length) {
+      const ul = document.createElement('ul'); ul.className = 'it-ocr-ragu';
+      cat.forEach(function (c) { const li = document.createElement('li'); li.textContent = c; ul.appendChild(li); });
+      box.appendChild(ul);
+    }
+  }
+  /** Ganti Tujuan kartu rekening koran: draft diganti dengan draft tujuan baru (isi form sebelumnya dibuang). */
+  function gantiTujuan(v) {
+    const i = AKTIF, it = ANTRE[i];
+    if (i === null || !it || !it.rk) return;
+    AKTIF = null; it.tujuan = v; delete it.data; delete it.cek; it.dibuka = false; it.manual = false;
+    bukaItem(i);
+  }
   // Kolom kuning dianggap sudah dicek begitu admin mengubahnya.
   f.addEventListener('input', function (e) { if (e.target.classList) e.target.classList.remove('ragu'); });
   f.addEventListener('change', function (e) { if (e.target.classList) e.target.classList.remove('ragu'); });
@@ -511,21 +557,23 @@ function initInputTransaksi(el) {
 
   // ---- Antrean unggah banyak nota: baca & tinjau satu per satu, lalu "Simpan semua" untuk nota yang dicentang.
   // Tiap nota dibuka di form yang sama; isi form disimpan kembali ke antrean saat pindah nota.
-  let ANTRE = [], AKTIF = null, BATCH = 0, membaca = false, menyimpan = false;
+  let ANTRE = [], AKTIF = null, BATCH = 0, membaca = false, menyimpan = false, HAL = 1;
+  const PER_HAL = 20; // kartu per halaman (rekening koran bisa ratusan baris)
+  const TERCATAT = 'Sudah tercatat';
 
-  function resetAntre() { ANTRE = []; AKTIF = null; BATCH++; membaca = false; menyimpan = false; renderAntre(); }
+  function resetAntre() { ANTRE = []; AKTIF = null; BATCH++; membaca = false; menyimpan = false; HAL = 1; renderAntre(); }
 
   function bacaBanyak(files) {
     if (membaca || menyimpan) return;
     if (editNo) keluarEdit();
-    const sisa = MAKS_ANTRE - ANTRE.length;
+    const sisa = MAKS_ANTRE - ANTRE.filter(function (x) { return !x.anak; }).length; // baris rekening koran ke-2 dst. bukan dokumen baru
     if (files.length > sisa) return pesan('gagal', 'Antrean maksimal ' + MAKS_ANTRE + ' nota. Masih bisa ditambah ' + sisa + ' file.');
     const tolak = [];
     files.forEach(function (file) {
       const mime = file.type || MIME_EXT[(file.name.split('.').pop() || '').toLowerCase()] || '';
       const salah = !MIME_OK[mime] ? 'jenis file tidak didukung' : file.size > 5 * 1024 * 1024 ? 'lebih dari 5 MB' : '';
       if (salah) tolak.push(file.name + ' (' + salah + ')');
-      else ANTRE.push({ nama: file.name, file: file, mime: mime, status: 'antre' });
+      else ANTRE.push({ nama: file.name, file: file, mime: mime, status: 'antre', modeRk: MODE === 'upload' && jenis() === 'BANK' });
     });
     $('itFile').value = '';
     pesan(tolak.length ? 'gagal' : '', tolak.length ? 'Tidak dimasukkan ke antrean: ' + tolak.join('; ') + '.' : '');
@@ -543,14 +591,30 @@ function initInputTransaksi(el) {
     const selesai = function () { if (it.status !== 'gagal') delete it.file; if (batch === BATCH) { renderAntre(); bacaBerikutnya(batch); } }; // file gagal disimpan untuk "Baca ulang"
     rd.onerror = function () { it.status = 'gagal'; it.error = 'File gagal dibaca di browser.'; selesai(); };
     rd.onload = function () {
-      google.script.run.withSuccessHandler(function (r) {
+      const kirim = { nama: it.nama, mime: it.mime, base64: String(rd.result).split(',')[1] || '' };
+      const run = google.script.run.withSuccessHandler(function (r) {
         it.nota = r.file;
-        if (r.error) { it.status = 'gagal'; it.error = r.error; } else { it.status = 'terbaca'; it.ocr = r; }
+        if (r.error) { it.status = 'gagal'; it.error = r.error; }
+        else if (it.modeRk) { delete it.file; pecahRekening(it, r); }
+        else { it.status = 'terbaca'; it.ocr = r; }
         selesai();
-      }).withFailureHandler(function (e) { it.status = 'gagal'; it.error = e.message; selesai(); })
-        .ocrNota(SESI, id, { nama: it.nama, mime: it.mime, base64: String(rd.result).split(',')[1] || '' });
+      }).withFailureHandler(function (e) { it.status = 'gagal'; it.error = e.message; selesai(); });
+      if (it.modeRk) run.ocrRekening(SESI, id, kirim); else run.ocrNota(SESI, id, kirim);
     };
     rd.readAsDataURL(it.file);
+  }
+
+  /** Satu rekening koran -> satu kartu per baris mutasi (menggantikan kartu dokumennya). */
+  function pecahRekening(it, r) {
+    const info = { nama: it.nama, rekening: r.rekening, cek: r.cekSaldo, akunBank: r.akunBank };
+    const anak = r.baris.map(function (b, k) {
+      if (r.cekSaldo.loncat.indexOf(k) !== -1) b.catatan.push('Saldo berjalan tidak nyambung dengan baris sebelumnya: mungkin ada baris terlewat.');
+      return { nama: it.nama + ' #' + (k + 1), nota: r.file, status: 'terbaca', anak: k > 0, rek: info, rk: b, tujuan: b.tujuan,
+        ocr: { rk: true, draft: null, ragu: [], sisaKuota: r.sisaKuota } };
+    });
+    const i = ANTRE.indexOf(it);
+    ANTRE.splice.apply(ANTRE, [i, 1].concat(anak));
+    if (AKTIF !== null && AKTIF > i) AKTIF += anak.length - 1;
   }
 
   /** Kirim ulang nota yang gagal dibaca (file masih di browser) ke OCR. */
@@ -565,6 +629,7 @@ function initInputTransaksi(el) {
   /** Draft terkini satu nota: hasil edit di form, atau draft OCR (jurnal) bila belum pernah dibuka. */
   function draftItem(it) {
     if (it.data) return it.data;
+    if (it.rk) return it.rk.opsi[it.tujuan] || null;
     return it.ocr ? it.ocr.draft.jurnal : null;
   }
   function totalDraft(d) {
@@ -578,6 +643,7 @@ function initInputTransaksi(el) {
     if (it.status === 'tersimpan') return [['ok', 'Tersimpan: ' + it.hasil]];
     if (it.status === 'antre') return [['cek', 'Menunggu dibaca']];
     if (it.status === 'membaca') return [['cek', 'Sedang dibaca...']];
+    if (it.rk && it.tujuan === TERCATAT) return [['ok', TERCATAT + (it.rk.ref ? ': ' + it.rk.ref : '') + ' (tidak disimpan)', true]];
     const d = draftItem(it), t = [];
     if (it.status === 'gagal' && !it.data) t.push(['salah', 'Gagal dibaca: ' + it.error + ' Buka untuk input manual.']);
     if (!d) return t;
@@ -592,6 +658,7 @@ function initInputTransaksi(el) {
     } else if (baris.some(function (b) { return !b.kodeBarang; })) t.push(['salah', 'Barang belum dipilih']);
     if (it.errSimpan) t.push(['salah', 'Gagal disimpan: ' + it.errSimpan, false]); // boleh dicoba lagi
     if (!it.dibuka && it.ocr && (d.ragu || []).length) t.push(['cek', 'Perlu dicek (kolom kuning): buka dulu', true]);
+    if (it.rk && it.rk.catatan.length && !it.dibuka) t.push(['cek', it.rk.catatan[0]]);
     if (it.cek && it.cek.noSama) t.push(['salah', 'No. bukti sudah dipakai']);
     if (it.cek && it.cek.mirip.length) t.push(['cek', 'Mirip bukti tersimpan: ' + it.cek.mirip.join(', ')]);
     ANTRE.forEach(function (lain, j) { // dobel di dalam antrean sendiri
@@ -641,7 +708,8 @@ function initInputTransaksi(el) {
     if (menyimpan || ANTRE[i].status === 'tersimpan' || (membaca && ANTRE[i].status !== 'terbaca' && ANTRE[i].status !== 'gagal')) return;
     simpanAktif();
     const it = ANTRE[i];
-    AKTIF = i; OCR = it.ocr || null; NOTA = it.nota || null;
+    AKTIF = i; OCR = it.ocr || null; NOTA = it.nota || null; HAL = Math.floor(i / PER_HAL) + 1;
+    if (it.rk) { const o = it.rk.opsi[it.tujuan]; it.ocr.draft = { jurnal: o && o.sheet === 'BANK' ? o : null, register: o && o.sheet !== 'BANK' ? o : null }; }
     const d = draftItem(it);
     if (d && Array.prototype.some.call($('itJenis').options, function (o) { return o.value === d.sheet; })) $('itJenis').value = d.sheet;
     gantiJenis(); // kosongkan form, isi dari draft OCR (bila ada), tampilkan info nota
@@ -682,18 +750,18 @@ function initInputTransaksi(el) {
     if (menyimpan || membaca) return;
     simpanAktif();
     const daftar = ANTRE.filter(function (it, i) { return it.pilih && bolehSimpan(it, i); });
-    if (!daftar.length) return pesan('gagal', 'Centang dulu nota yang akan disimpan.');
-    if (!confirm('Simpan ' + daftar.length + ' nota ke sheet? Nota yang tidak dicentang tetap di antrean.')) return;
+    if (!daftar.length) return pesan('gagal', 'Centang dulu transaksi yang akan disimpan.');
+    if (!confirm('Simpan ' + daftar.length + ' transaksi ke sheet? Yang tidak dicentang tetap di antrean.')) return;
     const id = $('itKlien').value, batch = BATCH;
     if (AKTIF !== null && daftar.indexOf(ANTRE[AKTIF]) !== -1) { AKTIF = null; buangDraft(); kosongkanForm(); f.hidden = true; }
-    menyimpan = true; $('itKlien').disabled = true; $('itJenis').disabled = true; pesan('', 'Menyimpan ' + daftar.length + ' nota...');
+    menyimpan = true; $('itKlien').disabled = true; $('itJenis').disabled = true; pesan('', 'Menyimpan ' + daftar.length + ' transaksi...');
     let ok = 0, gagalN = 0;
     const lanjut = function (k) {
       if (batch !== BATCH) return;
       renderAntre();
       if (k >= daftar.length) {
         menyimpan = false; $('itKlien').disabled = false; $('itJenis').disabled = false;
-        pesan(gagalN ? 'gagal' : 'sukses', ok + ' nota tersimpan' + (gagalN ? ', ' + gagalN + ' gagal (lihat status merah di antrean, perbaiki lalu simpan lagi).' : '.'));
+        pesan(gagalN ? 'gagal' : 'sukses', ok + ' transaksi tersimpan' + (gagalN ? ', ' + gagalN + ' gagal (lihat status merah di antrean, perbaiki lalu simpan lagi).' : '.'));
         renderAntre(); cekDobelAntre(); muat(false);
         return;
       }
@@ -715,8 +783,8 @@ function initInputTransaksi(el) {
   /** Form dikembalikan ke tempat asalnya (sebelum pesan) sebelum kartu digambar ulang, supaya tidak ikut terhapus. */
   function pulangkanForm() { if (f.parentNode !== $('itRoot')) $('itRoot').insertBefore(f, $('itPesan')); }
   const namaAkun = function (k) {
-    const r = DATA && DATA.coa.filter(function (x) { return String(x[0]) === String(k); })[0];
-    return r ? r[0] + ' ' + r[1] : String(k || '—');
+    const r = DATA && DATA.coa.filter(function (x) { return x.kode === String(k); })[0];
+    return r ? r.kode + ' ' + r.nama : String(k || '—');
   };
   const sel = function (tr, teks, kelas) { const c = tr.insertCell(); c.textContent = teks; if (kelas) c.className = kelas; };
 
@@ -757,16 +825,33 @@ function initInputTransaksi(el) {
     const siap = ANTRE.filter(function (it, i) { return it.status !== 'tersimpan' && (it.status === 'terbaca' || it.data) && !tandaItem(it, i).length; }).length;
     const sedang = ANTRE.filter(function (it) { return it.status === 'antre' || it.status === 'membaca'; }).length;
     const simpan = ANTRE.filter(function (it) { return it.status === 'tersimpan'; }).length;
+    const ada = ANTRE.filter(function (it) { return it.rk && it.tujuan === TERCATAT && it.status !== 'tersimpan'; }).length;
     const h3 = document.createElement('h3'); h3.textContent = '2. Periksa Input'; box.appendChild(h3);
     const judul = document.createElement('p'); judul.style.margin = '0 0 4px';
     const b = document.createElement('strong');
-    b.textContent = ANTRE.length + ' dokumen' + (sedang ? ' — membaca ' + (ANTRE.length - sedang + 1) + '/' + ANTRE.length + '...' : '') +
-      ': ' + siap + ' siap, ' + (ANTRE.length - siap - sedang - simpan) + ' perlu dicek' + (simpan ? ', ' + simpan + ' tersimpan' : '') + '.';
+    b.textContent = ANTRE.length + ' transaksi' + (sedang ? ' — membaca ' + sedang + ' dokumen...' : '') +
+      ': ' + siap + ' siap, ' + (ANTRE.length - siap - sedang - simpan - ada) + ' perlu dicek' + (ada ? ', ' + ada + ' sudah tercatat' : '') +
+      (simpan ? ', ' + simpan + ' tersimpan' : '') + '.';
     judul.appendChild(b); box.appendChild(judul);
     const info = document.createElement('p'); info.className = 'it-kecil';
     info.textContent = 'Klik kartu untuk membuka dan mengedit. Perubahan tersimpan di antrean saat kartu ditutup atau kartu lain diedit. ' +
-      'Centang yang sudah benar lalu klik "Simpan yang dicentang". Kartu kuning/merah tidak dicentang otomatis: periksa dulu.';
+      'Centang yang sudah benar lalu klik "Simpan yang dicentang". Kartu kuning/merah tidak dicentang otomatis: periksa dulu. ' +
+      'Rekening koran: tiap baris punya Tujuan (usulan otomatis, bisa diganti); "Sudah tercatat" tidak disimpan lagi.';
     box.appendChild(info);
+    const rek = [];
+    ANTRE.forEach(function (it) { if (it.rek && rek.indexOf(it.rek) === -1) rek.push(it.rek); });
+    rek.forEach(function (x) {
+      const c = x.cek, p = document.createElement('p');
+      p.className = 'it-saldo ' + (c.cocok && !c.loncat.length ? 'ok' : 'salah');
+      const r = x.rekening || {}, rp = function (n) { return rupiah(n || 0); };
+      p.textContent = x.nama + (r.bank || r.noRekening ? ' (' + [r.bank, r.noRekening].filter(Boolean).join(' ') + ')' : '') + ': ' +
+        (c.cocok === null ? 'Cek saldo tidak bisa: saldo awal/akhir tidak terbaca. Cocokkan total masuk ' + rp(c.masuk) + ' dan keluar ' + rp(c.keluar) + ' dengan dokumen.'
+          : (c.cocok ? '✓ Cek saldo cocok: ' : '✗ Cek saldo tidak cocok: ') + rp(c.awal) + ' + masuk ' + rp(c.masuk) + ' − keluar ' + rp(c.keluar) + ' = ' + rp(c.hitung) +
+            (c.cocok ? ' (sama dengan saldo akhir di dokumen).' : ', padahal saldo akhir di dokumen ' + rp(c.akhir) + '. Ada baris terlewat atau salah baca.')) +
+        (c.loncat.length ? ' Saldo berjalan tidak nyambung di baris ' + c.loncat.map(function (n) { return n + 1; }).join(', ') + '.' : '') +
+        (x.akunBank.akun && !x.akunBank.pasti ? ' Akun bank belum pasti (' + x.akunBank.akun + '): periksa akun bank di tiap kartu.' : '');
+      box.appendChild(p);
+    });
 
     const bar = document.createElement('div'); bar.className = 'it-antre-bar';
     const bisa = ANTRE.filter(function (it, i) { return bolehSimpan(it, i); });
@@ -788,7 +873,10 @@ function initInputTransaksi(el) {
     });
     box.appendChild(bar);
 
+    const nHal = Math.max(1, Math.ceil(ANTRE.length / PER_HAL));
+    HAL = Math.min(Math.max(1, HAL), nHal);
     ANTRE.forEach(function (it, i) {
+      if (Math.floor(i / PER_HAL) + 1 !== HAL) return;
       const d = draftItem(it), boleh = bolehSimpan(it, i), tanda = it.sedangSimpan ? [['cek', 'Menyimpan...']] : tandaItem(it, i);
       const bisaBuka = (it.status === 'terbaca' || it.status === 'gagal') && !menyimpan;
       const terbuka = i === AKTIF || (!!it.buka && bisaBuka);
@@ -809,7 +897,10 @@ function initInputTransaksi(el) {
       (tanda.length ? tanda : [['ok', 'Siap']]).forEach(function (x) {
         const sp = document.createElement('span'); sp.className = 'it-st ' + x[0]; sp.textContent = x[1]; kepala.appendChild(sp);
       });
-      const tot = document.createElement('b'); tot.textContent = d ? rupiah(totalDraft(d)) : ''; kepala.appendChild(tot);
+      if (it.rk) { const tj = document.createElement('span'); tj.className = 'it-tujuan'; tj.textContent = it.tujuan; kepala.appendChild(tj); }
+      const tot = document.createElement('b');
+      tot.textContent = it.rk ? (it.rk.arah === 'keluar' ? '−' : '+') + rupiah(it.rk.nilai) : d ? rupiah(totalDraft(d)) : '';
+      kepala.appendChild(tot);
       kepala.onclick = function (e) {
         if (e.target === cb || !bisaBuka) return;
         if (terbuka) { if (i === AKTIF) tutupAktif(); it.buka = false; renderAntre(); }
@@ -840,6 +931,25 @@ function initInputTransaksi(el) {
       box.appendChild(k);
     });
 
+    if (nHal > 1) {
+      const hal = document.createElement('div'); hal.className = 'it-hal';
+      const ket = document.createElement('span'); ket.className = 'it-kecil'; ket.style.margin = '0';
+      ket.textContent = 'Menampilkan ' + ((HAL - 1) * PER_HAL + 1) + '–' + Math.min(HAL * PER_HAL, ANTRE.length) + ' dari ' + ANTRE.length + ' transaksi';
+      hal.appendChild(ket);
+      const sp = document.createElement('span'); sp.style.flex = '1'; hal.appendChild(sp);
+      const tombolHal = function (teks, ke, label) {
+        const t = document.createElement('button'); t.type = 'button'; t.className = 'tombol-2'; t.textContent = teks;
+        if (label) t.setAttribute('aria-label', label);
+        if (ke === HAL && !label) t.setAttribute('aria-current', 'page');
+        t.disabled = ke < 1 || ke > nHal;
+        t.onclick = function () { if (AKTIF !== null && Math.floor(AKTIF / PER_HAL) + 1 !== ke) tutupAktif(); HAL = ke; renderAntre(); box.scrollIntoView({ block: 'start' }); };
+        hal.appendChild(t);
+      };
+      tombolHal('‹', HAL - 1, 'Halaman sebelumnya');
+      for (let n = 1; n <= nHal; n++) tombolHal(String(n), n);
+      tombolHal('›', HAL + 1, 'Halaman berikutnya');
+      box.appendChild(hal);
+    }
     const bawah = document.createElement('p'); bawah.style.margin = '10px 0 0';
     const nPilih = ANTRE.filter(function (it) { return it.pilih; }).length;
     const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'tombol'; sv.style.marginRight = '4px';

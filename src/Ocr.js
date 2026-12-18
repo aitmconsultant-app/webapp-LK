@@ -62,13 +62,7 @@ var OCR_PROMPT_JSON = OCR_PROMPT + '\nJawab HANYA dengan satu objek JSON, tanpa 
 /** file = { nama, mime, base64 }. Mengembalikan draft; bila Gemini gagal, tetap mengembalikan info file + pesan error. */
 function ocrNota(sesi, idKlien, file) {
   const email = wajibAkses(sesi, idKlien);
-  file = file || {};
-  let bytes;
-  try { bytes = Utilities.base64Decode(String(file.base64 || '')); } catch (e) {
-    throw new Error('File gagal dibaca. Coba pilih ulang file.');
-  }
-  cekFileNota_(String(file.mime || ''), bytes);
-  const mime = String(file.mime);
+  const fb = bacaFileNota_(file), bytes = fb.bytes, mime = fb.mime;
 
   const kuota = kuotaAi_(), pilihan = kuota.pilihan, maks = kuota.maks, hariIni = kuota.hariIni;
 
@@ -78,7 +72,31 @@ function ocrNota(sesi, idKlien, file) {
   ctx.npwpKlien = String(ss.getSheetByName('PROFIL').getRange('B4').getValue());
   ctx.namaKlien = String(ss.getSheetByName('PROFIL').getRange('B3').getValue());
 
-  // Simpan file asli dulu (di dalam kunci supaya nomor urut tidak bentrok).
+  const infoFile = simpanFileNota_(row, bytes, mime, hariIni);
+  catatLog_(ss, email, 'upload_nota', 'Nota', '', '', infoFile.nama + ' ' + infoFile.url, '');
+
+  const ai = jalankanOcr_(pilihan.daftar, mime, Utilities.base64Encode(bytes), panggilPenyedia_);
+  catatLog_(ss, email, 'ocr_nota', 'Nota', '', '', infoFile.nama + ': ' + ringkasOcr_(ai, pilihan.lewati), '');
+  if (!ai.dari) return { file: infoFile, error: pesanOcrGagal_(ai.gagal), sisaKuota: maks - pakaiOcr_(hariIni, 0) };
+  const sisa = maks - pakaiOcr_(hariIni, 1);
+  const hasil = normOcr_(ai.mentah);
+  const ragu = validasiOcr_(hasil, ctx);
+  return { file: infoFile, hasil: hasil, ragu: ragu, draft: susunDraft_(hasil, ctx), sisaKuota: sisa };
+}
+
+/** file = { mime, base64 } dari browser -> { bytes, mime } yang sudah dicek (jenis, ukuran, isi). */
+function bacaFileNota_(file) {
+  file = file || {};
+  let bytes;
+  try { bytes = Utilities.base64Decode(String(file.base64 || '')); } catch (e) {
+    throw new Error('File gagal dibaca. Coba pilih ulang file.');
+  }
+  cekFileNota_(String(file.mime || ''), bytes);
+  return { bytes: bytes, mime: String(file.mime) };
+}
+
+/** Simpan file asli ke folder Nota klien (di dalam kunci supaya nomor urut tidak bentrok). */
+function simpanFileNota_(row, bytes, mime, hariIni) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Sedang ada proses lain. Tunggu sebentar lalu coba lagi.');
   let berkas;
@@ -91,16 +109,7 @@ function ocrNota(sesi, idKlien, file) {
   } finally {
     lock.releaseLock();
   }
-  const infoFile = { id: berkas.getId(), nama: berkas.getName(), url: berkas.getUrl() };
-  catatLog_(ss, email, 'upload_nota', 'Nota', '', '', berkas.getName() + ' ' + berkas.getUrl(), '');
-
-  const ai = jalankanOcr_(pilihan.daftar, mime, Utilities.base64Encode(bytes), panggilPenyedia_);
-  catatLog_(ss, email, 'ocr_nota', 'Nota', '', '', berkas.getName() + ': ' + ringkasOcr_(ai, pilihan.lewati), '');
-  if (!ai.dari) return { file: infoFile, error: pesanOcrGagal_(ai.gagal), sisaKuota: maks - pakaiOcr_(hariIni, 0) };
-  const sisa = maks - pakaiOcr_(hariIni, 1);
-  const hasil = normOcr_(ai.mentah);
-  const ragu = validasiOcr_(hasil, ctx);
-  return { file: infoFile, hasil: hasil, ragu: ragu, draft: susunDraft_(hasil, ctx), sisaKuota: sisa };
+  return { id: berkas.getId(), nama: berkas.getName(), url: berkas.getUrl() };
 }
 
 /**
