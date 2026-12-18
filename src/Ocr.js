@@ -28,7 +28,7 @@ var OCR_SKEMA = (function () {
   return {
     type: 'object',
     properties: {
-      jenis_dokumen: { type: 'string', enum: ['faktur_pajak', 'invoice', 'nota', 'kwitansi', 'struk', 'lainnya'] },
+      jenis_dokumen: { type: 'string', enum: ['faktur_pajak', 'invoice', 'nota', 'kwitansi', 'struk', 'rekening_koran', 'lainnya'] },
       tanggal: { type: ['string', 'null'], description: 'Tanggal dokumen, format YYYY-MM-DD' },
       nomor: teks,
       penjual: pihak,
@@ -52,7 +52,8 @@ var OCR_PROMPT = [
   '- npwp: tulis persis seperti di dokumen.',
   '- items: setiap baris barang/jasa; jumlah = nilai baris seperti tertulis di dokumen.',
   '- diskon: total potongan harga di dokumen (null jika tidak ada).',
-  '- cara_bayar: "tunai" jika ada tanda tunai/cash, "transfer" jika transfer/bank/giro/QRIS, selain itu "tidak_diketahui".'
+  '- cara_bayar: "tunai" jika ada tanda tunai/cash, "transfer" jika transfer/bank/giro/QRIS, selain itu "tidak_diketahui".',
+  '- jenis_dokumen "rekening_koran" jika dokumen berupa rekening koran / mutasi rekening bank (daftar banyak mutasi dengan saldo berjalan).'
 ].join('\n');
 // Vendor selain Gemini tidak semua mendukung skema JSON terstruktur, jadi skemanya ditulis di prompt.
 var OCR_PROMPT_JSON = OCR_PROMPT + '\nJawab HANYA dengan satu objek JSON, tanpa teks lain, sesuai skema ini:\n' + JSON.stringify(OCR_SKEMA);

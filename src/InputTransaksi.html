@@ -588,7 +588,7 @@ function initInputTransaksi(el) {
     if (!it) { membaca = false; renderAntre(); return cekDobelAntre(); }
     membaca = true; it.status = 'membaca'; renderAntre();
     const id = $('itKlien').value, rd = new FileReader();
-    const selesai = function () { if (it.status !== 'gagal') delete it.file; if (batch === BATCH) { renderAntre(); bacaBerikutnya(batch); } }; // file gagal disimpan untuk "Baca ulang"
+    const selesai = function () { if (it.status !== 'gagal' && it.status !== 'antre') delete it.file; if (batch === BATCH) { renderAntre(); bacaBerikutnya(batch); } }; // file gagal disimpan untuk "Baca ulang"
     rd.onerror = function () { it.status = 'gagal'; it.error = 'File gagal dibaca di browser.'; selesai(); };
     rd.onload = function () {
       const kirim = { nama: it.nama, mime: it.mime, base64: String(rd.result).split(',')[1] || '' };
@@ -596,6 +596,7 @@ function initInputTransaksi(el) {
         it.nota = r.file;
         if (r.error) { it.status = 'gagal'; it.error = r.error; }
         else if (it.modeRk) { delete it.file; pecahRekening(it, r); }
+        else if (MODE === 'upload' && r.hasil && r.hasil.jenis_dokumen === 'rekening_koran') { it.modeRk = true; it.status = 'antre'; } // terdeteksi rekening koran: baca ulang per baris
         else { it.status = 'terbaca'; it.ocr = r; }
         selesai();
       }).withFailureHandler(function (e) { it.status = 'gagal'; it.error = e.message; selesai(); });
