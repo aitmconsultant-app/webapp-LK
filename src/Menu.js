@@ -10,7 +10,7 @@ function menuUntuk_(role, editCoa) {
     { id: 'beranda', label: 'Dashboard', ikon: 'dashboard', panel: ['beranda'] },
     { id: 'klien', label: 'Klien', ikon: 'klien', panel: ['klien'] },
     { grup: 'Input', ikon: 'input', isi: [
-      { id: 'input', label: 'Input Transaksi', ikon: 'input', panel: ['input-transaksi', 'import-excel'], tab: ['Input & Upload Dokumen', 'Import Excel'] },
+      { id: 'input', label: 'Input Transaksi', ikon: 'input', panel: ['input-transaksi', 'upload-dokumen', 'import-excel'], tab: ['Input manual', 'Upload Dokumen', 'Import Excel'] },
       { id: 'data-dasar', label: 'Data Dasar', ikon: 'input', panel: ['data-dasar'] }] },
     { id: 'laporan', label: 'Laporan', ikon: 'laporan', panel: ['proses', 'laporan'] },
     { grup: 'Penyesuaian', ikon: 'penyesuaian', isi: [

@@ -45,3 +45,9 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   jeda 5 menit per email, pesan sama walau email tidak terdaftar. Pemilik (tanpa baris USERS) tetap masuk dengan akun Google.
 - **Pembanding tahun:** hanya untuk Periode Tahunan dan tab Laba Rugi (sesuai prototipe). Sumbernya klien dengan NPWP sama (angka saja dibandingkan) dan tahun lebih awal yang boleh dibuka user. File tahun lain dibuka dengan PROFIL B16:B17 diset Tahunan/Dua Kolom sementara lalu dikembalikan. Kolom tahun lain dan % hanya di web, tidak ikut Export.
 - **Tax Plan:** catatan disimpan di _CONFIG klien (kunci TAXPLAN, JSON). "Perubahan sejak Mulai" dibaca dari _LOG (tanpa export, proses, status periode). Simpan = angka sesudah dibekukan + bulan Draft/Preview dijadikan **Final** (bukan Locked, agar Koreksi Fiskal yang mengunci bulan tetap bisa jalan). Setelah Simpan, Mulai ulang hanya Super Admin. Kartu Target Tax Plan tampil nonaktif.
+- **Input Transaksi:** tab dipisah jadi Input manual / Upload Dokumen / Import Excel. Kedua tab pertama memakai form & data klien yang sama
+  (isi dipindah ke tab yang dipilih). Upload selalu lewat antrean "2. Periksa Input" (1 dokumen pun), dengan Tandai semua.
+  Pilihan "Opsi input" dihapus (PDF/JPG/PNG sekaligus; Excel di tabnya sendiri). "Ambil foto": 1 foto = 1 dokumen
+  (gabung beberapa foto jadi satu dokumen belum didukung OCR). Tombol "Periksa ulang dobel" dihapus: dobel dicek otomatis,
+  nomor bukti sama ditolak server. Belum: kartu per transaksi yang bisa dibuka/ditutup (Buka semua / Sembunyikan semua);
+  pemeriksaan masih lewat tabel antrean + form.

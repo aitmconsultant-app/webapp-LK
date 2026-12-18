@@ -219,7 +219,8 @@
       return {
         'beranda': function (el) { initBeranda(el, bukaKlien); },
         'klien': initKlien,
-        'input-transaksi': function (el) { initInputTransaksi(el, bukaKlien); },
+        'input-transaksi': initInputTransaksi,
+        'upload-dokumen': function () {}, // diisi InputTransaksi: form yang sama dipindah ke tab yang dipilih
         'import-excel': initImportExcel,
         'proses': initProses,
         'laporan': initLaporan,
@@ -308,6 +309,7 @@
     function pilihTab(h, id) {
       h.querySelectorAll('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.tab === id)); });
       h.querySelectorAll(':scope > .panel').forEach(function (p) { p.hidden = p.dataset.panel !== id; });
+      h.dispatchEvent(new CustomEvent('pilihTab', { detail: id }));
     }
     function pilihKlien(s, idKlien) {
       if (s.value === idKlien || !Array.prototype.some.call(s.options, function (o) { return o.value === idKlien; })) return;
