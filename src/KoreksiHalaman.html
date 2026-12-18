@@ -8,18 +8,19 @@
 /** Halaman Koreksi Fiskal (Tahap 2.3): preset koreksi -> Simulasi (salinan _SIMULASI) -> Terapkan & Kunci. */
 function initKoreksi(el) {
   el.innerHTML =
+    '<section class="kartu"><div class="judul-info"><h3>Koreksi</h3><button type="button" class="ikon-info" id="kfInfo" aria-label="Keterangan koreksi fiskal" aria-expanded="false" aria-controls="kfInfoTeks">i</button>' +
+    '<span id="kfInfoTeks" class="teks-info" role="tooltip" hidden>Koreksi = jurnal baru di JM bertanda "Koreksi Fiskal". Data mentah tidak diubah. ' +
+    'Isi nilai (+ menambah, − mengurangi) dan alasan; baris tanpa nilai dilewati. Simulasi memakai salinan sementara (_SIMULASI), file asli tidak tersentuh. ' +
+    'Terapkan & Kunci menulis jurnal ke file asli, mencatat log, mengunci bulan itu, lalu membuang salinan.</span></div>' +
     '<div class="it-grid"><label>Klien <select id="kfKlien"><option value="">Memuat daftar klien...</option></select></label>' +
     '<label>Bulan koreksi <select id="kfBulan" disabled></select></label></div>' +
-    '<div class="it-info">Data mentah tidak diubah. Koreksi dicatat sebagai jurnal baru di JM bertanda <b>Koreksi Fiskal</b>. ' +
-    'Isi nilai (<b>+</b> menambah, <b>&minus;</b> mengurangi) dan alasan. <b>Simulasi</b> menyuntikkan koreksi ke salinan sementara ' +
-    '(folder _SIMULASI) dan menampilkan angka Sebelum vs Sesudah setahun penuh; file asli tidak tersentuh. ' +
-    '<b>Terapkan &amp; Kunci</b> menulis jurnal ke file asli, mencatat log, mengunci bulan itu (Locked), lalu membuang salinan ke Trash.</div>' +
+    '<div id="kfForm" hidden><div class="it-wrap"><table class="pr-tabel kf-tabel"><thead><tr><th>Koreksi</th><th>Nilai (+/−)</th><th>Akun debet</th>' +
+    '<th>Akun kredit</th><th>Alasan</th><th></th></tr></thead><tbody id="kfBaris"></tbody></table></div>' +
+    '<div class="kf-aksi"><button type="button" class="tombol-2" id="kfTambah">+ Tambah baris</button>' +
+    '<button type="button" class="tombol-2" id="kfSimulasi">Simulasi</button>' +
+    '<button type="button" class="tombol" id="kfTerapkan" disabled title="Jalankan Simulasi dulu">Terapkan &amp; Kunci</button></div></div></section>' +
     '<div id="kfPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<div id="kfForm" hidden><div class="it-wrap"><table class="pr-tabel kf-tabel"><thead><tr><th>Jenis koreksi</th><th>Akun debet</th>' +
-    '<th>Akun kredit</th><th>Nilai (Rp)</th><th>Alasan</th><th></th></tr></thead><tbody id="kfBaris"></tbody></table></div>' +
-    '<div class="kf-aksi"><button type="button" class="tombol-2" id="kfTambah">+ Tambah koreksi</button>' +
-    '<button type="button" class="tombol" id="kfSimulasi">Simulasi</button></div></div>' +
-    '<div id="kfHasil" hidden></div>';
+    '<section class="kartu" id="kfHasil" hidden></section>';
 
   const $ = function (s) { return el.querySelector(s); };
   const pilih = $('#kfKlien'), bulan = $('#kfBulan'), baris = $('#kfBaris'), hasil = $('#kfHasil'), pesan = $('#kfPesan');
@@ -30,8 +31,14 @@ function initKoreksi(el) {
     pesan.hidden = !teks; pesan.textContent = teks || '';
     pesan.className = 'it-pesan ' + (sukses ? 'sukses' : 'gagal');
   }
-  function sibuk(ya) { el.querySelectorAll('#kfForm button, #kfHasil button').forEach(function (b) { b.disabled = ya; }); }
-  function batalSimulasi() { simulasi = null; hasil.hidden = true; hasil.innerHTML = ''; }
+  function sibuk(ya) {
+    el.querySelectorAll('#kfForm button').forEach(function (b) { b.disabled = ya; });
+    if (!ya && !simulasi) $('#kfTerapkan').disabled = true;
+  }
+  function batalSimulasi() {
+    simulasi = null; hasil.hidden = true; hasil.innerHTML = '';
+    const t = $('#kfTerapkan'); t.disabled = true; t.textContent = 'Terapkan & Kunci'; t.title = 'Jalankan Simulasi dulu';
+  }
 
   function opsiAkun(sel, kode) {
     sel.innerHTML = '';
@@ -43,33 +50,36 @@ function initKoreksi(el) {
     sel.appendChild(new Option('-- pilih akun --', ''));
     data.coa.forEach(function (c) { sel.appendChild(new Option(c.kode + ' ' + c.nama, c.kode)); });
   }
-  function tambahBaris() {
+  /** tetap = kode preset: satu baris tetap per jenis (seperti prototipe). Tanpa tetap: baris tambahan, jenis dipilih. */
+  function tambahBaris(tetap) {
     const tr = document.createElement('tr');
-    tr.innerHTML = '<td><select aria-label="Jenis koreksi"></select><small></small></td><td><select aria-label="Akun debet"></select></td>' +
-      '<td><select aria-label="Akun kredit"></select></td><td><input type="number" step="0.01" aria-label="Nilai koreksi (minus untuk mengurangi)"></td>' +
-      '<td><input type="text" maxlength="200" aria-label="Alasan koreksi"></td><td><button type="button" class="tombol-2" aria-label="Hapus koreksi">Hapus</button></td>';
+    tr.innerHTML = '<td><select aria-label="Jenis koreksi"></select></td><td><input type="number" step="0.01" aria-label="Nilai koreksi (minus untuk mengurangi)"></td>' +
+      '<td><select aria-label="Akun debet"></select></td><td><select aria-label="Akun kredit"></select></td>' +
+      '<td><input type="text" maxlength="200" aria-label="Alasan koreksi"></td><td>' + (tetap ? '' : '<button type="button" class="tombol-2" aria-label="Hapus koreksi">Hapus</button>') + '</td>';
     const s = tr.querySelectorAll('select');
-    data.preset.forEach(function (p) { s[0].appendChild(new Option(p.nama, p.kode)); });
+    data.preset.forEach(function (p) { if (!tetap || p.kode === tetap) s[0].appendChild(new Option(p.nama, p.kode)); });
+    if (tetap) { s[0].hidden = true; s[0].parentNode.appendChild(document.createTextNode(s[0].options[0].text)); }
     const ganti = function () {
       const p = data.preset.filter(function (x) { return x.kode === s[0].value; })[0];
-      tr.querySelector('small').textContent = p.ket; opsiAkun(s[1], p.debet); opsiAkun(s[2], p.kredit);
+      tr.cells[0].title = p.ket; opsiAkun(s[1], p.debet); opsiAkun(s[2], p.kredit);
     };
     s[0].onchange = function () { ganti(); batalSimulasi(); };
-    tr.querySelector('button').onclick = function () { tr.remove(); batalSimulasi(); };
+    if (!tetap) tr.querySelector('button').onclick = function () { tr.remove(); batalSimulasi(); };
     tr.oninput = batalSimulasi;
     ganti();
     baris.appendChild(tr);
   }
+  /** Hanya baris yang nilainya diisi yang dikirim (baris tetap boleh dibiarkan kosong). */
   function daftar() {
     return Array.prototype.map.call(baris.rows, function (tr) {
       const s = tr.querySelectorAll('select'), i = tr.querySelectorAll('input');
       return { preset: s[0].value, debet: s[1].value, kredit: s[2].value, nilai: i[0].value, alasan: i[1].value };
-    });
+    }).filter(function (x) { return String(x.nilai).trim() !== ''; });
   }
 
   function tampilHasil(r) {
     const namaBulan = bulan.options[bulan.selectedIndex].text;
-    let h = '<h3>Hasil simulasi ' + namaBulan + ' (' + r.noBukti + ')</h3>' +
+    let h = '<h3>Hasil simulasi ' + namaBulan + ' (salinan sementara _SIMULASI, ' + r.noBukti + ')</h3>' +
       '<div class="it-wrap"><table class="pr-tabel kf-tabel"><thead><tr><th>Angka setahun</th><th class="angka">Sebelum</th>' +
       '<th class="angka">Sesudah</th><th class="angka">Selisih</th></tr></thead><tbody>';
     r.banding.forEach(function (b) {
@@ -80,8 +90,7 @@ function initKoreksi(el) {
     h += '</tbody></table></div><h3>Jurnal koreksi yang akan ditulis ke JM</h3><div class="it-wrap"><table class="pr-tabel kf-tabel">' +
       '<thead><tr><th>Akun</th><th>Uraian</th><th class="angka">Debet</th><th class="angka">Kredit</th></tr></thead><tbody>';
     r.jurnal.forEach(function () { h += '<tr><td></td><td></td><td class="angka"></td><td class="angka"></td></tr>'; });
-    h += '</tbody></table></div><p><a target="_blank" rel="noopener">Buka salinan simulasi</a></p>' +
-      '<div class="kf-aksi"><button type="button" class="tombol" id="kfTerapkan">Terapkan &amp; Kunci ' + namaBulan + '</button></div>';
+    h += '</tbody></table></div><p><a target="_blank" rel="noopener">Buka salinan simulasi</a></p>';
     hasil.innerHTML = h;
     // teks dari server/pengguna diisi lewat textContent (bukan innerHTML)
     const t = hasil.querySelectorAll('tbody');
@@ -92,11 +101,14 @@ function initKoreksi(el) {
     });
     hasil.querySelector('a').href = r.url;
     hasil.hidden = false;
-    $('#kfTerapkan').onclick = terapkan;
+    $('#kfTerapkan').disabled = false; $('#kfTerapkan').textContent = 'Terapkan & Kunci ' + namaBulan; $('#kfTerapkan').title = '';
   }
 
   $('#kfTambah').onclick = function () { tambahBaris(); batalSimulasi(); };
+  $('#kfTerapkan').onclick = terapkan;
+  pasangInfo($('#kfInfo'), $('#kfInfoTeks'));
   $('#kfSimulasi').onclick = function () {
+    if (!daftar().length) return tampilPesan('Isi nilai minimal satu koreksi.', false);
     batalSimulasi(); sibuk(true);
     tampilPesan('Membuat salinan simulasi & menghitung ulang... (bisa sampai 1-2 menit)', true);
     const kirim = daftar(), m = bulan.value;
@@ -133,7 +145,7 @@ function initKoreksi(el) {
       bulan.value = buka.some(function (b) { return String(b.bulan) === lama; }) ? lama : buka.length ? String(buka[buka.length - 1].bulan) : '';
       bulan.disabled = !buka.length;
       if (!buka.length) { tampilPesan('Semua bulan sudah Locked. Minta Super Admin membuka kembali periode bila perlu koreksi.', false); return; }
-      if (!baris.rows.length) tambahBaris();
+      if (!baris.rows.length) d.preset.forEach(function (p) { tambahBaris(p.kode); });
       $('#kfForm').hidden = false;
     }).withFailureHandler(function (e) { tampilPesan(e.message, false); }).muatKoreksi(SESI, pilih.value);
   }

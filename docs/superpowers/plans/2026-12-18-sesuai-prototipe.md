@@ -52,3 +52,6 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   nomor bukti sama ditolak server. Periksa Input berupa kartu per dokumen (Buka semua / Sembunyikan semua).
   Satu kartu diedit memakai form yang sama; kartu lain yang terbuka tampil ringkas dengan tombol Ubah (form tidak digandakan).
   Pilihan "Tujuan" per baris (rekening koran) belum ada: butuh pencocokan di server, dikerjakan terpisah.
+- **Koreksi Fiskal (prototipe):** tabel berisi satu baris tetap per jenis (Omzet, Beban, HPP, Taksiran PPh Badan, Lainnya) dengan kolom Koreksi | Nilai (+/−) | Akun debet | Akun kredit | Alasan.
+  Hanya baris yang nilainya diisi yang dikirim ke server. "+ Tambah baris" menambah baris bebas bila satu jenis dipakai lebih dari sekali.
+  Tombol Simulasi dan Terapkan & Kunci berdampingan; Terapkan aktif hanya setelah Simulasi berhasil dan nonaktif lagi bila isian diubah. Keterangan panjang jadi tooltip (i).
