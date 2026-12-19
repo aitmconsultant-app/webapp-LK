@@ -39,7 +39,8 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
 - Temuan saat bekerja: nama fungsi global bentrok (validasiProfil_ baru vs profil klien; angka_ lama di LaporanAkhir
   tertimpa versi Transaksi). Diperbaiki + tes namaGlobal.test.js supaya tidak terulang.
 - Master Barang: kode terkunci setelah dibuat (dipakai rumus register). Jenis item MANUFAKTUR: "Bahan baku"/"Barang jadi".
-  Import Excel & Unduh format Master Barang belum dibuat.
+  Upload massal & Unduh format Master Barang sudah ada (19 Des): tombol "Upload massal" di halaman, kode yang sudah ada tidak disimpan,
+  satu baris salah = tidak ada yang disimpan. Belum diuji di `/dev` (butuh login Google; Unduh format & baca .xlsx memakai Drive).
 - Lupa PIN (disetujui pemilik): kode 6 digit lewat email, bukan link seperti di prototipe. Link akan membuka URL /exec
   (versi lama) saat diuji di /dev; kode juga aman dari pemindai link email. Kode berlaku 30 menit, sekali pakai, maks 5x salah,
   jeda 5 menit per email, pesan sama walau email tidak terdaftar. Pemilik (tanpa baris USERS) tetap masuk dengan akun Google.
@@ -79,6 +80,6 @@ Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
   Hasil yang diharapkan: cek saldo 150.000.000 + 60.483.500 − 40.296.500 = 170.187.000; 6 baris "Sudah tercatat"
   (INV-047, BK-036, BK-035, BM-033, BM-035, BK-037), 28/12 Retail Jaya = Pelunasan piutang INV-046, setoran tunai = Pindahan kas → bank.
 - Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): pilihan Tujuan untuk transaksi campuran di
-  Import Excel; Import Excel & Unduh format Master Barang; rekening koran panjang dipecah per halaman PDF.
+  Import Excel; rekening koran panjang dipecah per halaman PDF.
 - Masih menunggu pemilik: jalankan `izinkanEmailLupaPin` sekali di editor Apps Script; ganti PIN sementara Super Admin.
 - Pratinjau lokal: lihat `alat-uji/README.md`.
