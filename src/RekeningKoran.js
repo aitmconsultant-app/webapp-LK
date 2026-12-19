@@ -40,22 +40,57 @@ var RK_SELISIH_HARI = 3; // tanggal di buku boleh beda sampai 3 hari dengan tang
 
 // ---------------------------------------------------------------- fungsi publik
 
-/** file = { nama, mime, base64 }. Kembalian: { file, rekening, cekSaldo, akunBank, baris: [usulan per mutasi], sisaKuota } atau { file, error }. */
-function ocrRekening(sesi, idKlien, file) {
+var RK_HAL_PER_PANGGILAN = 5; // PDF lebih dari ini dibaca AI bertahap, 5 halaman per panggilan (tiap panggilan = 1 kuota AI)
+
+/**
+ * file = { nama, mime, base64 }. Tiga bentuk panggilan:
+ *  - tanpa bagian: PDF sampai 5 halaman (atau jumlah halaman tidak terbaca) dibaca utuh -> hasil lengkap (di bawah).
+ *    PDF lebih panjang tidak dibaca: file disimpan, kembalian { file, halaman, potong:[[dari,sampai]], sisaKuota } dan browser
+ *    memanggil lagi per bagian.
+ *  - bagian { dari, sampai, halaman }: baca halaman itu saja -> { bagian: hasil mentah AI, sisaKuota } (file tidak disimpan lagi).
+ * Hasil lengkap: { file, rekening, cekSaldo, akunBank, baris: [usulan per mutasi], sisaKuota } atau { file, error }.
+ */
+function ocrRekening(sesi, idKlien, file, bagian) {
   const email = wajibAkses(sesi, idKlien);
   const f = bacaFileNota_(file);
   const kuota = kuotaAi_();
   const row = klienRow_(idKlien), ss = bukaKlien_(idKlien);
+  if (bagian && bagian.dari) {
+    const dari = Number(bagian.dari), sampai = Number(bagian.sampai), total = Number(bagian.halaman);
+    if (!(dari >= 1 && sampai >= dari && total >= sampai)) throw new Error('Bagian halaman tidak valid.');
+    const ai = jalankanOcr_(kuota.pilihan.daftar, f.mime, Utilities.base64Encode(f.bytes), function (p, mime, b64) { return panggilPenyedia_(p, mime, b64, promptBagianRk_(dari, sampai, total)); });
+    catatLog_(ss, email, 'ocr_rekening', 'Nota', '', '', 'halaman ' + dari + '-' + sampai + ': ' + ringkasOcr_(ai, kuota.pilihan.lewati), '');
+    if (!ai.dari) return { error: pesanOcrGagal_(ai.gagal), sisaKuota: kuota.maks - pakaiOcr_(kuota.hariIni, 0) };
+    return { bagian: ai.mentah, sisaKuota: kuota.maks - pakaiOcr_(kuota.hariIni, 1) };
+  }
+  const halaman = f.mime === 'application/pdf' ? hitungHalamanPdf_(Utilities.newBlob(f.bytes).getDataAsString('ISO-8859-1')) : 0;
+  const potong = potongHalaman_(halaman, RK_HAL_PER_PANGGILAN);
+  const sisaAwal = kuota.maks - pakaiOcr_(kuota.hariIni, 0);
+  if (potong.length > sisaAwal) {
+    throw new Error('Rekening koran ' + halaman + ' halaman dibaca ' + potong.length + ' kali oleh AI, sedangkan sisa kuota AI hari ini ' + sisaAwal + '. Coba lagi besok atau pecah filenya.');
+  }
   const infoFile = simpanFileNota_(row, f.bytes, f.mime, kuota.hariIni);
   catatLog_(ss, email, 'upload_nota', 'Nota', '', '', infoFile.nama + ' ' + infoFile.url + ' (rekening koran)', '');
+  if (potong.length) return { file: infoFile, halaman: halaman, potong: potong, sisaKuota: sisaAwal };
 
   const base64 = Utilities.base64Encode(f.bytes);
   const ai = jalankanOcr_(kuota.pilihan.daftar, f.mime, base64, function (p, mime, b64) { return panggilPenyedia_(p, mime, b64, REKKOR_PROMPT); });
   catatLog_(ss, email, 'ocr_rekening', 'Nota', '', '', infoFile.nama + ': ' + ringkasOcr_(ai, kuota.pilihan.lewati), '');
   if (!ai.dari) return { file: infoFile, error: pesanOcrGagal_(ai.gagal), sisaKuota: kuota.maks - pakaiOcr_(kuota.hariIni, 0) };
-  const sisa = kuota.maks - pakaiOcr_(kuota.hariIni, 1);
+  return hasilRekening_(ss, normRekening_(ai.mentah), infoFile, kuota.maks - pakaiOcr_(kuota.hariIni, 1));
+}
 
-  const rek = normRekening_(ai.mentah);
+/** Rekening koran bertahap, langkah akhir: hasil mentah tiap bagian (urut halaman) digabung lalu diberi usulan Tujuan seperti biasa. */
+function susunRekening(sesi, idKlien, bagian, infoFile, sisaKuota) {
+  wajibAkses(sesi, idKlien);
+  if (!Array.isArray(bagian) || !bagian.length || bagian.length > 40) throw new Error('Hasil bagian rekening koran tidak valid. Baca ulang file.');
+  const rek = normRekening_(gabungRekening_(bagian));
+  if (!rek.baris.length) return { file: infoFile, error: 'Tidak ada baris mutasi yang terbaca. Pastikan dokumen ini rekening koran, atau input manual.', sisaKuota: sisaKuota };
+  return hasilRekening_(bukaKlien_(idKlien), rek, infoFile, sisaKuota);
+}
+
+/** rek (hasil normRekening_) -> jawaban untuk browser: usulan Tujuan per mutasi, cek saldo, akun bank. */
+function hasilRekening_(ss, rek, infoFile, sisa) {
   if (!rek.baris.length) return { file: infoFile, error: 'Tidak ada baris mutasi yang terbaca. Pastikan dokumen ini rekening koran, atau input manual.', sisaKuota: sisa };
   const k = konteksRekening_(ss), data = k.data, isi = k.isi, buku = k.buku;
   const akunBank = akunBank_(rek, data.coa);
@@ -87,6 +122,40 @@ function tujuanImportKlien_(ss, drafts) {
 }
 
 // ---------------------------------------------------------------- fungsi murni (dites di tests/rekeningKoran.test.js)
+
+/** Jumlah halaman PDF dari isinya (teks ISO-8859-1): /Count terbesar di pohon halaman, atau jumlah objek /Type /Page. 0 = tidak terbaca (PDF terkompres). */
+function hitungHalamanPdf_(teks) {
+  let maks = 0, m;
+  const count = /\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g;
+  while ((m = count.exec(teks))) maks = Math.max(maks, Number(m[1] || m[2]));
+  const objek = (teks.match(/\/Type\s*\/Page(?![A-Za-z])/g) || []).length;
+  return Math.max(maks, objek);
+}
+
+/** Jumlah halaman -> daftar [dari, sampai] per panggilan AI; [] bila cukup satu panggilan atau jumlah halaman tidak diketahui. */
+function potongHalaman_(halaman, per) {
+  const hasil = [];
+  if (!(halaman > per)) return hasil;
+  for (let d = 1; d <= halaman; d += per) hasil.push([d, Math.min(d + per - 1, halaman)]);
+  return hasil;
+}
+
+/** Prompt untuk satu bagian halaman: sama dengan REKKOR_PROMPT, hanya membaca halaman yang disebut. */
+function promptBagianRk_(dari, sampai, total) {
+  return REKKOR_PROMPT.replace('Aturan:', 'Dokumen ini ' + total + ' halaman. Baca HANYA halaman ' + dari + ' sampai ' + sampai + ' dari ' + total +
+    '; abaikan halaman lain. Isi saldo_awal hanya bila tertulis di halaman itu, saldo_akhir hanya bila tertulis di halaman itu, selain itu null.\nAturan:');
+}
+
+/** Hasil mentah AI per bagian (urut halaman) -> satu hasil mentah: identitas dari yang pertama terisi, saldo awal dari awal, saldo akhir dari akhir. */
+function gabungRekening_(bagian) {
+  const ada = function (v) { return v != null && String(v).trim() !== ''; };
+  const dari = function (list, kunci) { for (let i = 0; i < list.length; i++) if (ada((list[i] || {})[kunci])) return list[i][kunci]; return null; };
+  const urut = bagian.map(function (b) { return b || {}; }), balik = urut.slice().reverse();
+  return { bank: dari(urut, 'bank'), no_rekening: dari(urut, 'no_rekening'), nama_pemilik: dari(urut, 'nama_pemilik'),
+    periode_awal: dari(urut, 'periode_awal'), periode_akhir: dari(balik, 'periode_akhir'),
+    saldo_awal: dari(urut, 'saldo_awal'), saldo_akhir: dari(balik, 'saldo_akhir'),
+    baris: [].concat.apply([], urut.map(function (b) { return Array.isArray(b.baris) ? b.baris : []; })) };
+}
 
 /** Angka teks -> number, baris tanpa nilai mutasi dibuang, tiap baris diberi arah (masuk/keluar) dan nilai positif. */
 function normRekening_(h) {
@@ -340,6 +409,6 @@ function tujuanImport_(drafts, ctx) {
 
 if (typeof module !== 'undefined') {
   module.exports = { normRekening_: normRekening_, cekSaldo_: cekSaldo_, akunBank_: akunBank_, bankRekening_: bankRekening_,
-    bukuRekening_: bukuRekening_, usulRekening_: usulRekening_, tujuanImport_: tujuanImport_, draftRekening_: draftRekening_, saranLawanRk_: saranLawanRk_,
+    bukuRekening_: bukuRekening_, hitungHalamanPdf_: hitungHalamanPdf_, potongHalaman_: potongHalaman_, promptBagianRk_: promptBagianRk_, gabungRekening_: gabungRekening_, usulRekening_: usulRekening_, tujuanImport_: tujuanImport_, draftRekening_: draftRekening_, saranLawanRk_: saranLawanRk_,
     TUJUAN_RK: TUJUAN_RK, REKKOR_SKEMA: REKKOR_SKEMA };
 }

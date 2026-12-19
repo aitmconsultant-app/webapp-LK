@@ -595,6 +595,7 @@ function initInputTransaksi(el) {
       const run = google.script.run.withSuccessHandler(function (r) {
         it.nota = r.file;
         if (r.error) { it.status = 'gagal'; it.error = r.error; }
+        else if (r.potong) { bacaBertahap(it, r, kirim, id, batch, selesai); return; }
         else if (it.modeRk) { delete it.file; pecahRekening(it, r); }
         else if (MODE === 'upload' && r.hasil && r.hasil.jenis_dokumen === 'rekening_koran') { it.modeRk = true; it.status = 'antre'; } // terdeteksi rekening koran: baca ulang per baris
         else { it.status = 'terbaca'; it.ocr = r; }
@@ -603,6 +604,30 @@ function initInputTransaksi(el) {
       if (it.modeRk) run.ocrRekening(SESI, id, kirim); else run.ocrNota(SESI, id, kirim);
     };
     rd.readAsDataURL(it.file);
+  }
+
+  /** PDF rekening koran panjang: server memberi daftar [dari, sampai]; tiap bagian dibaca AI sendiri (progres di kartu), lalu digabung di server. */
+  function bacaBertahap(it, r, kirim, id, batch, selesai) {
+    const hasil = [];
+    const gagal = function (e) { it.status = 'gagal'; it.error = e.message || e; delete it.progres; selesai(); };
+    (function langkah(k) {
+      if (batch !== BATCH) return;
+      if (k >= r.potong.length) {
+        it.progres = 'Menyusun ' + hasil.length + ' bagian...'; renderAntre();
+        google.script.run.withSuccessHandler(function (h) {
+          delete it.progres; it.nota = h.file;
+          if (h.error) { it.status = 'gagal'; it.error = h.error; } else { delete it.file; pecahRekening(it, h); }
+          selesai();
+        }).withFailureHandler(gagal).susunRekening(SESI, id, hasil, r.file, r.sisaKuota);
+        return;
+      }
+      const b = r.potong[k];
+      it.progres = 'Membaca halaman ' + b[0] + '–' + b[1] + ' dari ' + r.halaman + ' (' + (k + 1) + '/' + r.potong.length + ')'; renderAntre();
+      google.script.run.withSuccessHandler(function (x) {
+        if (x.error) return gagal({ message: 'Halaman ' + b[0] + '–' + b[1] + ': ' + x.error });
+        hasil.push(x.bagian); r.sisaKuota = x.sisaKuota; langkah(k + 1);
+      }).withFailureHandler(gagal).ocrRekening(SESI, id, kirim, { dari: b[0], sampai: b[1], halaman: r.halaman });
+    })(0);
   }
 
   /** Satu rekening koran -> satu kartu per baris mutasi (menggantikan kartu dokumennya). */
@@ -643,7 +668,7 @@ function initInputTransaksi(el) {
   function tandaItem(it, i) {
     if (it.status === 'tersimpan') return [['ok', 'Tersimpan: ' + it.hasil]];
     if (it.status === 'antre') return [['cek', 'Menunggu dibaca']];
-    if (it.status === 'membaca') return [['cek', 'Sedang dibaca...']];
+    if (it.status === 'membaca') return [['cek', it.progres || 'Sedang dibaca...']];
     if (it.rk && it.tujuan === TERCATAT) return [['ok', TERCATAT + (it.rk.ref ? ': ' + it.rk.ref : '') + ' (tidak disimpan)', true]];
     const d = draftItem(it), t = [];
     if (it.status === 'gagal' && !it.data) t.push(['salah', 'Gagal dibaca: ' + it.error + ' Buka untuk input manual.']);

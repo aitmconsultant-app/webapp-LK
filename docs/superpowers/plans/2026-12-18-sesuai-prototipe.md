@@ -65,7 +65,10 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   Pindahan kas↔bank (kata setor/tarik tunai), Pelunasan piutang/hutang (register Kredit nilai sama, termasuk nilai setelah PPh 22), selain itu Kas/bank biasa
   (akun lawan dari riwayat pihak, atau kata kunci uraian = kuning). "Sudah tercatat" tidak bisa disimpan. No. bukti otomatis RK-MMDD-nn.
   Cek saldo (awal + masuk − keluar = akhir) dan saldo berjalan per baris. Kartu 20 per halaman. Batas cekDobel dinaikkan ke 500 draft.
-  Belum: rekening koran sangat panjang dibaca utuh dalam satu panggilan AI (belum dipecah per halaman); register cara bayar Bank tetap diposting Proses ke 1111.
+  Rekening koran PDF >5 halaman dibaca bertahap (19 Des): `ocrRekening` menghitung halaman dari isi PDF (`hitungHalamanPdf_`; PDF terkompres
+  = tidak terbaca = dibaca utuh seperti dulu), browser memanggil per 5 halaman (1 kuota AI per bagian, kuota dicek di awal, progres tampil di kartu),
+  lalu `susunRekening` menggabung. Bagian dibaca AI dari PDF utuh dengan perintah "hanya halaman X–Y" (tanpa pustaka pemecah PDF). Belum diuji di `/dev`.
+  Belum: register cara bayar Bank tetap diposting Proses ke 1111.
 - **Rekening koran dikenali otomatis (cfa889e):** Jenis input bawaan KAS membuat rekening koran dibaca sebagai satu nota.
   OCR nota kini punya jenis_dokumen `rekening_koran`; bila terdeteksi di Upload Dokumen, dokumen dibaca ulang per baris
   (biaya: 2 kuota AI dan 2 salinan file di Drive). Pilih Jenis input BANK sebelum Import supaya hemat.
@@ -85,6 +88,6 @@ Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
   `uji-rekening/rekkor-uji-des2026.pdf` (10 mutasi Des 2026, cocok dengan data klien **dummy**; tidak di-commit).
   Hasil yang diharapkan: cek saldo 150.000.000 + 60.483.500 − 40.296.500 = 170.187.000; 6 baris "Sudah tercatat"
   (INV-047, BK-036, BK-035, BM-033, BM-035, BK-037), 28/12 Retail Jaya = Pelunasan piutang INV-046, setoran tunai = Pindahan kas → bank.
-- Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): rekening koran panjang dipecah per halaman PDF.
+- Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): — (semua kandidat gap sudah dikerjakan).
 - Masih menunggu pemilik: jalankan `izinkanEmailLupaPin` sekali di editor Apps Script; ganti PIN sementara Super Admin.
 - Pratinjau lokal: lihat `alat-uji/README.md`.

@@ -120,4 +120,19 @@ assert.deepStrictEqual([rj2.sheet, rj2.noBukti, rj2.tanggal, rj2.caraBayar], ['R
 const pl = ti[1].opsi['Pelunasan piutang'];
 assert.deepStrictEqual([pl.sheet, pl.noBukti, pl.uraian, pl.catatan, pl.baris[1].akun], ['BANK', 'X-2', 'u X-2', 'cat', '1130']);
 assert.ok(!('Kas/bank biasa' in ti[1].opsi) && !('Sudah tercatat' in ti[1].opsi)); // dua itu = isi file sendiri
+
+// --- rekening koran panjang: hitung halaman PDF, pecah per 5 halaman, gabung hasil tiap bagian
+assert.strictEqual(R.hitungHalamanPdf_('%PDF-1.4 1 0 obj<</Type /Pages /Count 12 /Kids[]>> <</Type/Page/Parent 1 0 R>> <</Type /Page /X 1>>'), 12);
+assert.strictEqual(R.hitungHalamanPdf_('<</Type/Page>><</Type/Page>><</Type/Pages/Kids[]>>'), 2); // tanpa /Count: hitung objek Page
+assert.strictEqual(R.hitungHalamanPdf_('%PDF-1.7 stream... terkompres'), 0); // tidak terbaca = 0 (dibaca utuh seperti biasa)
+assert.deepStrictEqual(R.potongHalaman_(12, 5), [[1, 5], [6, 10], [11, 12]]);
+assert.deepStrictEqual(R.potongHalaman_(5, 5), []); // cukup satu panggilan
+assert.deepStrictEqual(R.potongHalaman_(0, 5), []);
+const g = R.gabungRekening_([
+  { bank: 'BCA', no_rekening: '123', periode_awal: '2026-01-01', periode_akhir: '2026-01-31', saldo_awal: 1000, saldo_akhir: null, baris: [{ tanggal: '2026-01-02', masuk: 500 }] },
+  { bank: null, no_rekening: null, saldo_awal: null, saldo_akhir: null, baris: [{ tanggal: '2026-01-10', keluar: 200 }] },
+  { bank: 'BCA', periode_akhir: '2026-02-28', saldo_awal: 999, saldo_akhir: 1300, baris: [{ tanggal: '2026-02-01', masuk: 0, keluar: 0 }, { tanggal: '2026-02-05', masuk: 0, keluar: 0 }] }]);
+assert.deepStrictEqual([g.bank, g.no_rekening, g.periode_awal, g.periode_akhir, g.saldo_awal, g.saldo_akhir, g.baris.length], ['BCA', '123', '2026-01-01', '2026-02-28', 1000, 1300, 4]);
+assert.strictEqual(R.cekSaldo_(R.normRekening_(g)).cocok, true); // 1000 + 500 - 200 = 1300 (baris nol dibuang)
+assert.ok(/halaman 6 sampai 10 dari 12/.test(R.promptBagianRk_(6, 10, 12)));
 console.log('rekeningKoran OK');
