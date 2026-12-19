@@ -37,6 +37,8 @@ const jawab = {
       pilihan: ['Kas/bank biasa', 'Sudah tercatat', 'Pelunasan piutang', 'Penjualan baru'],
       opsi: { 'Pelunasan piutang': { sheet: 'BANK', tanggal: '2026-02-26', noBukti: 'X-1', uraian: 'Setoran', pihak: '', catatan: '', baris: [{ akun: '1111', debet: 100, kredit: '' }, { akun: '1130', debet: '', kredit: 100 }] },
         'Penjualan baru': { sheet: 'REGISTER_JUAL', tanggal: '2026-02-26', noBukti: 'X-1', pihak: '', caraBayar: 'Bank', noFaktur: '', noBukpot: '', tglBukpot: '', baris: [{ kodeBarang: '', qty: '', harga: '', ppn: '', pph22: '' }] } } }] },
+  bacaImportDasar: [{ no: 2, kode: 'AT-001', nama: 'Rak', kelompok: 'Inventaris Kantor', tgl: '2026-07-10', harga: 8400000, tarifPersen: 25, akumAwal: '', akum: '2241', beban: '7793' },
+    { no: 3, kode: 'AT-077', nama: 'Meja', kelompok: 'Inventaris Kantor', tgl: '2026-08-01', harga: 2000000, tarifPersen: 25, akumAwal: 0, akum: '2241', beban: '7793' }],
   bacaImportBarang: [{ no: 2, kode: 'BRG-010', nama: 'Teh 1kg', satuan: 'pcs', jenisItem: '', qty: 4, harga: 12000, hargaJual: 15000 },
     { no: 3, kode: 'BRG-001', nama: 'Beras (sudah ada)', satuan: 'sak', jenisItem: '', qty: '', harga: '', hargaJual: '' }],
   simpanProfilSaya: { email: 'x' },

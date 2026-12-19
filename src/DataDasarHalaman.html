@@ -33,15 +33,25 @@ function initDataDasar(el) {
     '<button type="button" class="tombol-2" data-dd="jadwal" title="Jenis, uraian, akun debet &amp; kredit, bulan mulai, jumlah bulan, nilai total, status.">Jadwal Penyesuaian</button></div>' +
     '<div id="ddPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div id="ddIsi" hidden>' +
+    '<section class="kartu" id="ddImpKartu" hidden><h3 id="ddImpJudul" style="margin:0 0 6px"></h3>' +
+    '<p class="dd-catatan" id="ddImpInfo"></p>' +
+    '<p><input type="file" id="ddImpFile" accept=".xlsx,.csv" aria-label="File import"> <button type="button" class="tombol" id="ddImpBaca">Import</button> ' +
+    '<button type="button" class="tombol-2" id="ddImpFormat">Unduh format</button> <button type="button" class="tombol-2" id="ddImpTutup">Tutup</button></p>' +
+    '<div id="ddImpCek" hidden><label><input type="checkbox" id="ddImpSemua"> Tandai semua</label>' +
+    '<div class="it-wrap"><table class="dd-tabel"><thead id="ddImpHead"></thead><tbody id="ddImpBody"></tbody></table></div>' +
+    '<p><button type="button" class="tombol" id="ddImpSimpan">Simpan yang dicentang</button></p></div></section>' +
+    '<input type="file" id="ddDokFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>' +
     // Saldo awal
     '<div class="kartu" data-ddp="saldo"><p class="dd-kunci" id="ddSaldoKunci" hidden>Januari sudah Locked: Saldo Awal terkunci. Minta Super Admin Buka Kembali dulu.</p>' +
     '<div class="dd-baris"><input id="ddSaldoCari" placeholder="Cari kode atau nama akun" aria-label="Cari akun" style="flex:1;max-width:380px">' +
-    '<span id="ddSaldoTotal"></span></div>' +
+    '<span id="ddSaldoTotal"></span><button type="button" class="tombol-2" id="ddSaldoImport">Import Excel</button></div>' +
     '<div class="it-wrap"><table class="dd-tabel"><thead><tr><th>Kode</th><th>Nama akun</th><th>Kategori</th><th>Saldo normal</th><th class="n">Saldo awal</th></tr></thead>' +
     '<tbody id="ddSaldo"></tbody></table></div>' +
     '<p><button type="button" class="tombol" id="ddSaldoSimpan">Simpan saldo awal</button> <span class="dd-catatan" id="ddSaldoUbah"></span></p></div>' +
     // Aset tetap
-    '<div class="kartu" data-ddp="aset"><p><button type="button" class="tombol" id="ddAsetTambah">+ Tambah aset</button></p>' +
+    '<div class="kartu" data-ddp="aset"><p><button type="button" class="tombol" id="ddAsetTambah">+ Tambah aset</button> ' +
+    '<button type="button" class="tombol-2" id="ddAsetDok" title="AI membaca faktur/nota aset dan mengisi form; hasilnya diperiksa dulu sebelum disimpan">Upload dokumen</button> ' +
+    '<button type="button" class="tombol-2" id="ddAsetImport">Import Excel</button></p>' +
     '<div class="it-wrap"><table class="dd-tabel"><thead><tr><th>Kode</th><th>Nama aset</th><th>Kelompok</th><th>Tgl perolehan</th><th class="n">Harga perolehan</th>' +
     '<th class="n">Tarif/th</th><th class="n">Akum. awal</th><th>Akun akum. / beban</th><th></th></tr></thead><tbody id="ddAset"></tbody></table></div>' +
     '<p class="dd-catatan">Penyusutan garis lurus: per bulan = harga × tarif ÷ 12, mulai bulan perolehan. Aset tidak bisa dihapus/dinonaktifkan di sini ' +
@@ -59,7 +69,8 @@ function initDataDasar(el) {
     '<label class="penuh dd-alasan">Alasan perubahan <input name="alasan" maxlength="200"></label>' +
     '<p class="penuh"><button class="tombol">Simpan</button> <button type="button" class="tombol-2 dd-batal">Batal</button></p></form></div>' +
     // Jadwal penyesuaian
-    '<div class="kartu" data-ddp="jadwal"><p><button type="button" class="tombol" id="ddJadwalTambah">+ Tambah jadwal</button></p>' +
+    '<div class="kartu" data-ddp="jadwal"><p><button type="button" class="tombol" id="ddJadwalTambah">+ Tambah jadwal</button> ' +
+    '<button type="button" class="tombol-2" id="ddJadwalImport">Import Excel</button></p>' +
     '<div class="it-wrap"><table class="dd-tabel"><thead><tr><th>Jenis</th><th>Uraian</th><th>Debet / Kredit</th><th>Mulai</th><th class="n">Bulan</th>' +
     '<th class="n">Nilai total</th><th>Status</th><th></th></tr></thead><tbody id="ddJadwal"></tbody></table></div>' +
     '<p class="dd-catatan">Amortisasi beban dibayar di muka & akrual rutin: Nilai total dibagi rata sejumlah bulan mulai bulan mulai; sisa pembulatan di bulan terakhir.</p>' +
@@ -195,6 +206,111 @@ function initDataDasar(el) {
     btn.disabled = true;
     google.script.run.withSuccessHandler(function (d) { terima(d); pesan(list.length + ' saldo awal tersimpan.', true); })
       .withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).simpanSaldoAwal(SESI, $('ddKlien').value, list);
+  };
+  // ---- Import Excel (Periksa Input, simpan yang dicentang) & Upload dokumen aset
+  const IMP = {
+    aset: { judul: 'Import Excel: Aset Tetap', info: 'Kolom: Kode aset, Nama aset, Kelompok, Tgl perolehan, Harga perolehan, Tarif per tahun (%), Akum. awal, Akun akumulasi, Akun beban. Kode aset yang sudah ada ditandai merah dan tidak dicentang.',
+      kolom: [['kode', 'Kode'], ['nama', 'Nama aset'], ['kelompok', 'Kelompok'], ['tgl', 'Tgl perolehan'], ['harga', 'Harga'], ['tarifPersen', 'Tarif %'], ['akumAwal', 'Akum. awal'], ['akum', 'Akun akum.'], ['beban', 'Akun beban']], simpan: 'simpanAsetMassal' },
+    jadwal: { judul: 'Import Excel: Jadwal Penyesuaian', info: 'Kolom: Jenis, Uraian, Akun debet, Akun kredit, Bulan mulai (yyyy-mm), Jumlah bulan, Nilai total. Jadwal dengan uraian dan bulan mulai yang sama ditandai merah.',
+      kolom: [['jenis', 'Jenis'], ['uraian', 'Uraian'], ['debet', 'Debet'], ['kredit', 'Kredit'], ['mulai', 'Mulai'], ['jumlahBulan', 'Bulan'], ['nilai', 'Nilai total']], simpan: 'simpanJadwalMassal' },
+    saldo: { judul: 'Import Excel: Saldo Awal', info: 'Kolom: Kode, Saldo awal. Angkanya mengisi tabel Saldo Awal; belum tersimpan sampai Anda klik Simpan saldo awal.', kolom: [] }
+  };
+  let jenisImp = '', barisImp = [];
+  function bukaImport(jenis) {
+    jenisImp = jenis; barisImp = []; pesan('');
+    $('ddImpKartu').hidden = false; $('ddImpCek').hidden = true; $('ddImpFile').value = '';
+    $('ddImpJudul').textContent = IMP[jenis].judul; $('ddImpInfo').textContent = IMP[jenis].info;
+    pilihTabDD(jenis); $('ddImpKartu').scrollIntoView({ block: 'nearest' });
+  }
+  function gambarImport() {
+    const k = IMP[jenisImp].kolom, ada = {};
+    (jenisImp === 'aset' ? D.aset.map(function (a) { return a.kode; }) : D.jadwal.map(function (j) { return (j.uraian + '|' + j.mulai.slice(0, 7)).toLowerCase(); }))
+      .forEach(function (x) { if (x) ada[x.toLowerCase()] = true; });
+    const hitung = {}, kunci = function (b) { return jenisImp === 'aset' ? String(b.kode || '').toLowerCase() : (b.uraian + '|' + b.mulai).toLowerCase(); };
+    barisImp.forEach(function (b) { const x = kunci(b); if (x) hitung[x] = (hitung[x] || 0) + 1; });
+    const hr = $('ddImpHead'); hr.textContent = ''; const tr0 = hr.insertRow(); tr0.insertCell().outerHTML = '<th></th>';
+    k.forEach(function (c) { const th = document.createElement('th'); th.textContent = c[1]; tr0.appendChild(th); });
+    const th = document.createElement('th'); th.textContent = 'Keterangan'; tr0.appendChild(th);
+    const tb = $('ddImpBody'); tb.textContent = '';
+    barisImp.forEach(function (b) {
+      const x = kunci(b), merah = !!x && (ada[x] || hitung[x] > 1), tr = tb.insertRow(); if (merah) tr.className = 'nonaktif';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !(x && ada[x]); cb.setAttribute('aria-label', 'Simpan baris ' + b.no); tr.insertCell().appendChild(cb);
+      k.forEach(function (c) { const td = tr.insertCell(); td.textContent = b[c[0]] == null || b[c[0]] === '' ? '—' : (typeof b[c[0]] === 'number' && /harga|nilai|akumAwal/.test(c[0]) ? rp(b[c[0]]) : b[c[0]]); });
+      tr.insertCell().textContent = merah ? (x && ada[x] ? 'Sudah ada' : 'Kembar di file ini') : '';
+      tr.dataset.no = b.no;
+    });
+    $('ddImpSemua').checked = false; $('ddImpCek').hidden = !barisImp.length;
+  }
+  function pakaiSaldo(rows) {
+    if (D.janKunci) { pesan('Januari sudah Locked: Saldo Awal terkunci. Minta Super Admin Buka Kembali dulu.', false); return; }
+    const by = {}; D.saldo.forEach(function (a) { by[a.kode] = a; });
+    let isi = 0; const asing = [];
+    rows.forEach(function (r) {
+      const a = by[r.kode];
+      if (!a) { asing.push(r.kode); return; }
+      if (typeof r.saldo !== 'number') { asing.push(r.kode + ' (bukan angka)'); return; }
+      if (r.saldo !== a.saldoAwal) ubahSaldo[a.kode] = String(r.saldo); else delete ubahSaldo[a.kode];
+      isi++;
+    });
+    gambarSaldo(); $('ddImpKartu').hidden = true;
+    pesan(isi + ' akun diisi dari file; periksa lalu klik Simpan saldo awal.' + (asing.length ? ' Dilewati (tidak ada di COA klien / bukan angka): ' + asing.slice(0, 15).join(', ') + (asing.length > 15 ? ' …' : '') + '.' : ''), !asing.length);
+  }
+  $('ddAsetImport').onclick = function () { bukaImport('aset'); };
+  $('ddJadwalImport').onclick = function () { bukaImport('jadwal'); };
+  $('ddSaldoImport').onclick = function () { bukaImport('saldo'); };
+  $('ddImpTutup').onclick = function () { $('ddImpKartu').hidden = true; };
+  $('ddImpFormat').onclick = function () {
+    const btn = this; btn.disabled = true;
+    google.script.run.withSuccessHandler(function (h) { btn.disabled = false; unduhFile(h); })
+      .withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).formatDataDasar(SESI, $('ddKlien').value, jenisImp);
+  };
+  $('ddImpBaca').onclick = function () {
+    const file = $('ddImpFile').files[0], btn = this;
+    if (!file) { pesan('Pilih file .xlsx atau .csv dulu.', false); return; }
+    if (file.size > 10 * 1024 * 1024) { pesan('Ukuran file melebihi 10 MB.', false); return; }
+    const rd = new FileReader(); btn.disabled = true; pesan('Membaca file...', true);
+    rd.onload = function () {
+      google.script.run.withSuccessHandler(function (list) {
+        btn.disabled = false;
+        if (jenisImp === 'saldo') { pakaiSaldo(list); return; }
+        barisImp = list; gambarImport(); pesan(list.length + ' baris terbaca. Periksa lalu klik Simpan yang dicentang.', true);
+      }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); })
+        .bacaImportDasar(SESI, $('ddKlien').value, jenisImp, { nama: file.name, base64: String(rd.result).split(',')[1] || '' });
+    };
+    rd.readAsDataURL(file);
+  };
+  $('ddImpSemua').onchange = function () { const v = this.checked; Array.prototype.forEach.call($('ddImpBody').rows, function (tr) { tr.cells[0].firstChild.checked = v; }); };
+  $('ddImpSimpan').onclick = function () {
+    const rows = Array.prototype.slice.call($('ddImpBody').rows);
+    const pilih = barisImp.filter(function (b, i) { return rows[i].cells[0].firstChild.checked; });
+    if (!pilih.length) { pesan('Belum ada baris yang dicentang.', false); return; }
+    const btn = this; btn.disabled = true;
+    google.script.run.withSuccessHandler(function (d) {
+      btn.disabled = false; $('ddImpKartu').hidden = true; barisImp = []; terima(d); pesan(pilih.length + ' baris ditambahkan.', true);
+    }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); })[IMP[jenisImp].simpan](SESI, $('ddKlien').value, pilih);
+  };
+  // Upload dokumen aset: faktur/nota dibaca AI (memakai kuota AI harian) -> mengisi form Tambah aset; admin melengkapi & memeriksa.
+  const MIME_DOK = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+  $('ddAsetDok').onclick = function () { if (!$('ddKlien').value) return pesan('Pilih klien dulu.', false); $('ddDokFile').click(); };
+  $('ddDokFile').onchange = function () {
+    const file = this.files[0]; this.value = '';
+    if (!file) return;
+    const mime = file.type || MIME_DOK[(file.name.split('.').pop() || '').toLowerCase()] || '';
+    if (!Object.keys(MIME_DOK).some(function (k) { return MIME_DOK[k] === mime; })) return pesan('Jenis file tidak didukung. Hanya JPG, PNG, atau PDF.', false);
+    if (file.size > 5 * 1024 * 1024) return pesan('Ukuran file melebihi 5 MB.', false);
+    const rd = new FileReader(); pesan('AI membaca dokumen...', true);
+    rd.onload = function () {
+      google.script.run.withSuccessHandler(function (r) {
+        if (r.error) return pesan(r.error, false);
+        const h = r.hasil || {}, it = (h.items || [])[0] || {};
+        bukaForm('Aset', null);
+        const f = $('ddAsetForm').elements;
+        f.nama.value = it.nama || (h.penjual || {}).nama || ''; f.tgl.value = h.tanggal || ''; f.harga.value = h.dpp || h.total || '';
+        pesan('Dokumen terbaca' + (r.sisaKuota != null ? ' (sisa kuota AI hari ini ' + r.sisaKuota + ')' : '') + '. Periksa isinya, lengkapi Kelompok, tarif dan akun, lalu Simpan.', true);
+      }).withFailureHandler(function (e) { pesan(e.message, false); })
+        .ocrNota(SESI, $('ddKlien').value, { nama: file.name, mime: mime, base64: String(rd.result).split(',')[1] || '' });
+    };
+    rd.readAsDataURL(file);
   };
   $('ddAsetTambah').onclick = function () { bukaForm('Aset', null); };
   $('ddJadwalTambah').onclick = function () { bukaForm('Jadwal', null); };

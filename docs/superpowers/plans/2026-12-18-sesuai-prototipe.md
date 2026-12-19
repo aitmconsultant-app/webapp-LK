@@ -81,7 +81,13 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
 
 - **Tooltip (i) semua halaman (19 Des):** Masuk/Lupa PIN/Ganti PIN, Dashboard, Profil Saya, Klien, Master COA, Master Barang, Kelola User, Data Dasar
   kini punya (i) sesuai hifi.html. Teks Lupa PIN disesuaikan dengan kode 6 digit (bukan link). Audit 19 Des: selisih yang masih ada = Data Dasar belum
-  punya Upload dokumen/Import Excel untuk aset & data dasar; Aset Tetap memakai Tarif/th (template), bukan Umur/Metode/Status; Master Barang bertombol teks, bukan ikon.
+  punya Upload dokumen/Import Excel untuk aset & data dasar (SUDAH, lihat bawah); Aset Tetap memakai Tarif/th (template), bukan Umur/Metode/Status; Master Barang bertombol teks, bukan ikon.
+
+- **Data Dasar Import Excel & Upload dokumen (19 Des):** tiap tab (Saldo Awal, Aset Tetap, Jadwal Penyesuaian) punya Import Excel (.xlsx/.csv) + Unduh format.
+  Aset & Jadwal: Periksa Input (merah = kode aset / uraian+bulan sudah ada, tidak dicentang), Simpan yang dicentang = semua atau tidak sama sekali,
+  bulan Locked ditolak (bulanBerubah_ + wajibTerbuka_), satu baris _LOG. Saldo Awal: file hanya mengisi tabel (belum tersimpan sampai Simpan saldo awal),
+  kode tak dikenal dilewati. Upload dokumen (tab Aset): ocrNota membaca faktur -> mengisi form Tambah aset (nama, tanggal, harga); admin melengkapi
+  kelompok/tarif/akun. Memakai 1 kuota AI + 1 salinan file di Drive. Belum diuji di `/dev`. Master Barang tetap di Pengaturan.
 
 ## Status untuk chat berikutnya (18 Des 2026, branch `tahap-1-2-kerangka`, commit terakhir cfa889e)
 Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.

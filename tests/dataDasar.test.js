@@ -1,6 +1,8 @@
 // Jalankan: node tests/dataDasar.test.js
 const assert = require('assert');
 global.jurnalPenyesuaian_ = require('../src/Proses.js').jurnalPenyesuaian_;
+Object.assign(global, { angkaImport_: require('../src/ImportExcel.js').angkaImport_, tanggalImport_: require('../src/ImportExcel.js').tanggalImport_ });
+global.ASET_MAX_ROW = 200;
 const D = require('../src/DataDasar.js');
 
 const AKUN = new Set(['2240', '2241', '7793', '1171', '7701']);
@@ -52,4 +54,29 @@ assert.deepStrictEqual(D.validasiSaldoAwal_([{ kode: '1101', saldo: '15000000' }
 assert.throws(() => D.validasiSaldoAwal_([{ kode: '9999', saldo: '1' }], coaIsi), /9999/);
 assert.throws(() => D.validasiSaldoAwal_([{ kode: '1101', saldo: 'abc' }], coaIsi), /angka/);
 
+
+// --- Import Excel: judul kolom bebas, angka "Rp 1.500.000", tarif "25%", tanggal d/m/yyyy; baris kosong dilewati
+const ia = D.barisImportAset_([['Kode', 'Nama Aset', 'Kelompok', 'Tgl Perolehan', 'Harga Perolehan', 'Tarif (%)', 'Akum Awal', 'Akun Akumulasi', 'Akun Beban'],
+  ['AT-9', 'Rak', 'Inventaris Kantor', '10/07/2026', 'Rp 8.400.000', '25%', '', 2241, 7793], ['', '', '', '', '', '', '', '', ''],
+  ['', 'Mobil', 'Kendaraan', '2026-04-30', 180000000, 12.5, 0, '2231', '7792']]);
+assert.deepStrictEqual(ia[0], { no: 2, kode: 'AT-9', nama: 'Rak', kelompok: 'Inventaris Kantor', tgl: '2026-07-10', harga: 8400000, tarifPersen: 25, akumAwal: '', akum: '2241', beban: '7793' });
+assert.strictEqual(ia[1].no, 4);
+assert.throws(() => D.barisImportAset_([['Foo', 'Bar']]), /Nama aset, Tgl perolehan dan Harga perolehan/);
+const ij = D.barisImportJadwal_([['Jenis', 'Uraian', 'Akun Debet', 'Akun Kredit', 'Bulan Mulai', 'Jumlah Bulan', 'Nilai Total'], ['Amortisasi', 'Sewa', 7701, 1171, '2026-03-01', 12, '12.000.000']]);
+assert.deepStrictEqual(ij[0], { no: 2, jenis: 'Amortisasi', uraian: 'Sewa', debet: '7701', kredit: '1171', mulai: '2026-03', jumlahBulan: 12, nilai: 12000000 });
+assert.deepStrictEqual(D.barisImportSaldo_([['Kode Akun', 'Saldo Awal'], [1101, '1.500.000'], ['', ''], ['1111', 25]]), [{ no: 2, kode: '1101', saldo: 1500000 }, { no: 4, kode: '1111', saldo: 25 }]);
+
+// Simpan massal aset: semua atau tidak sama sekali; baris sheet = kosong berurutan; kode aset kembar ditolak.
+const opsiM = { tahun: 2026, akun: new Set(['2240', '2241', '7793', '1171', '7701', '2231', '7792']) };
+const am = D.validasiAsetMassal_(ia, asetIsi, opsiM);
+assert.deepStrictEqual(am.map((x) => x.baris), [3, 5]); // baris 3 kosong di contoh, 5 = sesudah baris terisi terakhir
+assert.strictEqual(am[0].v.tarif, 0.25);
+assert.throws(() => D.validasiAsetMassal_([{ no: 2, kode: 'AT-001', nama: 'X', kelompok: 'K', tgl: '2026-01-01', harga: 10, tarifPersen: 10, akum: '2241', beban: '7793' }], asetIsi, opsi), /belum ada yang disimpan.*Baris 2 \(X\).*Kode aset AT-001 sudah ada/);
+assert.throws(() => D.validasiAsetMassal_([{ no: 2, nama: 'X', kelompok: 'K', tgl: '2026-01-01', harga: 10, tarifPersen: 10, akum: '9999', beban: '7793' }], asetIsi, opsi), /tidak ada di COA/);
+assert.throws(() => D.validasiAsetMassal_([], asetIsi, opsi), /Tidak ada aset/);
+// jadwal massal: tujuan = baris sesudah isi terakhir
+const jIsiMassal = [['Jenis', 'Uraian'], ['Akrual', 'Listrik']];
+const jmassal = D.validasiJadwalMassal_([{ no: 2, jenis: 'Amortisasi', uraian: 'Sewa', debet: '7701', kredit: '1171', mulai: '2026-03', jumlahBulan: 12, nilai: 12000000 }], jIsiMassal, opsi);
+assert.deepStrictEqual([jmassal[0].baris, jmassal[0].v.mulai], [3, '2026-03-01']);
+assert.throws(() => D.validasiJadwalMassal_([{ no: 2, jenis: 'A', uraian: 'S', debet: '7701', kredit: '7701', mulai: '2026-03', jumlahBulan: 1, nilai: 1 }], jIsiMassal, opsi), /tidak boleh sama/);
 console.log('dataDasar.test.js OK');

@@ -96,6 +96,85 @@ function simpanSaldoAwal(sesi, idKlien, list) {
   return dataDasar(sesi, idKlien);
 }
 
+// ---------------------------------------------------------------- Import Excel (aset, jadwal, saldo awal)
+
+/** Tahap 1: file .xlsx/.csv -> baris untuk Periksa Input. jenis = 'aset' | 'jadwal' | 'saldo'. Belum menyimpan. */
+function bacaImportDasar(sesi, idKlien, jenis, file) {
+  wajibAkses(sesi, idKlien);
+  const tab = { aset: 'ASET_TETAP', jadwal: 'PENYESUAIAN', saldo: 'SALDO_AWAL' }[jenis];
+  if (!tab) throw new Error('Jenis import tidak dikenal.');
+  const rows = bacaBarisFile_(file, tab);
+  return jenis === 'aset' ? barisImportAset_(rows) : jenis === 'jadwal' ? barisImportJadwal_(rows) : barisImportSaldo_(rows);
+}
+
+/** Tahap 2 (aset): simpan baris yang dicentang. Semua atau tidak sama sekali; bulan Locked ditolak seperti simpanAset. */
+function simpanAsetMassal(sesi, idKlien, list) {
+  const email = wajibAkses(sesi, idKlien);
+  const ss = bukaKlien_(idKlien);
+  denganKunci_(function () {
+    const sh = ss.getSheetByName('ASET_TETAP');
+    if (!sh) throw new Error('Tab ASET_TETAP tidak ditemukan di spreadsheet klien.');
+    const isi = isiAset_(ss), tahun = tahunBuku_(ss);
+    const hasil = validasiAsetMassal_(Array.isArray(list) ? list : [], isi, { tahun: tahun, akun: kodeCoaKlien_(ss) });
+    wajibTerbuka_(bacaConfig_(ss), bulanBerubah_(tahun, [], hasil.map(function (h) { return h.v; }), [], []));
+    hasil.forEach(function (h) {
+      const v = h.v;
+      sh.getRange(h.baris, 1, 1, 10).setValues([[h.baris - 1, teksAman_(v.kelompok), teksAman_(v.kode), teksAman_(v.akum), teksAman_(v.beban), teksAman_(v.nama),
+        tanggalDari_(v.tgl), v.tarif, v.harga, v.akumAwal]]);
+    });
+    catatLog_(ss, email, 'tambahAsetMassal', 'ASET_TETAP', hasil[0].baris, '', hasil.map(function (h) { return ringkasAset_(h.v); }).join(' ; ').slice(0, 40000),
+      hasil.length + ' aset dari import Excel di Data Dasar');
+  });
+  return dataDasar(sesi, idKlien);
+}
+
+/** Tahap 2 (jadwal penyesuaian), sama seperti simpanAsetMassal. */
+function simpanJadwalMassal(sesi, idKlien, list) {
+  const email = wajibAkses(sesi, idKlien);
+  const ss = bukaKlien_(idKlien);
+  denganKunci_(function () {
+    const sh = pastikanPenyesuaian_(ss), isi = isiJadwal_(ss), tahun = tahunBuku_(ss);
+    const hasil = validasiJadwalMassal_(Array.isArray(list) ? list : [], isi, { tahun: tahun, akun: kodeCoaKlien_(ss) });
+    wajibTerbuka_(bacaConfig_(ss), bulanBerubah_(tahun, [], [], [], hasil.map(function (h) { return h.v; })));
+    hasil.forEach(function (h) {
+      const v = h.v;
+      sh.getRange(h.baris, 1, 1, HEADER_PENYESUAIAN.length).setValues([[teksAman_(v.jenis), teksAman_(v.uraian), teksAman_(v.debet), teksAman_(v.kredit),
+        tanggalDari_(v.mulai), v.jumlahBulan, v.nilai, v.status]]);
+    });
+    catatLog_(ss, email, 'tambahJadwalMassal', 'PENYESUAIAN', hasil[0].baris, '', hasil.map(function (h) { return ringkasJadwal_(h.v); }).join(' ; ').slice(0, 40000),
+      hasil.length + ' jadwal dari import Excel di Data Dasar');
+  });
+  return dataDasar(sesi, idKlien);
+}
+
+/** Unduh format import (.xlsx): tab PETUNJUK + tab ASET_TETAP / PENYESUAIAN / SALDO_AWAL berisi judul kolom. File sementara dibuang. */
+function formatDataDasar(sesi, idKlien, jenis) {
+  wajibAkses(sesi, idKlien);
+  const f = {
+    aset: ['ASET_TETAP', ['Kode aset', 'Nama aset', 'Kelompok', 'Tgl perolehan', 'Harga perolehan', 'Tarif per tahun (%)', 'Akum. awal', 'Akun akumulasi', 'Akun beban'],
+      'Tgl perolehan: tanggal Excel atau dd/mm/yyyy, tidak setelah tahun buku. Tarif diisi persen (25 = 25%). Akun diisi kode COA klien. Kode aset boleh kosong.'],
+    jadwal: ['PENYESUAIAN', ['Jenis', 'Uraian', 'Akun debet', 'Akun kredit', 'Bulan mulai', 'Jumlah bulan', 'Nilai total'],
+      'Bulan mulai: yyyy-mm (mis. 2026-03). Jumlah bulan 1-360. Akun diisi kode COA klien. Jenis mis. Amortisasi atau Akrual.'],
+    saldo: ['SALDO_AWAL', ['Kode', 'Saldo awal'], 'Hanya kode akun yang sudah ada di COA klien. Saldo awal yang diisi menggantikan angka di tabel Saldo Awal (belum tersimpan sampai klik Simpan saldo awal).']
+  }[jenis];
+  if (!f) throw new Error('Jenis format tidak dikenal.');
+  const temp = SpreadsheetApp.create('_TEMP_Format_Data_Dasar');
+  try {
+    temp.getSheets()[0].setName('PETUNJUK').getRange(1, 1, 3, 1).setValues([['Petunjuk import Data Dasar: ' + jenis],
+      ['Isi tab ' + f[0] + ' mulai baris 2. Judul kolom (baris 1) jangan diubah. ' + f[2]],
+      ['Data belum tersimpan sebelum diperiksa di halaman dan klik Simpan yang dicentang.']]);
+    temp.insertSheet(f[0]).getRange(1, 1, 1, f[1].length).setValues([f[1]]).setFontWeight('bold').setBackground('#D9E2F3');
+    SpreadsheetApp.flush();
+    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Format gagal dibuat (kode ' + res.getResponseCode() + '). Coba lagi.');
+    return { nama: 'Format_Import_' + f[0] + '.xlsx', isi: Utilities.base64Encode(res.getBlob().getBytes()),
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  } finally {
+    DriveApp.getFileById(temp.getId()).setTrashed(true);
+  }
+}
+
 // ---------------------------------------------------------------- akses spreadsheet
 
 /** Jalankan penulisan di bawah script lock, lalu flush. */
@@ -252,6 +331,91 @@ function validasiSaldoAwal_(list, coaIsi) {
   return hasil;
 }
 
+/** Pemetaan judul kolom bebas (huruf/spasi) -> indeks kolom. peta = { field: [nama alternatif] }; -1 bila tidak ada. */
+function petaJudul_(rows, peta) {
+  const kunci = function (x) { return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  const judul = (rows[0] || []).map(kunci), c = {};
+  Object.keys(peta).forEach(function (f) { c[f] = peta[f].map(function (n) { return judul.indexOf(n); }).filter(function (i) { return i !== -1; }).concat(-1)[0]; });
+  return c;
+}
+
+function barisFile_(rows, c, bentuk) {
+  const sel = function (r, f) { return c[f] === -1 || r[c[f]] == null ? '' : String(r[c[f]]).trim().replace(/^'/, ''); };
+  const hasil = [];
+  rows.slice(1).forEach(function (r, i) {
+    if (!r.some(function (x) { return String(x == null ? '' : x).trim(); })) return;
+    hasil.push(Object.assign({ no: i + 2 }, bentuk(function (f) { return sel(r, f); })));
+  });
+  if (!hasil.length) throw new Error('File tidak ada baris data di bawah judul kolom.');
+  return hasil;
+}
+
+/** Angka dari sel (mendukung "Rp 1.500.000", "25%"); kosong = ''; teks bukan angka dibiarkan supaya validasi memberi pesan. */
+function angkaDasar_(t) {
+  const n = angkaImport_(String(t).replace('%', ''));
+  return n;
+}
+
+function barisImportAset_(rows) {
+  const c = petaJudul_(rows, { kode: ['kodeaset', 'kode'], nama: ['namaaset', 'nama'], kelompok: ['kelompok', 'kelompokaset'], tgl: ['tglperolehan', 'tanggalperolehan', 'tanggal', 'tgl'],
+    harga: ['hargaperolehan', 'harga'], tarif: ['tarifpertahun', 'tarif', 'tarifpersen'], akumAwal: ['akumawal', 'akumulasiawal', 'akumpenyawal'],
+    akum: ['akunakumulasi', 'akunakum', 'kodeakum'], beban: ['akunbeban', 'kodebeban'] });
+  if (c.nama === -1 || c.tgl === -1 || c.harga === -1) throw new Error('Kolom Nama aset, Tgl perolehan dan Harga perolehan tidak ditemukan di baris pertama file. Pakai Unduh format.');
+  return barisFile_(rows, c, function (v) {
+    return { kode: v('kode'), nama: v('nama'), kelompok: v('kelompok'), tgl: tanggalImport_(v('tgl')), harga: angkaDasar_(v('harga')),
+      tarifPersen: angkaDasar_(v('tarif')), akumAwal: angkaDasar_(v('akumAwal')), akum: v('akum'), beban: v('beban') };
+  });
+}
+
+function barisImportJadwal_(rows) {
+  const c = petaJudul_(rows, { jenis: ['jenis'], uraian: ['uraian'], debet: ['akundebet', 'debet'], kredit: ['akunkredit', 'kredit'], mulai: ['bulanmulai', 'mulai'],
+    jumlahBulan: ['jumlahbulan', 'bulan'], nilai: ['nilaitotal', 'nilai'] });
+  if (c.uraian === -1 || c.debet === -1 || c.kredit === -1) throw new Error('Kolom Uraian, Akun debet dan Akun kredit tidak ditemukan di baris pertama file. Pakai Unduh format.');
+  return barisFile_(rows, c, function (v) {
+    return { jenis: v('jenis'), uraian: v('uraian'), debet: v('debet'), kredit: v('kredit'), mulai: tanggalImport_(v('mulai')).slice(0, 7),
+      jumlahBulan: angkaDasar_(v('jumlahBulan')), nilai: angkaDasar_(v('nilai')) };
+  });
+}
+
+function barisImportSaldo_(rows) {
+  const c = petaJudul_(rows, { kode: ['kode', 'kodeakun', 'akun'], saldo: ['saldoawal', 'saldo'] });
+  if (c.kode === -1 || c.saldo === -1) throw new Error('Kolom Kode dan Saldo awal tidak ditemukan di baris pertama file. Pakai Unduh format.');
+  return barisFile_(rows, c, function (v) { return { kode: v('kode'), saldo: angkaDasar_(v('saldo')) }; });
+}
+
+/** Daftar baru -> [{ baris, v }]. Aturan sama dengan form; kode aset kembar (sheet atau sesama daftar) ditolak; satu salah = tidak ada yang disimpan. */
+function validasiMassal_(list, labelKosong, cek, baris) {
+  if (!list.length) throw new Error('Tidak ada ' + labelKosong + ' yang dicentang untuk disimpan.');
+  const hasil = [], salah = [];
+  list.forEach(function (d, i) {
+    try { const v = cek(d); hasil.push({ baris: baris(v), v: v }); } catch (e) {
+      salah.push('Baris ' + (d.no || i + 1) + ' (' + String(d.nama || d.uraian || '').trim() + '): ' + e.message);
+    }
+  });
+  if (salah.length) throw new Error(salah.length + ' baris belum benar, belum ada yang disimpan. ' + salah.slice(0, 10).join(' ') + (salah.length > 10 ? ' …' : ''));
+  return hasil;
+}
+
+function validasiAsetMassal_(list, isi, opsi) {
+  const sim = isi.map(function (r) { return r.slice(); }), kode = {};
+  sim.forEach(function (r, i) { if (i > 0 && String(r[2]).trim()) kode[String(r[2]).trim().toLowerCase()] = true; });
+  return validasiMassal_(list, 'aset', function (d) {
+    const v = validasiAset_(d, opsi), k = v.kode.toLowerCase();
+    if (k && kode[k]) throw new Error('Kode aset ' + v.kode + ' sudah ada.');
+    if (k) kode[k] = true;
+    return v;
+  }, function (v) {
+    const b = asetKosong_(sim);
+    sim[b - 1] = [b - 1, v.kelompok, v.kode, v.akum, v.beban, v.nama, v.tgl, v.tarif, v.harga, v.akumAwal];
+    return b;
+  });
+}
+
+function validasiJadwalMassal_(list, isi, opsi) {
+  let akhir = Math.max(1, isi.length);
+  return validasiMassal_(list, 'jadwal', function (d) { return validasiJadwal_(d, opsi); }, function () { akhir = Math.max(2, akhir + 1); return akhir; });
+}
+
 function ringkasAset_(a) {
   return [a.kelompok, a.kode, a.akum, a.beban, a.nama, a.tgl, a.tarif, a.harga, a.akumAwal].join(' | ');
 }
@@ -261,4 +425,6 @@ function ringkasJadwal_(j) {
 }
 
 if (typeof module !== 'undefined') module.exports = { barisKeAset_: barisKeAset_, validasiAset_: validasiAset_, bulanBerubah_: bulanBerubah_,
-  barisKeJadwal_: barisKeJadwal_, validasiJadwal_: validasiJadwal_, validasiSaldoAwal_: validasiSaldoAwal_ };
+  barisKeJadwal_: barisKeJadwal_, validasiJadwal_: validasiJadwal_, validasiSaldoAwal_: validasiSaldoAwal_,
+  barisImportAset_: barisImportAset_, barisImportJadwal_: barisImportJadwal_, barisImportSaldo_: barisImportSaldo_, validasiAsetMassal_: validasiAsetMassal_,
+  validasiJadwalMassal_: validasiJadwalMassal_ };
