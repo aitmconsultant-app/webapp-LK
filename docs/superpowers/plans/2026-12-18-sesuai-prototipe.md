@@ -79,6 +79,10 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   Ganti Tujuan mengganti isi bukti (No. bukti, uraian, catatan, pihak tetap dari file); Penjualan/Pembelian baru jadi form Register,
   barang diisi admin. Tab KAS/JM, bukti >2 baris, dan bukti ke-301 dst. tidak diberi Tujuan. Belum diuji di `/dev`.
 
+- **Tooltip (i) semua halaman (19 Des):** Masuk/Lupa PIN/Ganti PIN, Dashboard, Profil Saya, Klien, Master COA, Master Barang, Kelola User, Data Dasar
+  kini punya (i) sesuai hifi.html. Teks Lupa PIN disesuaikan dengan kode 6 digit (bukan link). Audit 19 Des: selisih yang masih ada = Data Dasar belum
+  punya Upload dokumen/Import Excel untuk aset & data dasar; Aset Tetap memakai Tarif/th (template), bukan Umur/Metode/Status; Master Barang bertombol teks, bukan ikon.
+
 ## Status untuk chat berikutnya (18 Des 2026, branch `tahap-1-2-kerangka`, commit terakhir cfa889e)
 Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
 - Selesai: langkah 1–8 di atas, Upload Dokumen kartu per dokumen, Koreksi Fiskal, tooltip (i), rekening koran per baris.

@@ -23,7 +23,7 @@
  */
 function initMasterBarang(el) {
   el.innerHTML =
-    '<div class="mb-baris"><label>Klien <select id="mbKlien"><option value="">Memuat...</option></select></label></div>' +
+    '<div class="mb-baris"><label>Klien' + infoHtml('Super Admin melihat dan mengedit barang semua klien. Staff hanya klien yang dia pegang sebagai PIC (diatur di Kelola User → Penugasan klien).\n\nHanya klien DAGANG dan MANUFAKTUR. Klien JASA tidak punya persediaan, jadi tidak muncul.\n\nKolom sama dengan tab MASTER_BARANG di template. Klien MANUFAKTUR (tab MASTER_ITEM) ada kolom tambahan Jenis item: Bahan baku / Barang jadi.\n\nBarang baru yang diketik di Register Beli/Jual otomatis masuk ke sini saat transaksi disimpan. Data awalnya bisa dilengkapi kemudian.') + ' <select id="mbKlien"><option value="">Memuat...</option></select></label></div>' +
     '<div id="mbPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div class="kartu" id="mbKartu" hidden><div class="mb-kepala"><h2>Master Barang <small id="mbInfo"></small></h2>' +
     '<button type="button" class="tombol" id="mbTambah">+ Tambah barang</button>' +
@@ -52,9 +52,10 @@ function initMasterBarang(el) {
     '<label>Harga jual standar <input id="mbJual" inputmode="decimal"></label>' +
     '<label>Qty awal <input id="mbQty" inputmode="decimal"></label>' +
     '<label>Harga awal <input id="mbHarga" inputmode="decimal"></label>' +
-    '<label>Nilai awal <input id="mbNilai" readonly tabindex="-1" title="Qty awal × Harga awal (rumus template)"></label>' +
+    '<label>Nilai awal' + infoHtml('Nilai awal = Qty awal × Harga awal (rumus template, tidak diketik).\n\nQty dan harga awal hanya bisa diubah selama Januari belum Locked, karena mengubah persediaan awal dan HPP.') + ' <input id="mbNilai" readonly tabindex="-1"></label>' +
     '<p class="penuh mb-kunci" id="mbKunci" hidden>Januari sudah Locked: Qty awal dan Harga awal terkunci. Minta Super Admin Buka Kembali dulu bila perlu diubah.</p>' +
     '<p class="penuh"><button class="tombol" id="mbSimpan">Simpan</button> <button type="button" class="tombol-2" id="mbBatal">Batal</button></p></form>';
+  pasangSemuaInfo(el);
   const $ = function (id) { return el.querySelector('#' + id); };
   const rp = function (x) { return x === '' || x == null ? '—' : Number(x).toLocaleString('id-ID'); };
   let D = null, edit = null;

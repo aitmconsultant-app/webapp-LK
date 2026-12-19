@@ -42,7 +42,7 @@ function initKlien(el) {
     '<div class="kl-bar"><label>Cari klien <input id="klCari" type="search" placeholder="Ketik nama atau NPWP" autocomplete="off"></label>' +
     '<button type="button" class="tombol" id="klTambah">+ Tambah klien</button></div>' +
     '<div id="klPesanDaftar" class="kl-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<div class="it-wrap"><table class="kl-tabel"><thead><tr><th>Nama wajib pajak</th><th>NPWP</th><th>Jenis usaha</th><th>Tahun buku</th><th>Status</th></tr></thead>' +
+    '<div class="it-wrap"><table class="kl-tabel"><thead><tr><th>Nama wajib pajak' + infoHtml('Klik nama untuk membuka profil. Pastikan klien belum ada di daftar ini sebelum menambah klien baru.') + '</th><th>NPWP</th><th>Jenis usaha</th><th>Tahun buku</th><th>Status</th></tr></thead>' +
     '<tbody id="klIsi"><tr><td colspan="5">Memuat daftar klien...</td></tr></tbody></table></div>' +
     '<p><small>Pastikan klien belum ada di daftar ini sebelum menambah klien baru.</small></p></div>' +
 
@@ -52,7 +52,7 @@ function initKlien(el) {
     '<table class="kl-profil"><caption>INFORMASI PROFIL WAJIB PAJAK</caption><tbody id="klProfilIsi"></tbody></table>' +
     '<p><button type="button" class="tombol" id="klEdit">Edit profil</button> ' +
     '<button type="button" class="tombol-2" id="klBukaSheet">Buka spreadsheet</button> ' +
-    '<button type="button" class="tombol-2 kl-hapus" id="klHapus">Hapus klien</button></p></div>' +
+    '<button type="button" class="tombol-2 kl-hapus" id="klHapus">Hapus klien</button>' + infoHtml('Hapus: spreadsheet dan folder klien dipindah ke Trash Google Drive (bisa dipulihkan 30 hari). Harus mengetik nama klien persis untuk konfirmasi.') + '</p></div>' +
 
     '<div id="klIsian" hidden>' +
     '<p><button type="button" class="tombol-2" id="klBatal">&larr; Batal</button></p>' +
@@ -69,7 +69,7 @@ function initKlien(el) {
     '<label>Tanggal pengukuhan <small>(opsional)</small> <input name="tglPengukuhan" type="date"></label>' +
     '<label>Usaha <input name="bidangUsaha" autocomplete="off" placeholder="Perdagangan eceran bahan pokok"></label>' +
     '<label>KLU <small>(5 digit)</small> <input name="klu" inputmode="numeric" maxlength="5" placeholder="47111"></label>' +
-    '<label>Jenis usaha (template) * <select name="jenisUsaha" required><option value="">-- Pilih --</option>' +
+    '<label>Jenis usaha (template) *' + infoHtml('Jenis usaha dan tahun buku tidak bisa diubah setelah klien dibuat, karena menentukan template dan folder klien.') + ' <select name="jenisUsaha" required><option value="">-- Pilih --</option>' +
     '<option value="DAGANG">Dagang</option><option value="JASA">Jasa</option><option value="MANUFAKTUR">Manufaktur</option></select></label>' +
     '<h3>Penanda tangan</h3>' +
     '<label>Penanda tangan <input name="penandatangan" autocomplete="off"></label>' +
@@ -80,11 +80,12 @@ function initKlien(el) {
     '<h3>Laporan keuangan</h3>' +
     '<label>Tahun buku * <input name="tahun" required inputmode="numeric" maxlength="4"></label>' +
     // Periode & format laporan (PROFIL!B16:B17) dipilih di halaman Laporan, tidak di form klien: membuka laporan menimpanya.
-    '<label>Tarif PPh Badan (%) <input name="tarif" inputmode="decimal" value="11"><small>11 = fasilitas 50% × 22%</small></label>' +
+    '<label>Tarif PPh Badan (%)' + infoHtml('11 = fasilitas 50% × 22%') + ' <input name="tarif" inputmode="decimal" value="11"></label>' +
     '<p class="penuh" id="klTerkunci" hidden><small>Jenis usaha dan tahun buku tidak bisa diubah setelah klien dibuat, karena menentukan template dan folder klien.</small></p>' +
     '<p class="penuh"><button class="tombol" type="submit" id="klSimpan">Buat klien</button> <small>* wajib diisi</small></p>' +
     '</form><div id="klPesanForm" class="kl-pesan" role="status" aria-live="polite" hidden></div></div>';
 
+  pasangSemuaInfo(el);
   const $ = function (id) { return document.getElementById(id); };
   // Staff tidak punya akses Drive ke file klien dan tidak boleh menghapus klien (dicek juga di server).
   $('klHapus').hidden = $('klBukaSheet').hidden = SAYA.role !== 'Super Admin';

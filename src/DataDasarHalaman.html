@@ -22,15 +22,15 @@
  */
 function initDataDasar(el) {
   el.innerHTML =
-    '<div class="dd-baris"><label>Klien <select id="ddKlien"><option value="">Memuat...</option></select></label><b id="ddTahun"></b>' +
+    '<div class="dd-baris"><label>Klien' + infoHtml('Semua edit lewat web: versi lama ditandai Batal dan tercatat di log.\n\nPerubahan tidak boleh menyentuh bulan Locked.\n\nKolom rumus template tidak pernah ditimpa.') + ' <select id="ddKlien"><option value="">Memuat...</option></select></label><b id="ddTahun"></b>' +
     '<button type="button" class="tombol-2" id="ddMuat">Muat ulang</button></div>' +
     '<p class="dd-catatan">Semua perubahan tercatat di log. Perubahan yang mengenai bulan Locked ditolak; bulan yang sudah diproses ' +
     'menjadi "Berubah" dan perlu Proses ulang di Laporan. Kolom rumus template tidak pernah ditimpa.</p>' +
     '<div class="dd-tab" role="group" aria-label="Data dasar">' +
-    '<button type="button" class="tombol-2" data-dd="saldo">Saldo Awal</button>' +
+    '<button type="button" class="tombol-2" data-dd="saldo" title="Daftar akun COA + kolom saldo awal. Hanya bisa diubah selama Januari belum Locked.">Saldo Awal</button>' +
     '<button type="button" class="tombol-2" id="ddKeBarang" title="Ada di Pengaturan → Master Barang">Master Barang ↗</button>' +
     '<button type="button" class="tombol-2" data-dd="aset">Aset Tetap</button>' +
-    '<button type="button" class="tombol-2" data-dd="jadwal">Jadwal Penyesuaian</button></div>' +
+    '<button type="button" class="tombol-2" data-dd="jadwal" title="Jenis, uraian, akun debet &amp; kredit, bulan mulai, jumlah bulan, nilai total, status.">Jadwal Penyesuaian</button></div>' +
     '<div id="ddPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div id="ddIsi" hidden>' +
     // Saldo awal
@@ -77,6 +77,7 @@ function initDataDasar(el) {
     '<p class="penuh"><button class="tombol">Simpan</button> <button type="button" class="tombol-2 dd-batal">Batal</button></p></form></div>' +
     '<datalist id="ddAkun"></datalist></div>';
 
+  pasangSemuaInfo(el);
   const $ = function (id) { return el.querySelector('#' + id); };
   const rp = function (x) { return Number(x || 0).toLocaleString('id-ID'); };
   const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];

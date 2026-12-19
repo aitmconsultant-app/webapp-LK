@@ -30,23 +30,23 @@ function initProfil(el) {
     '<button type="button" class="tombol-2 pf-ikon" id="pfEdit">Edit profil &amp; ganti PIN</button></div>' +
     '<table class="pf-tabel"><tbody id="pfData"></tbody></table></div></div>' +
     '<div id="pfTugas" hidden><p><button type="button" class="tombol-2" data-kembali>← Kembali ke Profil Saya</button></p>' +
-    '<div class="kartu" style="max-width:820px"><h2 style="font-size:17px;margin:0 0 6px">Klien yang saya pegang</h2>' +
+    '<div class="kartu" style="max-width:820px"><h2 style="font-size:17px;margin:0 0 6px">Klien yang saya pegang' + infoHtml('Daftar klien yang dipegang sebagai PIC. Hanya untuk dilihat; pemindahan PIC diatur Super Admin di Kelola User → Penugasan klien.\n\nRiwayat PIC: siapa yang memegang klien ini sebelumnya dan dari bulan apa sampai bulan apa.') + '</h2>' +
     '<p style="margin:0 0 12px;color:var(--redup)">Hanya untuk dilihat. Pemindahan PIC diatur Super Admin di Kelola User.</p>' +
     '<div class="it-wrap"><table class="pf-tabel daftar"><thead><tr><th>Klien</th><th>Tahun</th><th>Sejak</th><th>Riwayat PIC</th></tr></thead>' +
     '<tbody id="pfKlien"></tbody></table></div></div></div>' +
     '<div id="pfUbah" hidden><p><button type="button" class="tombol-2" data-kembali>← Kembali ke Profil Saya</button></p>' +
     '<form class="kartu pf-kartu" id="pfFormProfil"><h2 style="font-size:17px;margin:0">Edit Profil</h2>' +
     '<div class="pf-baris"><label>Nama <input id="pfInNama" required maxlength="100"></label></div>' +
-    '<div class="pf-baris"><label>Email <input id="pfInEmail" readonly title="Email dipakai untuk masuk, jadi tidak bisa diubah sendiri. Perubahan email lewat Super Admin."></label>' +
+    '<div class="pf-baris"><label>Email' + infoHtml('Email dipakai untuk masuk dan menerima kode reset PIN, jadi tidak bisa diubah sendiri. Perubahan email lewat Super Admin di Kelola User.') + ' <input id="pfInEmail" readonly></label>' +
     '<label>No. HP (opsional) <input id="pfInHp" inputmode="tel" maxlength="20" placeholder="08…"></label></div>' +
     '<button class="tombol" id="pfSimpan">Simpan</button></form>' +
-    '<form class="kartu pf-kartu" id="pfFormPin"><h2 style="font-size:17px;margin:0">Ganti PIN</h2>' +
-    '<p style="margin:6px 0 0;color:var(--redup)">Wajib isi PIN lama. Lupa PIN lama? Minta Super Admin reset PIN.</p>' +
+    '<form class="kartu pf-kartu" id="pfFormPin"><h2 style="font-size:17px;margin:0">Ganti PIN' + infoHtml('Wajib isi PIN lama. Lupa PIN lama? Keluar, lalu pakai Lupa PIN di halaman Masuk.') + '</h2>' +
     '<div class="pf-baris"><label>PIN lama <input id="pfPinLama" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required autocomplete="current-password"></label>' +
     '<label>PIN baru <input id="pfPin1" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required autocomplete="new-password"></label>' +
     '<label>Ulangi PIN baru <input id="pfPin2" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required autocomplete="new-password"></label></div>' +
     '<button class="tombol" id="pfSimpanPin">Simpan PIN</button></form></div>' +
     '<div id="pfPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>';
+  pasangSemuaInfo(el);
   const $ = function (id) { return el.querySelector('#' + id); };
   let P = null;
 

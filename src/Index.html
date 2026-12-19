@@ -168,6 +168,11 @@
     const ambilSesi = function () { try { return sessionStorage.getItem('sesiLK') || ''; } catch (e) { return ''; } };
 
     let PIN_AWAL = null; // { email, pin } selama form ganti PIN tampil
+    [['#masuk h2', 'Berlaku untuk semua user, termasuk Super Admin (pemilik). Halaman ini tampil pertama kali setiap aplikasi dibuka atau setelah Keluar.'],
+      ['#lupa h2', 'Kode berlaku 30 menit dan hanya bisa dipakai sekali. Salah memasukkan kode 5 kali membatalkan kode itu.\n\nPesan yang tampil sama walau email tidak terdaftar, supaya orang lain tidak bisa menebak email yang terdaftar.\n\nPIN yang terkunci karena salah berulang ikut terbuka setelah PIN baru dibuat.\n\nReset PIN oleh Super Admin di Kelola User tetap ada.'],
+      ['#ganti h2', 'Halaman ini tampil saat masuk dengan PIN dari Super Admin: pertama kali, atau setelah Super Admin mereset PIN.']]
+      .forEach(function (x) { document.querySelector(x[0]).insertAdjacentHTML('beforeend', infoHtml(x[1])); });
+    pasangSemuaInfo(document);
     function tampilMasuk(pesan) {
       nav.textContent = ''; main.textContent = ''; app.hidden = true; PENUTUP_INFO = []; menuHP(false);
       PIN_AWAL = null; document.getElementById('ganti').hidden = true; document.getElementById('lupa').hidden = true;

@@ -34,19 +34,20 @@ function initBeranda(el, bukaKlien) {
   el.innerHTML =
     '<div class="br-hero"><div class="atas"><p class="sapa" id="brSapa"></p><span class="chip" id="brTanggal"></span></div>' +
     '<p id="brSub"></p><div class="br-angka">' +
-    '<div><span class="t">Klien aktif</span><b id="brAktif">-</b><small id="brAktif2"></small></div>' +
+    '<div><span class="t">Klien aktif' + infoHtml('Semua angka dihitung dari data klien yang sama dengan halaman lain.\n\nStaff melihat dashboard yang sama, tetapi hanya untuk klien yang dia pegang, tanpa User aktif dan tanpa saringan PIC.') + '</span><b id="brAktif">-</b><small id="brAktif2"></small></div>' +
     '<div title="Klien yang 12 bulan tahun bukunya sudah Final/Locked."><span class="t">Laporan selesai 1 tahun</span><b id="brSelesai">-</b><small id="brSelesai2"></small></div>' +
     '<div title="Bulan yang datanya berubah setelah diproses. Harus Proses ulang di Laporan."><span class="t">Perlu proses ulang</span><b id="brUlang">-</b><small id="brUlang2"></small></div>' +
     '<div id="brUserKartu" hidden><span class="t">User aktif</span><b id="brUser">-</b><small id="brUser2"></small></div>' +
     '</div></div>' +
     '<div id="brPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
-    '<div class="br-dua"><div class="kartu"><h2>Klien per bidang usaha</h2><div id="brBidang"></div></div>' +
-    '<div class="kartu"><div class="br-head"><h2>Progress laporan</h2><label id="brPicLabel" hidden>PIC <select id="brPic"></select></label></div>' +
+    '<div class="br-dua"><div class="kartu"><h2>Klien per bidang usaha' + infoHtml('Bidang usaha = Jenis usaha (template) di profil klien.') + '</h2><div id="brBidang"></div></div>' +
+    '<div class="kartu"><div class="br-head"><h2>Progress laporan' + infoHtml('Progress = bulan berstatus Final/Locked dibanding 12 bulan tahun buku klien.\n\nUrut dari yang paling maju.') + '</h2><label id="brPicLabel" hidden>PIC <select id="brPic"></select></label></div>' +
     '<div id="brProgres"></div></div></div>' +
-    '<div class="kartu br-tindakan"><div class="br-head"><h2>Perlu tindakan</h2><button type="button" class="tombol-2" id="brMuat">Muat ulang</button></div>' +
+    '<div class="kartu br-tindakan"><div class="br-head"><h2>Perlu tindakan' + infoHtml('Hanya muncul klien yang butuh tindakan, langsung dengan tombolnya:\n• Belum ada PIC → Tugaskan PIC\n• Data berubah setelah diproses → Proses ulang\n• Tertinggal: bulan yang sudah lewat belum Final\n\nKosong = semua beres.') + '</h2><button type="button" class="tombol-2" id="brMuat">Muat ulang</button></div>' +
     '<div class="it-wrap"><table class="br-tabel"><thead><tr><th>Klien</th><th>Masalah</th><th>PIC</th><th>Tindakan</th></tr></thead>' +
     '<tbody id="brTindakan"></tbody></table></div></div>';
 
+  pasangSemuaInfo(el);
   const $ = function (id) { return el.querySelector('#' + id); };
   let klien = [], info = { pic: {} }, hasil = {};
 

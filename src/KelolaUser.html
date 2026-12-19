@@ -37,26 +37,27 @@ function initKelolaUser(el) {
     '<button type="button" class="tombol-2" id="kuMuat">Muat ulang</button></div>' +
     '<div class="ku-angka"><div>User<b id="kuJmlUser">-</b><small id="kuJmlUser2"></small></div>' +
     '<div>Klien<b id="kuJmlKlien">-</b><small id="kuJmlKlien2"></small></div></div>' +
-    '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Klien</th><th>Aksi</th></tr></thead>' +
+    '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Klien</th><th>Aksi' + infoHtml('Edit · Reset PIN · Nonaktifkan.\n\nUser nonaktif tidak bisa masuk; data dan riwayatnya tetap tersimpan dan bisa diaktifkan lagi. Klien yang dipegangnya tetap tercatat atas namanya sampai dipindah di Penugasan klien.\n\nSuper Admin tidak bisa menonaktifkan dirinya sendiri.') + '</th></tr></thead>' +
     '<tbody id="kuIsi"><tr><td colspan="5">Memuat...</td></tr></tbody></table></div></div></div>' +
     '<div id="kuFormV" hidden><p><button type="button" class="tombol-2" data-kembali>← Kembali ke Daftar user</button></p>' +
     '<form id="kuForm" class="kartu ku-form"><h2 class="penuh" id="kuJudul">Daftarkan user baru</h2>' +
-    '<label>Email <input id="kuEmail" type="email" required maxlength="254"></label>' +
+    '<label>Email' + infoHtml('Edit User: email terkunci; nama, role, dan klien bisa diubah. Status aktif/nonaktif diatur dari Daftar user.') + ' <input id="kuEmail" type="email" required maxlength="254"></label>' +
     '<label>Nama <input id="kuNama" required maxlength="100"></label>' +
     '<label>Role <select id="kuRole"><option>Staff</option><option>Super Admin</option></select></label>' +
-    '<div class="penuh" id="kuKlienBlok"><b>Klien yang dipegang PIC ini</b>' +
+    '<div class="penuh" id="kuKlienBlok"><b>Klien yang dipegang PIC ini' + infoHtml('Satu klien hanya dipegang satu PIC. Klien yang sudah dipegang PIC lain tidak muncul di daftar.') + '</b>' +
     '<div class="ku-pilih"><input id="kuCari" list="kuDaftar" placeholder="Ketik nama klien lalu pilih dari daftar" aria-label="Cari klien">' +
     '<datalist id="kuDaftar"></datalist><button type="button" class="tombol-2" id="kuTambahKlien">Tambah klien</button></div>' +
     '<small>Satu klien hanya dipegang satu PIC. Klien yang sudah dipegang PIC lain tidak muncul di daftar.</small>' +
     '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>Klien</th><th>Tahun</th><th>Sejak</th><th></th></tr></thead>' +
     '<tbody id="kuPilihan"></tbody></table></div></div>' +
-    '<p class="penuh" style="margin:0"><button class="tombol" id="kuTambah">Daftarkan & buat PIN</button></p></form></div>' +
+    '<p class="penuh" style="margin:0"><button class="tombol" id="kuTambah">Daftarkan & buat PIN</button>' + infoHtml('PIN hanya ditampilkan sekali. Sampaikan langsung ke user. User wajib menggantinya saat masuk pertama.') + '</p></form></div>' +
     '<div id="kuTugasV" hidden><p><button type="button" class="tombol-2" data-kembali>← Kembali ke Daftar user</button></p>' +
-    '<div class="kartu"><div class="ku-kepala"><h2>Penugasan klien</h2></div>' +
+    '<div class="kartu"><div class="ku-kepala"><h2>Penugasan klien' + infoHtml('Dari tombol Detail di Daftar user, daftar ini langsung tersaring untuk PIC itu. Hapus atau ganti isi kotak cari untuk melihat klien atau PIC lain.') + '</h2></div>' +
     '<p><input id="kuSaring" placeholder="Cari klien atau PIC" aria-label="Saring penugasan klien" style="width:100%;max-width:420px"></p>' +
     '<div class="it-wrap"><table class="ku-tabel"><thead><tr><th>Klien</th><th>Tahun</th><th>PIC</th><th>Sejak</th><th>Ubah PIC / riwayat</th></tr></thead>' +
     '<tbody id="kuTugas"></tbody></table></div></div></div>' +
     '<div id="kuPesan" class="ku-pesan" role="status" aria-live="polite" hidden></div>';
+  pasangSemuaInfo(el);
   const $ = function (id) { return el.querySelector('#' + id); };
   const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   let KLIEN = [], USERS = [], PEGANG = {}, RIWAYAT = []; // PEGANG[idKlien] = { user, sejak }

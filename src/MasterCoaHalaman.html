@@ -28,7 +28,7 @@
 function initMasterCoa(el) {
   const JENIS = ['DAGANG', 'JASA', 'MANUFAKTUR', 'SEMUA'];
   el.innerHTML =
-    '<div id="mcDaftarV"><div class="mc-cari"><label>Cari COA <input id="mcCari" list="mcDaftar" placeholder="Klik untuk daftar, atau ketik kode / nama akun" autocomplete="off"></label>' +
+    '<div id="mcDaftarV"><div class="mc-cari"><label>Cari COA' + infoHtml('Klien = Master COA: daftar induk yang disalin ke klien baru.\n\nPilih klien untuk melihat COA yang dipakai klien itu, termasuk akun tambahan dari user (siapa dan kapan).\n\nStaff melihat halaman ini sebagai "Daftar COA" (hanya lihat), kecuali Super Admin memberinya izin edit Master COA.') + ' <input id="mcCari" list="mcDaftar" placeholder="Klik untuk daftar, atau ketik kode / nama akun" autocomplete="off"></label>' +
     '<datalist id="mcDaftar"></datalist>' +
     '<label>Jenis usaha <select id="mcFilter"><option value="">Semua</option><option>DAGANG</option><option>JASA</option><option>MANUFAKTUR</option></select></label>' +
     '<button type="button" class="tombol-2" id="mcMuat">Muat ulang</button>' +
@@ -36,7 +36,7 @@ function initMasterCoa(el) {
     '<div class="it-wrap"><table class="mc-tabel"><thead><tr><th>Kode</th><th>Deskripsi</th><th>Kategori</th><th>Saldo normal</th><th>Jenis Usaha</th>' +
     '<th class="mc-aksi" hidden></th></tr></thead><tbody id="mcIsi"><tr><td colspan="6">Memuat...</td></tr></tbody></table></div></div>' +
     '<div id="mcEditV" hidden><p><button type="button" class="tombol-2" id="mcKembali">← Kembali ke Daftar COA</button></p>' +
-    '<section class="mc-form" id="mcIzinBlok" hidden><h3 class="penuh" style="margin:0">Izin edit Master COA</h3>' +
+    '<section class="mc-form" id="mcIzinBlok" hidden><h3 class="penuh" style="margin:0">Izin edit Master COA' + infoHtml('Staff yang dicentang bisa menambah, mengedit, dan menonaktifkan akun Master COA seperti Super Admin. Hapus centang untuk menutup izin lagi.\n\nPerubahan izin tercatat di log (siapa dan kapan). Hanya Super Admin yang bisa mengatur izin ini.') + '</h3>' +
     '<p class="penuh" style="margin:0">Staff yang dicentang bisa menambah, mengedit, dan menonaktifkan akun Master COA seperti Super Admin. ' +
     'Hapus centang untuk menutup izin lagi. Perubahan izin tercatat di log.</p>' +
     '<div class="penuh it-wrap"><table class="mc-tabel"><thead><tr><th>Staff</th><th>Boleh edit Master COA</th><th>Terakhir diubah</th></tr></thead>' +
@@ -59,7 +59,7 @@ function initMasterCoa(el) {
     '<label>Unggah Data <input type="file" id="mcFile" accept=".xlsx,.csv"></label>' +
     '<p class="penuh" style="margin:0"><button type="button" class="tombol" id="mcImport">Import</button> ' +
     '<button type="button" class="tombol-2" id="mcFormat">Unduh format</button></p>' +
-    '<div class="penuh" id="mcCekBlok" hidden><h3 style="margin:8px 0">Periksa Input COA</h3>' +
+    '<div class="penuh" id="mcCekBlok" hidden><h3 style="margin:8px 0">Periksa Input COA' + infoHtml('Semua kolom bisa diedit, baris bisa ditambah atau dihapus.\n\nKode yang sudah ada di Master COA atau kembar di file ini otomatis ditandai merah; yang sudah ada tidak dicentang, supaya tidak dobel.\n\nHanya baris yang dicentang yang disimpan. Simpan ditolak selama baris merah masih dicentang.') + '</h3>' +
     '<p style="margin:0 0 8px">Semua kolom bisa diedit, baris bisa ditambah atau dihapus. Kode yang sudah ada di Master COA atau kembar ' +
     'di file ini ditandai merah; yang sudah ada tidak dicentang. Hanya baris yang dicentang yang disimpan.</p>' +
     '<label class="mc-centang"><input type="checkbox" id="mcSemua"> Tandai semua</label>' +
@@ -78,6 +78,7 @@ function initMasterCoa(el) {
     '<label>Saldo normal <select id="mckSaldo"><option value="D">D (Debit)</option><option value="K">K (Kredit)</option></select></label>' +
     '<p class="penuh" style="margin:0"><button class="tombol" id="mckSimpan">Tambah ke COA klien</button></p></form></section></div>' +
     '<div id="mcPesan" class="mc-pesan" role="status" aria-live="polite" hidden></div>';
+  pasangSemuaInfo(el);
   const $ = function (id) { return el.querySelector('#' + id); };
   let COA = [], edit = null, INFO = {};
   function tampil(id) { $('mcDaftarV').hidden = id !== 'daftar'; $('mcEditV').hidden = id !== 'edit'; }
