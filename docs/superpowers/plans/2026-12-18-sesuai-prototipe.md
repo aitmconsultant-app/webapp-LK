@@ -90,7 +90,7 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   kelompok/tarif/akun. Memakai 1 kuota AI + 1 salinan file di Drive. Belum diuji di `/dev`. Master Barang tetap di Pengaturan.
 
 ## Status untuk chat berikutnya (18 Des 2026, branch `tahap-1-2-kerangka`, commit terakhir cfa889e)
-Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
+Sudah di `/dev` (clasp push). 19 Des atas permintaan pemilik: branch di-`git push` ke origin dan `/exec` di-deploy ke V35 (dari V34).
 - Selesai: langkah 1–8 di atas, Upload Dokumen kartu per dokumen, Koreksi Fiskal, tooltip (i), rekening koran per baris.
 - Rekening koran sudah dicoba di `/dev` dengan PDF BCA asli Feb 2021 (klien Mentari Terbit, **tidak disimpan**):
   10 kartu, cek saldo cocok, usulan Tujuan sesuai, akun bank "belum pasti" karena nama akun COA tidak memuat BCA/no. rekening.
