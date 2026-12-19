@@ -70,6 +70,12 @@ Dikerjakan tanpa pemilik (pemilik tidur): satu langkah = satu commit, tes `node`
   OCR nota kini punya jenis_dokumen `rekening_koran`; bila terdeteksi di Upload Dokumen, dokumen dibaca ulang per baris
   (biaya: 2 kuota AI dan 2 salinan file di Drive). Pilih Jenis input BANK sebelum Import supaya hemat.
 
+- **Tujuan di Import Excel (19 Des):** hanya bukti tab BANK dengan 2 baris (satu akun bank + satu akun lawan) yang punya dropdown Tujuan
+  (mesin sama dengan rekening koran, `tujuanImport_` di RekeningKoran.js). Tujuan awal = isi file apa adanya (Kas/bank biasa), atau
+  Sudah tercatat (tidak bisa dicentang) bila nilai & tanggalnya sudah ada di buku; usulan lain (Pelunasan, dst.) hanya tampil sebagai petunjuk.
+  Ganti Tujuan mengganti isi bukti (No. bukti, uraian, catatan, pihak tetap dari file); Penjualan/Pembelian baru jadi form Register,
+  barang diisi admin. Tab KAS/JM, bukti >2 baris, dan bukti ke-301 dst. tidak diberi Tujuan. Belum diuji di `/dev`.
+
 ## Status untuk chat berikutnya (18 Des 2026, branch `tahap-1-2-kerangka`, commit terakhir cfa889e)
 Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
 - Selesai: langkah 1–8 di atas, Upload Dokumen kartu per dokumen, Koreksi Fiskal, tooltip (i), rekening koran per baris.
@@ -79,7 +85,6 @@ Sudah di `/dev` (clasp push), belum `git push`, `/exec` tetap V34.
   `uji-rekening/rekkor-uji-des2026.pdf` (10 mutasi Des 2026, cocok dengan data klien **dummy**; tidak di-commit).
   Hasil yang diharapkan: cek saldo 150.000.000 + 60.483.500 − 40.296.500 = 170.187.000; 6 baris "Sudah tercatat"
   (INV-047, BK-036, BK-035, BM-033, BM-035, BK-037), 28/12 Retail Jaya = Pelunasan piutang INV-046, setoran tunai = Pindahan kas → bank.
-- Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): pilihan Tujuan untuk transaksi campuran di
-  Import Excel; rekening koran panjang dipecah per halaman PDF.
+- Kandidat gap berikutnya (cek dulu terhadap `wireframe-revisi/hifi.html`): rekening koran panjang dipecah per halaman PDF.
 - Masih menunggu pemilik: jalankan `izinkanEmailLupaPin` sekali di editor Apps Script; ganti PIN sementara Super Admin.
 - Pratinjau lokal: lihat `alat-uji/README.md`.

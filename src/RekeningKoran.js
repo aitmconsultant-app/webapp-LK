@@ -57,14 +57,8 @@ function ocrRekening(sesi, idKlien, file) {
 
   const rek = normRekening_(ai.mentah);
   if (!rek.baris.length) return { file: infoFile, error: 'Tidak ada baris mutasi yang terbaca. Pastikan dokumen ini rekening koran, atau input manual.', sisaKuota: sisa };
-  const data = dataKlien_(ss), tz = ss.getSpreadsheetTimeZone();
-  const tglStr = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim(); };
-  const isi = {};
-  Object.keys(LAYOUT).forEach(function (s) { const sh = ss.getSheetByName(s); isi[s] = sh ? bacaIsi_(sh) : []; });
+  const k = konteksRekening_(ss), data = k.data, isi = k.isi, buku = k.buku;
   const akunBank = akunBank_(rek, data.coa);
-  const bankSet = {};
-  bankRekening_(data.coa).forEach(function (a) { bankSet[a.kode] = true; });
-  const buku = bukuRekening_(isi, tglStr, bankSet);
   const baris = usulRekening_(rek.baris, { coa: data.coa, akunBank: akunBank, tahun: data.tahun, saran: data.saran,
     adaJual: !!ss.getSheetByName('REGISTER_JUAL'), adaBeli: !!ss.getSheetByName('REGISTER_BELI'),
     terpakai: buktiAktif_(isi.BANK, 'BANK', ''), tercatat: buku.tercatat, terbuka: buku.terbuka });
@@ -72,6 +66,24 @@ function ocrRekening(sesi, idKlien, file) {
   return { file: infoFile, sisaKuota: sisa, cekSaldo: cekSaldo_(rek), baris: baris,
     rekening: { bank: rek.bank, noRekening: rek.no_rekening, pemilik: rek.nama_pemilik, periode: [rek.periode_awal, rek.periode_akhir].filter(Boolean).join(' s.d. ') },
     akunBank: { akun: akunBank.akun, pasti: akunBank.pasti, nama: namaAkun, akunRegister: AKUN.bank } };
+}
+
+/** Data klien + isi tab transaksi + buku bank (tercatat/terbuka) yang dipakai usulan Tujuan. */
+function konteksRekening_(ss) {
+  const data = dataKlien_(ss), tz = ss.getSpreadsheetTimeZone();
+  const tglStr = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim(); };
+  const isi = {}, bankSet = {};
+  Object.keys(LAYOUT).forEach(function (s) { const sh = ss.getSheetByName(s); isi[s] = sh ? bacaIsi_(sh) : []; });
+  bankRekening_(data.coa).forEach(function (a) { bankSet[a.kode] = true; });
+  return { data: data, isi: isi, buku: bukuRekening_(isi, tglStr, bankSet) };
+}
+
+/** Import Excel: beri Tujuan pada bukti BANK di draft (lihat tujuanImport_). Tanpa bukti BANK = tidak membaca sheet apa pun. */
+function tujuanImportKlien_(ss, drafts) {
+  if (!drafts.some(function (d) { return d.sheet === 'BANK'; })) return drafts;
+  const k = konteksRekening_(ss);
+  return tujuanImport_(drafts, { coa: k.data.coa, tahun: k.data.tahun, saran: k.data.saran, adaJual: !!ss.getSheetByName('REGISTER_JUAL'),
+    adaBeli: !!ss.getSheetByName('REGISTER_BELI'), tercatat: k.buku.tercatat, terbuka: k.buku.terbuka });
 }
 
 // ---------------------------------------------------------------- fungsi murni (dites di tests/rekeningKoran.test.js)
@@ -279,8 +291,55 @@ function saranLawanRk_(b, ctx, aktif) {
   return c ? { akun: c.kode, yakin: false, dari: 'Kata kunci pada uraian' } : { akun: '', yakin: false, dari: '' };
 }
 
+/**
+ * Import Excel: bukti BANK dua baris (satu akun bank, satu akun lawan) diberi Tujuan seperti rekening koran.
+ * Tujuan awal = isi file (Kas/bank biasa) atau Sudah tercatat bila nilai & tanggalnya sudah ada di buku; usulan lain hanya jadi
+ * petunjuk (d.usul). d.opsi[tujuan] = draft pengganti (nomor bukti, uraian, catatan, pihak tetap dari file). ctx seperti usulRekening_
+ * tanpa akunBank (dicari per bukti). shortcut: opsi hanya untuk 300 bukti pertama, supaya jawaban bacaImport tetap kecil.
+ */
+function tujuanImport_(drafts, ctx) {
+  const bank = {};
+  bankRekening_(ctx.coa).forEach(function (a) { bank[a.kode] = true; });
+  const kode = function (a) { return String(a || '').trim().split(/\s/)[0]; };
+  const calon = {}; // akun bank -> [{ i, b }]
+  let n = 0;
+  drafts.forEach(function (d, i) {
+    if (d.sheet !== 'BANK' || (d.baris || []).length !== 2 || n >= 300) return;
+    const x = d.baris.map(function (b) { return { akun: kode(b.akun), debet: Number(b.debet) || 0, kredit: Number(b.kredit) || 0 }; });
+    const ib = x.findIndex(function (b) { return bank[b.akun]; });
+    if (ib === -1 || bank[x[1 - ib].akun] || !x[1 - ib].akun) return;
+    const masuk = x[ib].debet > 0 && !x[ib].kredit, keluar = x[ib].kredit > 0 && !x[ib].debet;
+    if (!masuk && !keluar) return;
+    n++;
+    (calon[x[ib].akun] = calon[x[ib].akun] || []).push({ i: i, b: { tanggal: d.tanggal, uraian: d.uraian || '', pihak: d.pihak || '',
+      arah: masuk ? 'masuk' : 'keluar', nilai: masuk ? x[ib].debet : x[ib].kredit } });
+  });
+  const hasil = drafts.slice();
+  Object.keys(calon).forEach(function (akun) {
+    const usul = usulRekening_(calon[akun].map(function (c) { return c.b; }), Object.assign({}, ctx, { akunBank: { akun: akun, pasti: true }, terpakai: {} }));
+    usul.forEach(function (u, k) {
+      const i = calon[akun][k].i, d = Object.assign({}, drafts[i]);
+      d.tujuan = u.tujuan === TUJUAN_RK.tercatat ? TUJUAN_RK.tercatat : TUJUAN_RK.biasa;
+      d.ref = u.tujuan === TUJUAN_RK.tercatat ? u.ref : '';
+      if (d.ref && !d.error) d.error = 'Sudah tercatat di ' + d.ref + ' (nilai & tanggal sama), jadi tidak disimpan lagi. Ganti Tujuan bila ternyata belum tercatat.';
+      d.usul = d.tujuan === TUJUAN_RK.biasa && u.tujuan !== TUJUAN_RK.biasa ? u.tujuan + (u.ref ? ' (' + u.ref + ')' : '') : '';
+      d.pilihan = u.pilihan;
+      d.opsi = {};
+      u.pilihan.forEach(function (tj) {
+        if (tj === TUJUAN_RK.biasa || tj === TUJUAN_RK.tercatat) return;
+        const o = Object.assign({}, u.opsi[tj], { noBukti: d.noBukti, tanggal: d.tanggal, pihak: d.pihak || u.opsi[tj].pihak || '' });
+        delete o.ragu; delete o.saranAkun;
+        if (o.sheet === 'BANK') { o.uraian = d.uraian || o.uraian; o.catatan = d.catatan || ''; }
+        d.opsi[tj] = o;
+      });
+      hasil[i] = d;
+    });
+  });
+  return hasil;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { normRekening_: normRekening_, cekSaldo_: cekSaldo_, akunBank_: akunBank_, bankRekening_: bankRekening_,
-    bukuRekening_: bukuRekening_, usulRekening_: usulRekening_, draftRekening_: draftRekening_, saranLawanRk_: saranLawanRk_,
+    bukuRekening_: bukuRekening_, usulRekening_: usulRekening_, tujuanImport_: tujuanImport_, draftRekening_: draftRekening_, saranLawanRk_: saranLawanRk_,
     TUJUAN_RK: TUJUAN_RK, REKKOR_SKEMA: REKKOR_SKEMA };
 }

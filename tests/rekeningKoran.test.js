@@ -101,4 +101,23 @@ const dua = R.usulRekening_(R.normRekening_({ baris: [{ tanggal: '2026-02-26', m
   Object.assign({}, ctx, { terpakai: {} }));
 assert.deepStrictEqual(dua.map(x => x.tujuan), ['Sudah tercatat', 'Kas/bank biasa']);
 
+
+// --- Import Excel: bukti BANK 2 baris (satu akun bank + satu lawan) diberi Tujuan seperti rekening koran
+const bk = (no, tgl, bankDebet, nilai, lawan, pihak) => ({ sheet: 'BANK', tanggal: tgl, noBukti: no, uraian: 'u ' + no, pihak: pihak || '', catatan: 'cat',
+  baris: bankDebet ? [{ akun: '1111', debet: nilai, kredit: '' }, { akun: lawan, debet: '', kredit: nilai }] : [{ akun: lawan, debet: nilai, kredit: '' }, { akun: '1111', debet: '', kredit: nilai }] });
+const drafts = [bk('X-1', '2026-02-26', true, 55000000, '5501'),            // sama dengan bukti tercatat BM (nilai & tanggal) -> Sudah tercatat
+  bk('X-2', '2026-03-05', true, 24281250, '5501', 'Toko Makmur'),             // cocok register Kredit, tapi isi file dipertahankan
+  { sheet: 'BANK', tanggal: '2026-02-01', noBukti: 'X-3', baris: [{ akun: '1111', debet: 10, kredit: '' }, { akun: '5501', debet: '', kredit: 6 }, { akun: '7712', debet: '', kredit: 4 }] },
+  { sheet: 'KAS', tanggal: '2026-02-01', noBukti: 'X-4', baris: [] }];
+const ti = R.tujuanImport_(drafts, Object.assign({}, ctx, { terpakai: {} }));
+assert.deepStrictEqual(ti.map(d => d.tujuan), ['Sudah tercatat', 'Kas/bank biasa', undefined, undefined]); // 3 baris / bukan BANK: tidak diberi Tujuan
+assert.ok(/Sudah tercatat di BANK/.test(ti[0].error) && !ti[1].error);
+assert.ok(ti[0].ref && ti[0].pilihan.indexOf('Penjualan baru') !== -1);
+assert.strictEqual(ti[1].usul, 'Pelunasan piutang (Register Jual INV-112)');
+assert.strictEqual(ti[0].baris[1].akun, '5501'); // isi file tidak diubah
+const rj2 = ti[1].opsi['Penjualan baru'];
+assert.deepStrictEqual([rj2.sheet, rj2.noBukti, rj2.tanggal, rj2.caraBayar], ['REGISTER_JUAL', 'X-2', '2026-03-05', 'Bank']);
+const pl = ti[1].opsi['Pelunasan piutang'];
+assert.deepStrictEqual([pl.sheet, pl.noBukti, pl.uraian, pl.catatan, pl.baris[1].akun], ['BANK', 'X-2', 'u X-2', 'cat', '1130']);
+assert.ok(!('Kas/bank biasa' in ti[1].opsi) && !('Sudah tercatat' in ti[1].opsi)); // dua itu = isi file sendiri
 console.log('rekeningKoran OK');

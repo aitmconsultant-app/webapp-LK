@@ -37,6 +37,10 @@ function initImportExcel(el) {
     jurnal: [['akun', 'Akun COA', 'imCoa'], ['debet', 'Debet', 'num'], ['kredit', 'Kredit', 'num']],
     register: [['kodeBarang', 'Kode barang', 'imBarang'], ['qty', 'Qty', 'num'], ['harga', 'Harga', 'num'], ['ppn', 'PPN', 'num'], ['pph22', 'PPh 22', 'num']]
   };
+  // Tujuan (bukti BANK 2 baris, mesin yang sama dengan rekening koran): server mengirim d.pilihan & d.opsi (draft pengganti per tujuan).
+  const T_BIASA = 'Kas/bank biasa', T_TERCATAT = 'Sudah tercatat';
+  const SWAP = ['sheet', 'baris', 'noFaktur', 'noBukpot', 'tglBukpot', 'caraBayar', 'uraian', 'catatan', 'pihak', 'catatanDiskon'];
+  const salin = function (x) { return JSON.parse(JSON.stringify(x)); };
   const jurnal = function (d) { return ['KAS', 'BANK', 'JM'].indexOf(d.sheet) !== -1; };
   let DRAFTS = [], NAMA_FILE = '', hal = 0, sibuk = false;
   let NAMA_AKUN = {}, KODE_BARANG = {}, TAHUN = 0; // dari bacaImport: untuk cek cepat di browser setelah admin mengedit
@@ -76,13 +80,15 @@ function initImportExcel(el) {
   const kode = function (v) { return String(v == null ? '' : v).trim().split(/\s/)[0]; };
   /** Cek ulang di browser setelah edit (server tetap memeriksa semuanya saat Simpan). '' = tidak ada masalah yang terlihat. */
   function cekLokal(d) {
+    if (d.tujuan === T_TERCATAT) return 'Sudah tercatat di ' + d.ref + ' (nilai & tanggal sama), jadi tidak disimpan lagi. Ganti Tujuan bila ternyata belum tercatat.';
     if (!d.noBukti) return 'No. bukti wajib diisi.';
     if (String(d.tanggal || '').slice(0, 4) !== String(TAHUN)) return 'Tanggal harus di dalam tahun buku ' + TAHUN + '.';
     for (let i = 0; i < d.baris.length; i++) {
       const b = d.baris[i], ke = 'Baris ' + (i + 1) + ': ';
       if (jurnal(d) && kode(b.akun) && !NAMA_AKUN[kode(b.akun)])
         return ke + 'akun ' + kode(b.akun) + ' tidak ada di COA klien. Tambahkan akunnya di menu Master COA / Daftar COA, bagian Tambah akun ke COA klien.';
-      if (!jurnal(d) && kode(b.kodeBarang) && !KODE_BARANG[kode(b.kodeBarang)]) return ke + 'barang ' + kode(b.kodeBarang) + ' tidak ada di master barang.';
+      if (!jurnal(d) && !kode(b.kodeBarang)) return ke + 'kode barang wajib diisi.';
+      if (!jurnal(d) && !KODE_BARANG[kode(b.kodeBarang)]) return ke + 'barang ' + kode(b.kodeBarang) + ' tidak ada di master barang.';
     }
     if (jurnal(d)) {
       const t = d.baris.reduce(function (s, b) { return s + (Number(b.debet) || 0) * 100 - (Number(b.kredit) || 0) * 100; }, 0);
@@ -228,6 +234,14 @@ function initImportExcel(el) {
     nav.appendChild(h('button', { type: 'button', className: 'tombol-2', disabled: hal === maksHal, onclick: function () { ke(hal + 1); } }, ['Halaman berikutnya ›']));
     tombol();
   }
+  /** Ganti Tujuan: isi bukti diganti draft tujuan baru; Kas/bank biasa & Sudah tercatat = isi file semula. Centang OK dilepas. */
+  function gantiTujuan(d, v) {
+    if (!d.asli) { d.asli = {}; SWAP.forEach(function (k) { if (k in d) d.asli[k] = salin(d[k]); }); }
+    const sumber = d.opsi[v] || d.asli;
+    SWAP.forEach(function (k) { delete d[k]; });
+    Object.assign(d, salin(sumber));
+    d.tujuan = v; d.pilih = false; ubah(d); tampil();
+  }
   function ubah(d) { d.error = cekLokal(d); if (d.error) d.pilih = false; }
   function input(d, obj, f, jenis, label) {
     const x = h('input', { type: jenis === 'date' ? 'date' : jenis === 'num' ? 'number' : 'text', value: obj[f] == null ? '' : obj[f], 'aria-label': label });
@@ -252,6 +266,9 @@ function initImportExcel(el) {
       const x = input(d, d, k[0], k[2], k[1]); ikat.push(x);
       kepala.appendChild(h('label', {}, [k[1], x]));
     });
+    const tujuan = !d.pilihan ? null : h('label', {}, ['Tujuan', h('select', { 'aria-label': 'Tujuan ' + d.noBukti, onchange: function () { gantiTujuan(d, this.value); } },
+      d.pilihan.map(function (t) { return h('option', { value: t, selected: t === d.tujuan }, [t]); }))]);
+    const usul = d.usul && d.tujuan === T_BIASA ? h('div', { className: 'im-asal' }, ['Usulan lain: ' + d.usul + '. Pilih di Tujuan bila sesuai.']) : null;
     const kol = GARIS[jurnal(d) ? 'jurnal' : 'register'];
     const garis = h('table', { className: 'im-garis' });
     function gambarGaris() {
@@ -272,7 +289,7 @@ function initImportExcel(el) {
       h('td', { style: 'width:130px' }, [h('label', { className: 'im-ok' }, [pilih, ' OK']),
         h('div', {}, [h('b', {}, [LABEL[d.sheet] || d.sheet])]), h('div', { className: 'im-asal' }, [d.asal || '']), d.ai ? h('span', { className: 'im-label-ai' }, ['dibaca AI']) : null,
         h('div', { className: 'im-err' }, [d.error || ''])]),
-      h('td', {}, [kepala, garis,
+      h('td', {}, [kepala, tujuan, usul, garis,
         h('button', { type: 'button', className: 'tombol-2', style: 'font-size:12px;padding:2px 8px',
           onclick: function () { d.baris.push({}); ubah(d); gambarGaris(); segarkan(d, tb); } }, ['+ baris']),
         h('div', { className: 'im-saran', hidden: !teksSaran(d) }, [teksSaran(d)])])
@@ -297,7 +314,7 @@ function initImportExcel(el) {
     tampil();
   }
 
-  const bersih = function (d) { const x = Object.assign({}, d); ['error', 'pilih', 'asal', 'saran', 'ai', 'contoh'].forEach(function (k) { delete x[k]; }); return x; };
+  const bersih = function (d) { const x = Object.assign({}, d); ['error', 'pilih', 'asal', 'saran', 'ai', 'contoh', 'tujuan', 'pilihan', 'opsi', 'asli', 'ref', 'usul'].forEach(function (k) { delete x[k]; }); return x; };
   // Tandai semua = bukti di halaman yang sedang tampil saja (persetujuan per halaman, maks. PER_HAL bukti).
   $('imSemua').onchange = function () {
     const c = this.checked;

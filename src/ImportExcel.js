@@ -86,7 +86,7 @@ function bacaImport(sesi, idKlien, file) {
   const ctx = konteksImport_(ss, Object.keys(LAYOUT).map(function (k) { return { sheet: k }; }));
   const ai = { tab: [], saranAkun: [], catatan: [] };
   if (hasil.perluAi.length) petaTabAi_(hasil, ctx, tahun, ai);
-  hasil.drafts = periksaImport_(hasil.drafts, ctx);
+  hasil.drafts = tujuanImportKlien_(ss, periksaImport_(hasil.drafts, ctx));
   const asing = kodeAsingImport_(hasil.drafts, coa.set);
   if (asing.length) {
     const j = tanyaAiImport_(promptSaranAkun_(asing, coa.aktif));
