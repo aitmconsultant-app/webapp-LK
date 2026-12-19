@@ -12,6 +12,8 @@
   .mb-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .mb-form h3, .mb-form .penuh { grid-column: 1 / -1; margin: 0; }
   .mb-catatan { color: var(--redup); margin: 10px 0 0; font-size: 14px; }
+  .mb-massal { margin-top: 12px; }
+  .mb-tabel tr.merah td { background: #fde8e8; }
   .mb-kunci { background: #fff3b0; border: 1px solid #c9a227; border-radius: 6px; padding: 10px; }
 </style>
 <script>
@@ -25,6 +27,7 @@ function initMasterBarang(el) {
     '<div id="mbPesan" class="it-pesan" role="status" aria-live="polite" hidden></div>' +
     '<div class="kartu" id="mbKartu" hidden><div class="mb-kepala"><h2>Master Barang <small id="mbInfo"></small></h2>' +
     '<button type="button" class="tombol" id="mbTambah">+ Tambah barang</button>' +
+    '<button type="button" class="tombol-2" id="mbUpload">Upload massal</button>' +
     '<button type="button" class="tombol-2" id="mbMuat">Muat ulang</button></div>' +
     '<input id="mbCari" placeholder="Cari kode atau nama barang" aria-label="Cari barang" style="width:100%;max-width:420px;margin-bottom:10px">' +
     '<div class="it-wrap"><table class="mb-tabel"><thead><tr><th>Kode</th><th>Nama barang</th><th>Satuan</th><th class="mb-jenis">Jenis item</th>' +
@@ -32,6 +35,15 @@ function initMasterBarang(el) {
     '<tbody id="mbIsi"></tbody></table></div>' +
     '<p class="mb-catatan">Barang tidak dihapus, hanya dinonaktifkan (riwayat stok tetap ada). Maks. 499 barang per klien (batas template). ' +
     'Barang baru yang diketik di Register Beli/Jual otomatis masuk ke sini saat transaksi disimpan; data awalnya bisa dilengkapi di sini.</p></div>' +
+    '<section class="kartu mb-massal" id="mbMassal" hidden><h3 style="margin:0 0 8px">Upload massal barang</h3>' +
+    '<p style="margin:0 0 8px">Kolom: Kode, Nama barang, Satuan, Jenis item (hanya MANUFAKTUR), Qty awal, Harga awal, Harga jual standar. ' +
+    'Data belum tersimpan sebelum diperiksa di bawah dan klik Simpan yang dicentang.</p>' +
+    '<p><input type="file" id="mbFile" accept=".xlsx,.csv" aria-label="File upload"> <button type="button" class="tombol" id="mbImport">Import</button> ' +
+    '<button type="button" class="tombol-2" id="mbFormat">Unduh format</button></p>' +
+    '<div id="mbCekBlok" hidden><label><input type="checkbox" id="mbSemua"> Tandai semua</label>' +
+    '<div class="it-wrap"><table class="mb-tabel"><thead><tr><th></th><th>Kode</th><th>Nama barang</th><th>Satuan</th><th class="mb-jenis2">Jenis item</th>' +
+    '<th class="n">Qty awal</th><th class="n">Harga awal</th><th class="n">Harga jual</th><th>Keterangan</th></tr></thead><tbody id="mbCek"></tbody></table></div>' +
+    '<p><button type="button" class="tombol" id="mbSimpanMassal">Simpan yang dicentang</button></p></div></section>' +
     '<form class="kartu mb-form" id="mbForm" hidden><h3 id="mbJudul"></h3>' +
     '<label>Kode barang <input id="mbKode" required maxlength="30"></label>' +
     '<label class="penuh">Nama barang <input id="mbNama" required maxlength="100"></label>' +
@@ -95,7 +107,7 @@ function initMasterBarang(el) {
   }
   function muat() {
     const id = $('mbKlien').value;
-    $('mbKartu').hidden = $('mbForm').hidden = true; pesan(''); D = null;
+    $('mbKartu').hidden = $('mbForm').hidden = $('mbMassal').hidden = true; pesan(''); D = null; MASSAL = [];
     if (!id) return;
     pesan('Memuat barang...', true);
     google.script.run.withSuccessHandler(function (d) { pesan(''); terima(d); })
@@ -110,6 +122,58 @@ function initMasterBarang(el) {
       if (lama && punya.some(function (k) { return k.id === lama; })) s.value = lama;
     }).withFailureHandler(function (e) { pesan(e.message, false); }).daftarKlienAktif(SESI);
   }
+  // ---- upload massal: Import -> Periksa (merah = kode sudah ada / kembar, tidak dicentang) -> Simpan yang dicentang (server memeriksa ulang)
+  let MASSAL = [];
+  function gambarCek() {
+    const ada = {}; D.barang.forEach(function (b) { ada[b.kode.toLowerCase()] = true; });
+    const hitung = {}; MASSAL.forEach(function (m) { const k = m.kode.toLowerCase(); hitung[k] = (hitung[k] || 0) + 1; });
+    const tb = $('mbCek'); tb.textContent = '';
+    el.querySelectorAll('.mb-jenis2').forEach(function (x) { x.hidden = !D.manufaktur; });
+    MASSAL.forEach(function (m) {
+      const k = m.kode.toLowerCase(), diMaster = !!ada[k], kembar = hitung[k] > 1, tr = tb.insertRow();
+      if (diMaster || kembar) tr.className = 'merah';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !diMaster; cb.setAttribute('aria-label', 'Simpan ' + m.kode);
+      tr.insertCell().appendChild(cb);
+      [m.kode, m.nama, m.satuan].forEach(function (v) { tr.insertCell().textContent = v; });
+      const j = tr.insertCell(); j.textContent = m.jenisItem || '—'; j.hidden = !D.manufaktur;
+      [m.qty, m.harga, m.hargaJual].forEach(function (v) { const c = tr.insertCell(); c.className = 'n'; c.textContent = rp(v); });
+      tr.insertCell().textContent = diMaster ? 'Sudah ada di Master Barang' : kembar ? 'Kode kembar di file ini' : '';
+    });
+    $('mbSemua').checked = false; $('mbCekBlok').hidden = !MASSAL.length;
+  }
+  $('mbUpload').onclick = function () { $('mbMassal').hidden = !$('mbMassal').hidden; };
+  $('mbFormat').onclick = function () {
+    const btn = this; btn.disabled = true;
+    google.script.run.withSuccessHandler(function (h) { btn.disabled = false; unduhFile(h); })
+      .withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).formatBarang(SESI, $('mbKlien').value);
+  };
+  $('mbImport').onclick = function () {
+    const file = $('mbFile').files[0], btn = this;
+    if (!file) { pesan('Pilih file .xlsx atau .csv dulu.', false); return; }
+    const rd = new FileReader();
+    btn.disabled = true; pesan('Membaca file...', true);
+    rd.onload = function () {
+      google.script.run.withSuccessHandler(function (list) {
+        btn.disabled = false; MASSAL = list; gambarCek(); pesan(list.length + ' baris terbaca. Periksa lalu klik Simpan yang dicentang.', true);
+      }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); })
+        .bacaImportBarang(SESI, $('mbKlien').value, { nama: file.name, base64: String(rd.result).split(',')[1] || '' });
+    };
+    rd.readAsDataURL(file);
+  };
+  $('mbSemua').onchange = function () {
+    const v = this.checked; Array.prototype.forEach.call($('mbCek').rows, function (tr) { if (tr.className !== 'merah') tr.cells[0].firstChild.checked = v; });
+  };
+  $('mbSimpanMassal').onclick = function () {
+    const rows = Array.prototype.slice.call($('mbCek').rows);
+    const pilih = MASSAL.filter(function (m, i) { return rows[i].cells[0].firstChild.checked; });
+    if (!pilih.length) { pesan('Belum ada baris yang dicentang.', false); return; }
+    if (pilih.some(function (m, i) { return rows[MASSAL.indexOf(m)].className === 'merah'; })) { pesan('Masih ada baris merah yang dicentang. Hapus centangnya.', false); return; }
+    const btn = this; btn.disabled = true;
+    google.script.run.withSuccessHandler(function (d) {
+      btn.disabled = false; MASSAL = []; $('mbCekBlok').hidden = true; $('mbMassal').hidden = true; terima(d);
+      pesan(pilih.length + ' barang ditambahkan ke Master Barang.', true);
+    }).withFailureHandler(function (e) { btn.disabled = false; pesan(e.message, false); }).simpanBarangMassal(SESI, $('mbKlien').value, pilih);
+  };
   $('mbKlien').onchange = muat;
   $('mbMuat').onclick = muat;
   $('mbCari').oninput = function () { if (D) gambar(); };

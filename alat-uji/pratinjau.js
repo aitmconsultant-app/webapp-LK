@@ -30,6 +30,8 @@ const jawab = {
   bacaImportCoa: [{ no: 2, kode: '1101', nama: 'Kas', kategori: 'Aset Lancar', saldoNormal: 'D', jenis: ['SEMUA'] },
     { no: 3, kode: '1199', nama: 'Kas Cabang', kategori: 'Aset Lancar', saldoNormal: 'D', jenis: ['DAGANG'] },
     { no: 4, kode: '1199', nama: 'Kas Cabang 2', kategori: 'Aset Lancar', saldoNormal: 'D', jenis: ['DAGANG'] }],
+  bacaImportBarang: [{ no: 2, kode: 'BRG-010', nama: 'Teh 1kg', satuan: 'pcs', jenisItem: '', qty: 4, harga: 12000, hargaJual: 15000 },
+    { no: 3, kode: 'BRG-001', nama: 'Beras (sudah ada)', satuan: 'sak', jenisItem: '', qty: '', harga: '', hargaJual: '' }],
   simpanProfilSaya: { email: 'x' },
   muatKoreksi: { tahun: 2026, coa: [{ kode: '1130', nama: 'Piutang Usaha' }, { kode: '5501', nama: 'Penjualan' }, { kode: '3344', nama: 'Hutang Biaya' }, { kode: '5511', nama: 'HPP' },
     { kode: '1151', nama: 'Persediaan' }, { kode: '4414', nama: 'PPh Badan' }, { kode: '3392', nama: 'Hutang PPh 29' }, { kode: '7712', nama: 'Beban ATK' }],

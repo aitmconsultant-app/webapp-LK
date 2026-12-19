@@ -41,4 +41,24 @@ assert.throws(() => B.validasiBarang_(Object.assign({}, ubah, { kodeLama: 'BRG-0
 // Penuh: baris ke-500 sudah terisi = maksimal 499 barang.
 const penuh = [isi[0]].concat(Array.from({ length: 499 }, (_, i) => ['K' + i, 'n', 's', 0, 0, 0, '', 'Aktif', '']));
 assert.throws(() => B.validasiBarang_(dasar, penuh, 0, {}), /penuh/);
+
+// Upload massal: judul kolom bebas huruf/spasi; baris kosong dilewati; no = nomor baris di file.
+const rows = [['Kode', 'Nama Barang', 'Satuan', 'Jenis item', 'Qty awal', 'Harga awal', 'Harga jual standar'],
+  ['BRG-010', 'Teh 1kg', 'pcs', 'Bahan baku', 4, 12000, 15000], ['', '', '', '', '', '', ''], ['brg-011', 'Kopi', 'pcs', '', '', '', '']];
+const im = B.barisImportBarang_(rows);
+assert.strictEqual(im.length, 2);
+assert.deepStrictEqual(im[0], { no: 2, kode: 'BRG-010', nama: 'Teh 1kg', satuan: 'pcs', jenisItem: 'Bahan baku', qty: 4, harga: 12000, hargaJual: 15000 });
+assert.strictEqual(im[1].no, 4);
+assert.throws(() => B.barisImportBarang_([['Foo', 'Bar']]), /Kode, Nama dan Satuan/);
+assert.throws(() => B.barisImportBarang_([['Kode', 'Nama', 'Satuan']]), /tidak ada baris/);
+
+// Simpan massal: semua atau tidak sama sekali; kode kembar dengan sheet / sesama daftar ditolak; baris sheet = kosong berurutan.
+const m = B.validasiBarangMassal_([{ no: 2, kode: 'BRG-010', nama: 'Teh', satuan: 'pcs', qty: 4, harga: 12000 },
+  { no: 3, kode: 'BRG-011', nama: 'Kopi', satuan: 'pcs' }], isi, { manufaktur: false });
+assert.deepStrictEqual(m.map(x => x.baris), [4, 5]);
+assert.strictEqual(m[1].v.qty, 0);
+assert.throws(() => B.validasiBarangMassal_([{ no: 2, kode: 'BRG-001', nama: 'x', satuan: 'pcs' }], isi, {}), /belum ada yang disimpan.*Baris 2 \(BRG-001\).*sudah ada/);
+assert.throws(() => B.validasiBarangMassal_([{ kode: 'A1', nama: 'x', satuan: 's' }, { kode: 'a1', nama: 'y', satuan: 's' }], isi, {}), /sudah ada/);
+assert.throws(() => B.validasiBarangMassal_([], isi, {}), /Tidak ada barang/);
+assert.throws(() => B.validasiBarangMassal_([{ kode: 'A1', nama: 'x', satuan: 's' }], isi, { manufaktur: true }), /Jenis item/);
 console.log('masterBarang.test.js OK');

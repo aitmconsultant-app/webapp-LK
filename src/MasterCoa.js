@@ -70,9 +70,8 @@ function simpanCoa(sesi, data) {
 
 var COA_MASSAL_MAKS = 500;
 
-/** Upload massal tahap 1: file .xlsx (dikonversi lewat Drive, file sementara dibuang) atau .csv -> baris untuk Periksa Input COA. Belum menyimpan. */
-function bacaImportCoa(sesi, file) {
-  wajibEditCoa_(sesi);
+/** File upload { nama, base64 } (.xlsx lewat Drive, file sementara dibuang, atau .csv) -> baris tab bernama tabNama (atau tab pertama). Dipakai upload massal COA & Barang. */
+function bacaBarisFile_(file, tabNama) {
   file = file || {};
   const nama = String(file.nama || ''), bytes = Utilities.base64Decode(String(file.base64 || ''));
   if (!bytes.length) throw new Error('File kosong. Pilih ulang file.');
@@ -85,9 +84,16 @@ function bacaImportCoa(sesi, file) {
     const induk = DriveApp.getFileById(masterAdmin_().getId()).getParents();
     if (!induk.hasNext()) throw new Error('Folder MASTER_ADMIN tidak ditemukan.');
     const tabs = bacaXlsx_(bytes, induk.next().getId(), Session.getScriptTimeZone());
-    rows = tabs.COA || tabs[Object.keys(tabs)[0]];
+    rows = tabs[tabNama] || tabs[Object.keys(tabs)[0]];
   } else throw new Error('Hanya file Excel .xlsx atau .csv yang diterima.');
-  return barisImportCoa_(rows || []);
+  return rows || [];
+}
+
+/** Upload massal tahap 1: file .xlsx (dikonversi lewat Drive, file sementara dibuang) atau .csv -> baris untuk Periksa Input COA. Belum menyimpan. */
+function bacaImportCoa(sesi, file) {
+  wajibEditCoa_(sesi);
+  const rows = bacaBarisFile_(file, 'COA');
+  return barisImportCoa_(rows);
 }
 
 /** Upload massal tahap 2: simpan baris yang dicentang. Semua atau tidak sama sekali; tercatat satu baris di _LOG. */
